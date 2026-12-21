@@ -13,3 +13,4 @@ A loop is a planned cycle: build something, check it, fix it, repeat. Write the 
 - Do not change the check to make an attempt pass. If the check is wrong, say so in the log and restart the loop.
 - Stop after 3 failed attempts, or when the same failure happens twice. Then leave a message in [comms](../comms/README.md).
 - Two loops running at once must not edit the same files.
+- A check that needs the camera may be run by a person; the log records exactly what was observed and on which Mac.

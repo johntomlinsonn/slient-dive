@@ -1,9 +1,8 @@
 # Loop: name
 
-- **Milestone:**
+- **Plan step:**
 - **Owner:**
 - **Status:** planned / running / passed / failed / stopped
-- **Hardware and conditions:** machine, camera, lighting
 
 ## Goal
 
@@ -18,7 +17,7 @@ One sentence.
 
 - **Files it may change:**
 - **Most attempts:** 3
-- **Needs a person for:** camera access, recording, real actions
+- **Needs a person for:**
 
 ## Attempts
 
