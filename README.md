@@ -14,6 +14,14 @@ scripts/setup.sh
 
 This fetches the pinned upstream code and the model weights. Two of the weights sit on Google Drive, which often refuses with "quota used up". Everything except those two models works without them; run the script again later.
 
+## Try it in the browser
+
+```bash
+uv run python -m silent_dive.web
+```
+
+Open http://localhost:8766, turn the camera on, hold Space and mouth a phrase. The page shows what it read, the closest of 100 commands, and the full list. It runs on this Mac, records no sound and saves nothing. After tuning (below), add `--participant p1` to use your own model.
+
 ## Find out how well it reads you
 
 Use a pseudonym such as `p1`. Recordings stay in `recordings/` on this Mac and are git-ignored.

@@ -38,7 +38,7 @@ def phrase(code: str) -> str:
     return " ".join(w[c] for w, c in zip(WORDS, code, strict=True))
 
 
-def load(path: str):
+def load(path):
     with av.open(path) as f:
         frames = [(x.time, x.to_ndarray(format="rgb24")) for x in f.decode(video=0)]
     t = np.array([x for x, _ in frames])

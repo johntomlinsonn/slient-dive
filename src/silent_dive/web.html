@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silent Dive</title>
+<style>
+  :root { color-scheme: light dark; --bg: light-dark(#f4f6f5, #101514); --card: light-dark(#fff, #1a2120);
+          --ink: light-dark(#14201d, #e8efed); --soft: light-dark(#55645f, #9dada8); --line: light-dark(#d6dedb, #2e3937);
+          --go: light-dark(#0b6b57, #4fd1b3); --rec: #d42a2a; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
+  main { max-width: 1160px; margin: auto; padding: 24px 16px; display: grid; gap: 24px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  @media (max-width: 800px) { main { grid-template-columns: minmax(0, 1fr); } }
+  h1 { font-size: 22px; margin: 0; } h2 { font-size: 16px; margin: 20px 0 4px; }
+  p { margin: 4px 0; } .soft { color: var(--soft); font-size: 14px; }
+  .stage { position: relative; margin: 16px 0; border-radius: 12px; overflow: hidden; background: #000; aspect-ratio: 16/9; border: 4px solid transparent; }
+  .stage.rec { border-color: var(--rec); }
+  video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+  .badge { position: absolute; top: 12px; left: 12px; padding: 2px 10px; border-radius: 6px; background: #000c; color: #fff; font-size: 14px; font-weight: 600; }
+  .rec .badge { background: var(--rec); }
+  button { font: inherit; font-weight: 600; padding: 12px 20px; border-radius: 10px; border: 0; background: var(--go); color: light-dark(#fff, #06231c); cursor: pointer; touch-action: none; user-select: none; }
+  button:disabled { opacity: .5; cursor: default; }
+  button:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+  .plain { background: none; color: var(--ink); border: 1px solid var(--line); }
+  .result { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 20px; margin-top: 16px; min-height: 132px; }
+  #text { font-size: 30px; line-height: 1.25; font-weight: 650; overflow-wrap: anywhere; }
+  ol { margin: 4px 0; padding-left: 24px; }
+  #log { list-style: none; padding: 0; } #log li { padding: 6px 0; border-top: 1px solid var(--line); }
+  .cols { columns: 2; column-gap: 20px; padding: 0; margin: 4px 0; list-style: none; font-size: 15px; } .cols li { break-inside: avoid; padding: 2px 0; }
+</style>
+<main>
+  <section>
+    <h1>Mouth a phrase, silently</h1>
+    <p class="soft">Runs on this Mac. No sound is recorded and no video is saved.</p>
+    <div class="stage" id="stage"><video id="video" autoplay playsinline muted></video><span class="badge" id="badge">Camera off</span></div>
+    <button id="camera">Turn camera on</button>
+    <button id="hold" disabled>Hold to mouth (or hold Space)</button>
+    <div class="result" aria-live="polite">
+      <p class="soft" id="label">What it reads appears here</p>
+      <div id="text"></div>
+      <div id="closest" hidden><p class="soft" style="margin-top:12px">Closest commands on the list</p><ol id="top"></ol></div>
+    </div>
+    <h2>Earlier tries</h2>
+    <ul id="log"><li class="soft">None yet</li></ul>
+  </section>
+  <aside>
+    <h1>Commands to try</h1>
+    <p class="soft">It was not trained on these. It reads any English, then ranks these 100 by how well they fit your lips. Phrases that are not listed can be read, but not matched.</p>
+    <h2>Main 50 commands</h2><ul class="cols" id="recorded"></ul>
+    <h2>50 more it can match</h2><ul class="cols" id="extra"></ul>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id), lists = /*COMMANDS*/null;
+const items = (box, texts) => box.replaceChildren(...texts.map(t => Object.assign(document.createElement("li"), { textContent: t })));
+items($("recorded"), lists.recorded); items($("extra"), lists.extra);
+let stream, recorder, busy = false, tried = false;
+
+function show(label, text = "", top = []) {
+  $("label").textContent = label; $("text").textContent = text;
+  items($("top"), top); $("closest").hidden = !top.length;
+}
+function setCamera(on) {
+  $("badge").textContent = on ? "Camera on" : "Camera off"; $("hold").disabled = !on;
+  $("camera").textContent = on ? "Turn camera off" : "Turn camera on"; $("camera").classList.toggle("plain", on);
+}
+function cameraOff() {
+  if (recorder) { recorder.cancelled = true; stop(); }
+  stream?.getTracks().forEach(t => t.stop());
+  stream = $("video").srcObject = null; setCamera(false);
+}
+$("camera").onclick = async () => {
+  $("camera").blur();  // so Space records instead of pressing this button again
+  if (stream) return cameraOff();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+    $("video").srcObject = stream; stream.getVideoTracks()[0].onended = cameraOff; setCamera(true);
+    show("Hold Space, mouth a phrase, then let go");
+  } catch (e) {
+    show(e.name === "NotAllowedError" ? "The camera is blocked. Allow it for this page in the browser, and for the browser in System Settings > Privacy & Security > Camera." : `No camera: ${e.message}`);
+  }
+};
+function start() {
+  if (!stream || recorder || busy) return;
+  const parts = [], r = recorder = new MediaRecorder(stream, { videoBitsPerSecond: 8e6 });
+  r.ondataavailable = e => parts.push(e.data);
+  r.onstop = () => r.cancelled || send(new Blob(parts));
+  r.start(); $("stage").classList.add("rec"); $("badge").textContent = "Recording"; show("Mouth it now");
+}
+function stop() {
+  if (!recorder) return;
+  recorder.stop(); recorder = null; $("stage").classList.remove("rec"); $("badge").textContent = "Camera on";
+}
+async function send(video) {
+  busy = true; show("Reading your lips...");
+  try {
+    const answer = await fetch("/read", { method: "POST", body: video }), out = await answer.json();
+    if (out.error) return show(out.error);
+    show(out.sure ? `Read in ${out.seconds} s` : `Read in ${out.seconds} s. Probably not a command on the list`, out.text || "(nothing)", out.top);
+    if (!tried) $("log").replaceChildren();
+    tried = true;
+    $("log").prepend(Object.assign(document.createElement("li"), { textContent: `${out.text || "(nothing)"}  →  ${out.top[0]}` }));
+  } catch { show("The local server is not answering. Start it again in the terminal."); }
+  finally { busy = false; }
+}
+$("hold").onpointerdown = e => { e.target.setPointerCapture(e.pointerId); start(); };
+$("hold").onpointerup = $("hold").onpointercancel = stop;
+addEventListener("keydown", e => { if (e.code === "Space" && stream) { e.preventDefault(); if (!e.repeat) start(); } });
+addEventListener("keyup", e => { if (e.code === "Space" && stream) { e.preventDefault(); stop(); } });
+addEventListener("blur", stop);
+</script>
+</html>
