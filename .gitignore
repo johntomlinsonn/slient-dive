@@ -1,0 +1,10 @@
+# Public repo: faces, voices and weights never leave this Mac.
+recordings/
+weights/
+runs/
+samples/
+vendor/
+
+.venv/
+__pycache__/
+.DS_Store
