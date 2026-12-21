@@ -1,0 +1,60 @@
+import json
+
+import numpy as np
+import pytest
+
+from silent_dive import score
+from silent_dive.clip import list_clips, save_clip
+from silent_dive.phrases import FOLDS, OFF_LIST
+from silent_dive.rank import LipRanker, pick_threshold
+from silent_dive.ranker import NOT_SURE
+
+
+def test_edits_counts_wrong_missing_and_extra():
+    assert score.edits("open the calendar".split(), "open calendar".split()) == 1
+    assert score.edits("open mail".split(), "open the male".split()) == 2
+    assert score.edits([], ["hi"]) == 1
+
+
+def test_word_accuracy_is_one_minus_wer():
+    acc, low, high = score.word_accuracy([("open mail app", "Open mail app."), ("next tab", "text")])
+    assert acc == pytest.approx(1 - 2 / 5) and low <= acc <= high
+
+
+def test_threshold_refuses_at_most_five_percent():
+    right = list(range(100))
+    t = pick_threshold(right)
+    assert sum(r < t for r in right) == 5
+
+
+def clip(root, phrase, kind, mode="mouthed"):
+    meta = dict(phrase=phrase, mode=mode, kind=kind, participant="p1", session="s", take=1)
+    return save_clip(np.zeros((2, 16, 16, 3), np.uint8), [0, 0.04], np.zeros((2, 478, 2)), meta, root=root)
+
+
+def test_ranking_numbers(tmp_path):
+    records = {}
+    for i, phrase in enumerate(p for f in FOLDS for p in f):
+        best = "open safari" if i == 0 else phrase  # one mistake
+        ranked = [(best, -5.0), (phrase if i == 0 else "open maps", -30.0), ("open notes", -40.0)]
+        records[clip(tmp_path, phrase, "command").id] = {"text": phrase, "seconds": 1, "ranked": ranked, "free": -4.0}
+    for p, s in zip(OFF_LIST, [-5.0] + [-60.0] * 9):  # one off-list phrase looks like a command
+        records[clip(tmp_path, p, "offlist").id] = {"text": "", "seconds": 1, "ranked": [("open maps", s)], "free": -4.0}
+    clips = list_clips(tmp_path)
+    r = score.ranking(clips, records)
+    assert (r["right first"]["n"], r["right first"]["N"]) == (49, 50)
+    assert r["right in top 3"]["n"] == 50
+    assert r["false accept, command off the list"]["n"] == 1  # only the clip already misread
+    table = "\n".join(score.rank_report("m", {"clips": records}, clips))
+    assert "false accept, off-list phrase | 10% (1/10" in table
+    json.dumps(records)
+
+
+def test_ranker_says_not_sure(monkeypatch):
+    class C:
+        def mouth(self):
+            return None
+
+    monkeypatch.setattr("silent_dive.rank.score_commands", lambda *_: ([("a", -9.0), ("b", -10.0), ("c", -11.0), ("d", -12.0)], -5.0))
+    assert LipRanker(None, threshold=-3.0).rank(C()) == NOT_SURE
+    assert [p for p, _ in LipRanker(None, threshold=-4.0).rank(C())] == ["a", "b", "c"]

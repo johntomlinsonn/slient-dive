@@ -13,7 +13,6 @@ dependencies = [
     "mediapipe>=1.5.0",
     "numpy>=2.5.5",
     "omegaconf>=2.3.1",
-    "opencv-python>=5.1.0.95",
     "pygame-ce>=2.5.8",
     "scikit-image>=0.26.0",
     "scipy>=1.18.1",

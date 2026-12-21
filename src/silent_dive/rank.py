@@ -1,0 +1,59 @@
+"""Step 4: score every allowed command against the lips instead of writing free text.
+
+score = mean of the decoder's and CTC's log P(command | lips). The rough free reading is scored the same way, and
+    confidence = score(best command) - score(free reading)
+is near or above 0 when a command explains the lips as well as anything does, and far below for other phrases.
+Under the threshold the answer is NOT_SURE.
+"""
+
+import json
+
+import numpy as np
+import torch
+
+from . import RUNS
+from .clip import Clip
+from .models import DEVICE, Chaplin
+from .phrases import ALLOWED
+from .ranker import NOT_SURE
+
+LOSE = 0.05  # share of right answers the threshold may refuse on the clips it is set from
+
+
+@torch.no_grad()
+def score_commands(model, crops: np.ndarray, commands: list[str]) -> tuple[list[tuple[str, float]], float]:
+    """(commands with scores, best first; score of the free reading)."""
+    enc = model.encode(crops)
+    free = model.greedy(enc)
+    decoder, ctc = model.log_probs(enc, [*commands, free or "a"])
+    s = ((decoder + ctc) / 2).nan_to_num(neginf=-1e4).clamp(min=-1e4).tolist()
+    return sorted(zip(commands, s), key=lambda x: -x[1]), s[-1]
+
+
+def pick_threshold(right: list[float]) -> float:
+    """Highest threshold that refuses at most LOSE of these right answers' confidences."""
+    return sorted(right)[int(LOSE * len(right))] if right else float("-inf")
+
+
+class LipRanker:
+    def __init__(self, model, threshold: float, commands: list[str] = ALLOWED):
+        self.model, self.threshold, self.commands = model, threshold, commands
+
+    def rank(self, clip: Clip) -> list[tuple[str, float]] | str:
+        ranked, free = score_commands(self.model, clip.mouth(), self.commands)
+        return ranked[:3] if ranked[0][1] - free >= self.threshold else NOT_SURE
+
+
+def load_ranker(participant: str) -> LipRanker:
+    """The participant's tuned model and threshold if tune.py has made them, else the untuned model."""
+    model = Chaplin(DEVICE)
+    saved = RUNS / f"tuned-{participant}.json"
+    if saved.exists():
+        model.model.load_state_dict(torch.load(saved.with_suffix(".pth"), map_location=DEVICE, weights_only=True), strict=False)
+        threshold = json.loads(saved.read_text())["threshold"]
+    else:
+        print(f"No tuned model for {participant}: using the untuned one, which never says {NOT_SURE!r}. Run silent_dive.tune.")
+        threshold = float("-inf")
+    ranker = LipRanker(model, threshold)
+    score_commands(model, np.zeros((50, 96, 96), np.uint8), ALLOWED)  # the first GPU run is slow; not on the user's time
+    return ranker

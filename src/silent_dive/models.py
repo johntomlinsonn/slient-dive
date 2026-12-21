@@ -1,5 +1,8 @@
 """Lip-reading models behind one interface. Mouth crops in, text out.
 
+Two speeds: read() writes free text and needs device="cpu" (its many tiny steps run 3x slower on the Mac GPU,
+measured on an M5 Pro); log_probs() scores a list of commands in one batch and is fastest on the GPU.
+
 Each upstream repo ships its own `espnet` package, so one process can load only one model family.
 """
 
@@ -41,32 +44,12 @@ def pixels(crops: np.ndarray, size: int = 88) -> torch.Tensor:
     return (x - 0.421) / 0.165
 
 
-def _cpu_ctc(scorer):
-    """Upstream's CTC scorer knows only NVIDIA or CPU. Keep its small loops on the CPU, the networks on the GPU."""
-    init, score = scorer.batch_init_state, scorer.batch_score_partial
-    log_softmax = scorer.ctc.log_softmax if hasattr(scorer, "ctc") else None
-
-    def batch_init_state(x, *a):
-        scorer.ctc.log_softmax = lambda h: log_softmax(h).cpu()
-        try:
-            return init(x, *a)
-        finally:
-            del scorer.ctc.log_softmax
-
-    def batch_score_partial(y, ids, state, x):
-        s, st = score(y.cpu(), ids.cpu(), state, x)
-        return s.to(x.device), st
-
-    scorer.batch_init_state, scorer.batch_score_partial = batch_init_state, batch_score_partial
-    return scorer
-
-
 class Chaplin:
     """LRS3_V_WER19.1, from Visual_Speech_Recognition_for_Multiple_Languages, as shipped by Chaplin."""
 
     name, repo, lm_weight = "chaplin", "chaplin", 0.3
 
-    def __init__(self, device: str = DEVICE):
+    def __init__(self, device: str = "cpu"):
         import sentencepiece
 
         _use_repo(self.repo)
@@ -78,7 +61,7 @@ class Chaplin:
         self.ids = {t: i for i, t in enumerate(self.tokens)}
         self.eos = len(self.tokens) - 1
         self.model = self._build().to(device).eval()
-        self.beam = self._beam_search()
+        self.beam = self._beam_search()  # shares self.model's weights
 
     def _build(self):
         from espnet.nets.pytorch_backend.e2e_asr_transformer import E2E
@@ -101,19 +84,26 @@ class Chaplin:
         from espnet.nets.batch_beam_search import BatchBeamSearch
         from espnet.nets.scorers.length_bonus import LengthBonus
 
-        scorers = self.model.scorers()
-        scorers["ctc"] = _cpu_ctc(scorers["ctc"])
-        scorers |= {"lm": self._lm() if self.lm_weight else None, "length_bonus": LengthBonus(len(self.tokens))}
-        search = BatchBeamSearch(
+        scorers = self.model.scorers() | {"lm": self._lm() if self.lm_weight else None, "length_bonus": LengthBonus(len(self.tokens))}
+        return BatchBeamSearch(
             beam_size=beam, vocab_size=len(self.tokens), scorers=scorers, sos=self.eos, eos=self.eos,
             weights={"decoder": 1 - ctc, "ctc": ctc, "lm": self.lm_weight, "length_bonus": 0.0},
-            token_list=self.tokens, pre_beam_score_key="decoder")
-        return search.to(self.device).eval()
+            token_list=self.tokens, pre_beam_score_key="decoder").eval()
+
+    def to(self, device: str):
+        self.device = device
+        self.model.to(device)
+        return self
 
     def encode(self, crops: np.ndarray) -> torch.Tensor:
         """[T, D] features. Gradients flow when enabled, so tuning uses this too."""
         x = pixels(crops).to(self.device)[None, None]
         return self.model.encoder(x, None)[0][0]
+
+    @torch.no_grad()
+    def greedy(self, enc: torch.Tensor) -> str:
+        """Instant rough reading: the best CTC token per frame."""
+        return self.text(torch.unique_consecutive(self.model.ctc.ctc_lo(enc).argmax(-1)).tolist())
 
     @torch.no_grad()
     def read(self, crops: np.ndarray) -> str:
@@ -172,7 +162,7 @@ class Usr2:
 
     name = "usr2"
 
-    def __init__(self, device: str = DEVICE):
+    def __init__(self, device: str = "cpu"):
         from types import SimpleNamespace
 
         _use_repo("usr2")
@@ -193,7 +183,7 @@ class Usr2:
         scorers = self.model.scorers()
         self.beam = BatchBeamSearch(
             beam_size=40, vocab_size=len(tokens), scorers=scorers, sos=self.eos, eos=self.eos,
-            weights={"decoder": 0.9, "ctc": 0.1}, token_list=tokens, pre_beam_score_key="decoder").to(device).eval()
+            weights={"decoder": 0.9, "ctc": 0.1}, token_list=tokens, pre_beam_score_key="decoder").eval()
 
     text = Chaplin.text
 
