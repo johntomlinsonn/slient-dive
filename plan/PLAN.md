@@ -134,21 +134,38 @@ Outline only. Write details once the MVP has real numbers.
 
 ---
 
-# Who does what
+# Who does what in the MVP
 
-Not fixed yet. A natural split, joined by the top-3 list that the model hands to Freefall:
+Two roles, A and B. Who takes which is not decided yet; A suits whoever is more comfortable with PyTorch and research code. Recordings stay on their owner's Mac, so the split is about who **writes** the code: both of us run every script on our own clips.
 
-| Part | Steps |
-|---|---|
-| Recognition (camera to top 3) | 1 recorder, 2 scoring, 3 tuning, 4 ranking, 4b baseline |
-| Action (top 3 to Freefall) | 5 dry-run demo, Freefall study, then 8 and 9 |
-| Both | Recording our own clips, setting the Step 6 limits, reviewing each other's pull requests |
+| Role | Owns | Work |
+|---|---|---|
+| A: models | Steps 2, 3, 4 | Get Chaplin, Auto-AVSR and USR 2.0 running on an Apple silicon Mac (on any sample video first). Write the scoring script. Tune Auto-AVSR (the riskiest step). Rank the command list, including "not sure". |
+| B: recorder, baseline, Freefall | Steps 0, 1, 4b, 5 | Repo setup. Recorder with mouth tracking, and the clip browser. Freefall bridge built first with typed text, so it needs no model. Landmark GRU baseline. |
+| Both | Steps 1 (recording), 6 | Set the Step 6 limits before any scoring. Record our own clips. Run scoring on our own Macs. 20 live demo attempts each. Decide go or stop together. Review each other's pull requests. |
 
-Work goes on feature branches and pull requests; the other person reviews before merge.
+**Two contracts, agreed on day one:**
+
+1. **Clip format** (B writes, A reads): one folder per clip with `video.mp4`, audio, landmarks and `meta.json` (phrase, mode, participant, session, camera settings).
+2. **Ranker** (A writes, B calls): `rank(clip) -> top 3 [(command, score), ...]` or `"not sure"`. B uses a fake ranker until the real one is ready.
+
+**Order of work:**
+
+| Phase | A | B | Both |
+|---|---|---|---|
+| 1 | Models running, scoring script tested on sample video | Step 0, recorder, Freefall bridge with typed text | Agree the two contracts, set Step 6 limits |
+| Sync 1 | | Recorder works | Each records their own clips |
+| 2 | Score each person's clips (each runs it on their own Mac), then Step 3 tuning | Step 4b baseline, demo wired to the fake ranker | |
+| Sync 2 | Real ranker ready (Step 4) | Swaps it into the demo | 20 live attempts each |
+| 3 | | | Step 6 decision |
+
+A's model work sets the MVP's length, especially tuning on a Mac. When B finishes first, B takes the "not sure" handling and the false-accept tests in Step 4 (not-on-list phrases and idle clips).
+
+Work goes on feature branches and pull requests; the other person reviews before merge. Small plan edits may go straight to `main`.
 
 # Open questions
 
 1. **Weight licences.** The code is open, but the weights were trained on research datasets. The LRS2 dataset is limited to non-commercial academic research, and Chaplin's model page lists no licence. Settle this before Step 13.
 2. **Speed on our Macs.** Nothing has been run yet. Step 2 answers it.
 3. **Other people.** Two people is a first check, not evidence that it works for anyone else.
-4. **Who owns which part.** See Who does what.
+4. **Who is A and who is B.** See Who does what in the MVP.
