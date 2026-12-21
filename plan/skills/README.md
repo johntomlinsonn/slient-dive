@@ -12,6 +12,6 @@ A skill is a short how-to that agents write once and improve with use. Each one 
 
 If the check does not pass, undo the change.
 
-**Agents may not** use a skill edit to weaken a check, change a pass limit, or loosen the rules in [AGENTS.md](../agents-md/AGENTS.md). Ask Jack instead.
+**Agents may not** use a skill edit to weaken a check, change a pass limit, or loosen the rules in [AGENTS.md](../agents-md/AGENTS.md). Ask Jack or Ahan instead.
 
 Delete skills that nobody uses or that a better one replaces.
