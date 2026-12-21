@@ -30,3 +30,10 @@ Add one line each, with the source. Fix or remove lines that turn out to be wron
 - Freefall's instant commands run in its brain session, not in `freefall run`. (`src/freefall/server/session.py`, same commit)
 - USR 2.0 has no training code. Auto-AVSR does. (both repos, 2026-12-21)
 - USR 2.0's demo uses an NVIDIA GPU or the CPU, so using the Mac GPU needs a change. (`demo.py`, commit `e9e9c94`)
+- Freefall runs all 10 `CLASSIFIER` phrases without a planner model; browser ones need a browser reported as the front app. (`tests/test_freefall.py`, 2026-12-21)
+- Google Drive refuses the Auto-AVSR and USR 2.0 weights when its quota is used up; `gdown` hides this. `scripts/setup.sh` detects it; run it again later. (2026-12-21)
+- Free reading (beam search) runs 3x faster on the CPU than on the Mac GPU: 1.0 s against 3.1 s for a 3 s clip. Ranking 100 commands is one GPU batch: about 0.1 s. (M5 Pro, 2026-12-21)
+- All three models use the same mean face and 96x96 crop, so one cached `mouth.npy` per clip feeds them all. (md5 of `20words_mean_face.npy`)
+- Tuning runs on the Mac: about 0.1 s per clip per pass, 5 GB of GPU memory. No cloud GPU is needed. (M5 Pro, 2026-12-21)
+- `mediapipe` brings `opencv-contrib-python`. Do not add `opencv-python` as well: they overwrite each other's files.
+- AV Digits, the one public dataset with silent speech, is offline (404 and 500, 2026-12-21), so silent mouthing can only be measured on our own recordings.

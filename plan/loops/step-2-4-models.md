@@ -1,0 +1,42 @@
+# Loop: score, tune and rank
+
+- **Plan step:** 2, 3 and 4
+- **Owner:** Claude, for Jack
+- **Status:** running. Passed on public SPOKEN video; the real check needs mouthed recordings
+
+## Goal
+
+75% of words right on mouthed phrases the model never trained on, and the right command first from a list of 100.
+
+## Check
+
+- **Command:** `uv run python -m silent_dive.tune --participant p1`, then `uv run python -m silent_dive.score --participant p1`
+- **Passes when:** the mouthed row of `runs/results.md` reaches 75% word accuracy (limits: Step 6 of the plan, unchanged)
+
+## Limits
+
+- **Files it may change:** `src/silent_dive/models.py`, `score.py`, `tune.py`, `rank.py`, their tests
+- **Most attempts:** 3
+- **Needs a person for:** recordings
+
+## Attempts
+
+All on an Apple M5 Pro, 48 GB, with Chaplin's model. **These people speak aloud and the model sees video only. None of this is a mouthing score.** Brackets are 95% ranges.
+
+| # | What changed | Result | Evidence | Next |
+|---|---|---|---|---|
+| 1 | Untuned, GRID s1 and s4, 50 clips each ("set red with b eight again") | 26% and 19% of words; right command first 100 of 100, from 50 | `score --root samples/clips` | Tune |
+| 2 | Untuned, 100 captions from 2 presidential addresses | 72% (68 to 76) of words; right phrase first 98 of 100 | same | Tune |
+| 3 | Tuned, 5 folds, on 80 (addresses) or 40 (GRID) clips | Addresses 79% (75 to 82), a paired gain of 6.6 points (4.0 to 9.3). GRID s1 72% (66 to 78), s4 74% (68 to 80) | `tune --root samples/clips` | Real mouthing |
+| 4 | Whole flow on a fake participant with wrong labels | Ran end to end; right first 0 of 20, as it should be | one-off check | - |
+| 5 | Control: same clips with frames scrambled, or one frame frozen | Right first 1 of 50 each, against 48 of 50 | one-off check | - |
+
+False accepts with the right command taken off the list: 30% to 0% (s1) and 8% to 0% (addresses) after tuning, while refusing 7 to 8% of real commands.
+
+## Result
+
+The method works on this Mac without a cloud GPU. Still open:
+
+- **Mouthing itself.** Published work found silent speech harder to read than spoken (up to 8.5 points, arXiv 1802.06399).
+- **Auto-AVSR and USR 2.0 were not run.** Google Drive refused the weights (quota). Their adapters were only exercised with random weights. Tuning uses Chaplin's weights with Auto-AVSR's method instead.
+- The pretraining sets include public YouTube talks, so the address clips may flatter the untuned score.

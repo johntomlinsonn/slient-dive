@@ -1,0 +1,54 @@
+# Silent Dive
+
+Hold a key, mouth a command without making a sound, and an AI agent does it on your Mac.
+
+**Status: MVP, command line only.** It answers one question: can an open lip-reading model understand silent commands well enough to be useful? The plan is in [plan/PLAN.md](plan/PLAN.md). Freefall runs in dry-run mode, so nothing is clicked.
+
+Needs an Apple silicon Mac, [uv](https://docs.astral.sh/uv/) and about 12 GB of disk.
+
+## Set up
+
+```bash
+scripts/setup.sh
+```
+
+This fetches the pinned upstream code and the model weights. Two of the weights sit on Google Drive, which often refuses with "quota used up". Everything except those two models works without them; run the script again later.
+
+## Find out how well it reads you
+
+Use a pseudonym such as `p1`. Recordings stay in `recordings/` on this Mac and are git-ignored.
+
+1. Record (about 15 minutes; allow camera and microphone when macOS asks). Quit and rerun any time: it resumes.
+   ```bash
+   uv run python -m silent_dive.record --participant p1
+   ```
+2. On another day or in another sitting, record the 10 baseline commands again:
+   ```bash
+   uv run python -m silent_dive.record --participant p1 --kind classifier
+   ```
+3. Tune to you, always testing on phrases the model never trained on (about 25 minutes, no recordings leave the Mac):
+   ```bash
+   uv run python -m silent_dive.tune --participant p1
+   ```
+4. Build the results table, untuned and tuned, in `runs/results.md`:
+   ```bash
+   uv run python -m silent_dive.score --participant p1 --lighting "desk lamp, evening"
+   ```
+5. Compare with the small landmark model (needs both sittings):
+   ```bash
+   uv run python -m silent_dive.baseline --participant p1
+   ```
+6. Try it live, 20 attempts, dry run:
+   ```bash
+   uv run python -m silent_dive.demo --participant p1
+   ```
+
+Review or delete clips with `uv run python -m silent_dive.browse --help`.
+
+## Development
+
+`uv run pytest` runs the tests. They need `scripts/setup.sh` but no camera or microphone.
+
+## Licences
+
+Our code is MIT. Upstream code keeps its own licence (Freefall, Chaplin and USR 2.0: MIT; Auto-AVSR and ESPnet: Apache 2.0). **The model weights were trained on research datasets, some limited to non-commercial academic use.** They are not part of this repo; check their terms before you use them.

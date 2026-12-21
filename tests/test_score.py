@@ -1,5 +1,3 @@
-import json
-
 import numpy as np
 import pytest
 
@@ -40,6 +38,8 @@ def test_ranking_numbers(tmp_path):
         records[clip(tmp_path, phrase, "command").id] = {"text": phrase, "seconds": 1, "ranked": ranked, "free": -4.0}
     for p, s in zip(OFF_LIST, [-5.0] + [-60.0] * 9):  # one off-list phrase looks like a command
         records[clip(tmp_path, p, "offlist").id] = {"text": "", "seconds": 1, "ranked": [("open maps", s)], "free": -4.0}
+    c = clip(tmp_path, "open the calendar", "classifier")  # wrong on the full list, right among the 10
+    records[c.id] = {"text": "", "seconds": 1, "ranked": [("open maps", -5.0), ("open the calendar", -6.0)], "free": -4.0}
     clips = list_clips(tmp_path)
     r = score.ranking(clips, records)
     assert (r["right first"]["n"], r["right first"]["N"]) == (49, 50)
@@ -47,7 +47,7 @@ def test_ranking_numbers(tmp_path):
     assert r["false accept, command off the list"]["n"] == 1  # only the clip already misread
     table = "\n".join(score.rank_report("m", {"clips": records}, clips))
     assert "false accept, off-list phrase | 10% (1/10" in table
-    json.dumps(records)
+    assert "10 baseline commands | 100% (1/1" in table
 
 
 def test_ranker_says_not_sure(monkeypatch):
@@ -58,3 +58,27 @@ def test_ranker_says_not_sure(monkeypatch):
     monkeypatch.setattr("silent_dive.rank.score_commands", lambda *_: ([("a", -9.0), ("b", -10.0), ("c", -11.0), ("d", -12.0)], -5.0))
     assert LipRanker(None, threshold=-3.0).rank(C()) == NOT_SURE
     assert [p for p, _ in LipRanker(None, threshold=-4.0).rank(C())] == ["a", "b", "c"]
+
+
+def test_tuning_never_trains_on_a_test_phrase(tmp_path, monkeypatch):
+    from concurrent.futures import Future
+
+    from silent_dive import tune
+
+    for f in FOLDS:
+        for p in f[:2]:
+            clip(tmp_path, p, "command", "aloud"), clip(tmp_path, p, "command"), clip(tmp_path, p, "classifier")
+    clip(tmp_path, OFF_LIST[0], "offlist")
+
+    class Readers:
+        def submit(self, fn, weights, clips, commands):
+            trained = tune.torch.load(weights)["phrases"]
+            assert OFF_LIST[0] not in trained and not {c.meta["phrase"] for c in clips} & set(trained)
+            done = Future()
+            done.set_result({c.id: {} for c in clips})
+            return done
+
+    monkeypatch.setattr(tune, "train", lambda model, start, clips: {"phrases": [c.meta["phrase"] for c in clips]})
+    monkeypatch.setattr(tune, "READINGS", tmp_path / "out")
+    clips = list_clips(tmp_path)
+    assert len(tune.cross_validate("t", None, {}, clips, ("aloud", "mouthed"), Readers())) == len(clips) == 31

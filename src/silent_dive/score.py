@@ -20,7 +20,7 @@ from pathlib import Path
 from . import RECORDINGS, RUNS, WEIGHTS
 from .baseline import wilson
 from .clip import Clip, list_clips
-from .phrases import ALLOWED, fold_of
+from .phrases import ALLOWED, CLASSIFIER, fold_of
 
 READINGS = RUNS / "readings"
 FILES = {"chaplin": "chaplin.pth", "auto_avsr": "auto_avsr.pth", "usr2": "usr2_huge.pth"}
@@ -110,8 +110,8 @@ def read_all(system: str, clips: list[Clip]) -> bool:
     return ok
 
 
-def negatives_accepted(clips, records, threshold_for) -> dict:
-    hit = [records[c.id]["ranked"][0][1] - records[c.id]["free"] >= threshold_for(c) for c in clips if c.id in records]
+def negatives_accepted(clips: list[Clip], records: dict, threshold: float) -> dict:
+    hit = [records[c.id]["ranked"][0][1] - records[c.id]["free"] >= threshold for c in clips if c.id in records]
     return wilson(sum(hit), len(hit))
 
 
@@ -138,10 +138,9 @@ def ranking(clips: list[Clip], records: dict) -> dict:
     for c in real:
         best = next(s for p, s in records[c.id]["ranked"] if p != c.meta["phrase"])
         missing.append(best - records[c.id]["free"] >= thresholds[fold[c.id]])
-    out = {"right first": wilson(sum(first), len(real)), "right in top 3": wilson(sum(top3), len(real)),
-           "real command refused": wilson(sum(refused), len(real)),
-           "false accept, command off the list": wilson(sum(missing), len(real))}
-    return out
+    return {"right first": wilson(sum(first), len(real)), "right in top 3": wilson(sum(top3), len(real)),
+            "real command refused": wilson(sum(refused), len(real)),
+            "false accept, command off the list": wilson(sum(missing), len(real))}
 
 
 def phrase_fold(phrase: str) -> int:
@@ -181,7 +180,11 @@ def rank_report(system: str, saved: dict, clips: list[Clip]) -> list[str]:
                 threshold = pick_threshold(right)  # from commands only, so off-list and idle clips stay unseen
                 for kind, label in (("offlist", "false accept, off-list phrase"), ("idle", "false accept, idle")):
                     group = [c for c in clips if c.meta["participant"] == who and c.meta["kind"] == kind]
-                    rates[label] = negatives_accepted(group, records, lambda _: threshold)
+                    rates[label] = negatives_accepted(group, records, threshold)
+                # Step 4b's clips, picking from its 10 commands only: compare with silent_dive.baseline.
+                ten = [c for c in mine if c.meta["kind"] == "classifier" and c.id in records]
+                first = [next(p for p, _ in records[c.id]["ranked"] if p in CLASSIFIER) == c.meta["phrase"] for c in ten]
+                rates["right first, the 10 baseline commands"] = wilson(sum(first), len(ten))
             lines += [f"| {system} | {who} | {mode} | {k} | {pct(v)} |" for k, v in rates.items()]
     return lines
 
@@ -200,7 +203,7 @@ def main() -> None:
     ap.add_argument("--lighting", default="not noted")
     a = ap.parse_args()
     where = {"participant": a.participant} if a.participant else {}
-    clips = [c for c in list_clips(a.root, **where) if c.meta["kind"] in ("command", "offlist", "idle", "sample")]
+    clips = [c for c in list_clips(a.root, **where) if c.meta["kind"] != "demo"]
     if not clips:
         sys.exit(f"No clips in {a.root}. Record some: uv run python -m silent_dive.record --participant p1")
 

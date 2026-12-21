@@ -10,9 +10,12 @@ Auto-AVSR's design and read better on paper (19.1% against 20.3% error).
 
 import argparse
 import json
+import multiprocessing
 import random
 import sys
+import tempfile
 import time
+from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 import numpy as np
@@ -88,24 +91,37 @@ def train(model: Chaplin, start: dict, clips: list[Clip], seed: int = 0) -> dict
     return {n: p.detach().cpu().clone() for n, p in model.model.named_parameters() if p.requires_grad}
 
 
-def usable(clips: list[Clip], modes: tuple[str, ...]) -> list[Clip]:
-    return [c for c in clips if c.meta["kind"] in ("command", "sample") and c.meta["mode"] in modes]
+def usable(clips: list[Clip], modes: tuple[str, ...], kinds=("command", "sample", "classifier")) -> list[Clip]:
+    return [c for c in clips if c.meta["kind"] in kinds and c.meta["mode"] in modes]
 
 
-def cross_validate(name: str, model: Chaplin, start: dict, clips: list[Clip], modes: tuple[str, ...]) -> dict:
+_reader = None
+
+
+def read_clips(weights: Path, clips: list[Clip], commands: list[str]) -> dict:
+    """Runs in a reader process on the CPU, while the GPU trains the next fold."""
+    global _reader
+    if _reader is None:
+        torch.set_num_threads(4)
+        _reader = Chaplin()
+    _reader.model.load_state_dict(torch.load(weights, map_location="cpu", weights_only=True), strict=False)
+    return {c.id: record(_reader, c, commands) for c in clips}
+
+
+def cross_validate(name: str, model: Chaplin, start: dict, clips: list[Clip], modes: tuple[str, ...], readers) -> dict:
     """One record per clip, always from a model that never trained on that clip's phrase."""
-    commands, records = commands_for(clips), {}
-    for fold in range(5):
-        test = [c for c in clips if phrase_fold(c.meta["phrase"]) == fold]
-        fit = usable([c for c in clips if phrase_fold(c.meta["phrase"]) != fold], modes)
-        assert not {c.meta["phrase"] for c in test} & {c.meta["phrase"] for c in fit}
-        t = time.time()
-        train(model, start, fit)
-        model.to("cpu")
-        trained = time.time() - t
-        records |= {c.id: record(model, c, commands) for c in test}
-        print(f"{name} fold {fold + 1}/5: trained on {len(fit)} clips in {trained:.0f} s, "
-              f"read {len(test)} in {time.time() - t - trained:.0f} s", flush=True)
+    commands, jobs, records = commands_for(clips), [], {}
+    with tempfile.TemporaryDirectory() as tmp:
+        for fold in range(5):
+            test = [c for c in clips if phrase_fold(c.meta["phrase"]) == fold]
+            fit = usable([c for c in clips if phrase_fold(c.meta["phrase"]) != fold], modes)
+            assert not {c.meta["phrase"] for c in test} & {c.meta["phrase"] for c in fit}
+            t, weights = time.time(), Path(tmp) / f"{fold}.pth"
+            torch.save(train(model, start, fit), weights)
+            print(f"{name} fold {fold + 1}/5: trained on {len(fit)} clips in {time.time() - t:.0f} s", flush=True)
+            jobs += [readers.submit(read_clips, weights, test[i::2], commands) for i in range(2)]
+        for job in jobs:
+            records |= job.result()
     assert records.keys() == {c.id for c in clips}
     READINGS.mkdir(parents=True, exist_ok=True)
     (READINGS / f"{name}.json").write_text(json.dumps({"clips": records}))
@@ -125,26 +141,29 @@ def main() -> None:
     if a.apply_to:
         model.model.load_state_dict(torch.load(out.with_suffix(".pth"), map_location="cpu", weights_only=True), strict=False)
         clips = list_clips(a.root, participant=a.apply_to)
-        clips = [c for c in clips if c.meta["kind"] in ("command", "offlist", "idle", "sample")]
+        clips = [c for c in clips if c.meta["kind"] != "demo"]
         records = {c.id: record(model, c, commands_for(clips)) for c in clips}
         (READINGS / f"tuned-on-{a.participant}.json").write_text(json.dumps({"clips": records}))
         return print("Now run silent_dive.score to see the table.")
 
     clips = [c for c in list_clips(a.root, participant=a.participant)
-             if c.meta["kind"] in ("command", "offlist", "idle", "sample")]
+             if c.meta["kind"] != "demo"]
     variants = {"aloud": ("aloud",), "aloud+mouthed": ("aloud", "mouthed")}
     if not usable(clips, ("mouthed",)):
         del variants["aloud+mouthed"]
     if len({phrase_fold(c.meta["phrase"]) for c in usable(clips, ("aloud",))}) < 5:
         sys.exit("Need phrases said aloud in all 5 groups. Finish the recording first.")
-    target = usable(clips, ("mouthed",)) or usable(clips, ("aloud",))
+    # The goal is measured on the 50 commands: Step 4b's extra takes help training but would overweight 10 phrases here.
+    target = usable(clips, ("mouthed",), ("command", "sample")) or usable(clips, ("aloud",))
     best = None
+    readers = ProcessPoolExecutor(2, mp_context=multiprocessing.get_context("spawn"))
     for variant, modes in variants.items():
-        records = cross_validate(f"{a.participant}-tuned-{variant}", model, start, clips, modes)
+        records = cross_validate(f"{a.participant}-tuned-{variant}", model, start, clips, modes, readers)
         acc, low, high = word_accuracy([(c.meta["phrase"], records[c.id]["text"]) for c in target])
         print(f"{variant}: {acc:.0%} of words right on unseen phrases ({low:.0%} to {high:.0%})", flush=True)
         if best is None or acc > best[0]:
             best = (acc, variant, modes, records)
+    readers.shutdown()
     _, variant, modes, records = best
     threshold = pick_threshold([r["ranked"][0][1] - r["free"] for c in target
                                 if (r := records[c.id])["ranked"][0][0] == c.meta["phrase"]])
