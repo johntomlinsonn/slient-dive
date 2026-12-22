@@ -8,6 +8,7 @@ Without --act it only shows what it would do. --replay reads one saved video ins
 import argparse
 import re
 import time
+from collections import deque
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import nullcontext
 from pathlib import Path
@@ -21,6 +22,7 @@ from .track import Tracker
 from .web import closest, load_reader, mouth, readings
 
 TAP_SECONDS = 0.35
+RECENT_SECONDS = 120  # a request that went wrong is said again about this soon
 
 
 def finished(job, cancelled) -> bool:
@@ -80,18 +82,28 @@ def written(texts: list[str]) -> str | None:
     return next((text for text in texts[:3] if actions.from_words(actions.find(text))), None)
 
 
-def decider(ranker, helper, chat, free_text=False):
-    """(take, think) -> request: the lips against every known command, and the AI only when none of them fits."""
+def decider(ranker, helper, chat, free_text=False, front=lambda: ""):
+    """(take, think) -> request: the lips against every known command, and the AI only when none of them fits.
+    front(): the app and window in front, which tells the AI what odd words may be."""
+    recent = deque(maxlen=3)  # (when, what was read, what it was taken for)
+
+    def context():
+        said = [{"read": read, "taken_for": taken} for when, read, taken in recent if time.monotonic() - when < RECENT_SECONDS]
+        return {k: v for k, v in (("in_front", front()), ("recent", said)) if v}
+
     def decide(take, think):
+        start = time.perf_counter()
         frames, times, points = take
         times = np.asarray(times) - times[0]  # the camera's clock does not start at 0, which reading expects
         crops = mouth(np.asarray(frames), times, None if points is None else np.asarray(points))
         commands, sure = closest(ranker, crops, helper, meaning=lambda c: actions.find(c) or c)
-        print(f"Closest: {commands[:5]}, {'sure' if sure else 'not sure'}", flush=True)
+        print(f"Closest: {commands[:5]}, {'sure' if sure else 'not sure'} ({time.perf_counter() - start:.1f} s)", flush=True)
+
+        texts = []
 
         def free():
-            texts = readings(ranker, crops, helper)
-            print(f"The lips said something like: {texts[:3]}", flush=True)
+            texts[:] = readings(ranker, crops, helper)
+            print(f"The lips said something like: {texts[:3]} ({time.perf_counter() - start:.1f} s)", flush=True)
             if texts:
                 think(f"Looks like “{texts[0]}”. Working out what you meant")
             return texts
@@ -100,7 +112,9 @@ def decider(ranker, helper, chat, free_text=False):
             if sure or not free_text:
                 return commands[0] if sure else None
             return written(free())
-        return resolve(commands, sure, free, chat)
+        request = resolve(commands, sure, free, chat, context)
+        recent.append((time.monotonic(), texts[0] if texts else commands[0], request))
+        return request
 
     return decide
 
@@ -110,14 +124,17 @@ class Eyes:
 
     def __init__(self, panel, chat):
         self.panel, self.chat, self.pool, self.last = panel, chat, ThreadPoolExecutor(1), None
+        self.front = ""  # the app and its window, empty until they are read
 
     def open(self) -> None:
         if not self.last or self.last.done():
+            self.front = ""
             self.last = self.pool.submit(self._read)
 
     def _read(self) -> None:
         try:
             here, state = recipe.look_at(self.panel)
+            self.front = f"{here.stem}: {state['title'][:100]}" if state else here.stem
             recipe.warm(here.stem, state, self.chat)
         except (OSError, RuntimeError, ValueError) as e:  # it only saves time
             print(f"Not read in advance: {e}", flush=True)
@@ -143,6 +160,8 @@ class NoPlanner:
 
 
 class NoEyes:
+    front = ""
+
     def open(self) -> None:
         pass
 
@@ -268,9 +287,9 @@ def main() -> None:
         with (TalkKey() if take is None else nullcontext() as key, Panel() as panel,
               (NoPlanner() if a.no_planner else open_brain(chosen=chosen)) as brain,
               (NoPlanner() if a.no_planner else act.Freefall(brain.provider, brain.env, mode)) as freefall):
-            decide = decider(ranker, helper, brain.chat, a.free_text)
             pool = ThreadPoolExecutor(1)  # one reading at a time: the models are shared
             learned, eyes = Learned(), (NoEyes() if a.no_planner else Eyes(panel, brain.chat))
+            decide = decider(ranker, helper, brain.chat, a.free_text, lambda: eyes.front)
 
             def show(state, title="", text=""):
                 panel.show(state, f"Dry run. {title}" if state == "done" and not a.act else title, text)

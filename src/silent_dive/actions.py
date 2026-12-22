@@ -162,6 +162,7 @@ EXTRA_KEYS = {
     "cmd+right": ["go to the end of the line", "end of the line"],
     "option+left": ["go back a word", "move back a word"],
     "option+right": ["go forward a word", "move forward a word"],
+    "cmd+r": ["reload this", "refresh this"],
     "cmd+shift+r": ["hard refresh", "hard reload the page"],
     "cmd+option+i": ["open the developer tools", "open dev tools"],
     "cmd+option+d": ["hide the dock", "show the dock"],
@@ -206,9 +207,11 @@ LOOKUPS = {  # site -> the link its search words go on the end of
     "images": "https://www.google.com/search?tbm=isch&q=",
 }
 _SITE = r"(?:the )?(?:google )?(?P<site>google|youtube|wikipedia|amazon|reddit|github|spotify|maps?)"
+SPOTIFY = "spotify:search:"  # in its app
+ANY_MUSIC = r"(?:(?:the|my|some|a|any) )?(?:music|songs?|playlist|it|that|something)"
 SEARCHES = [  # tried in order; a pattern without a site group names its own
     (rf"(?:search|look on) {_SITE} for (?P<q>.+)", None),
-    (rf"(?:search(?: for)?|look up|find|play|show(?: me)?) (?P<q>.+) on {_SITE}", None),
+    (rf"(?:search(?: for| up)?|look up|find|play|show(?: me)?) (?P<q>.+) on {_SITE}", None),
     (r"(?:get )?(?:directions to|how do i get to) (?P<q>.+)", "directions"),
     (r"(?:show me |search for |find )?(?:images|pictures|photos) of (?P<q>.+)", "images"),
 ]
@@ -288,6 +291,7 @@ def _more() -> dict[str, Action]:
     table |= dict.fromkeys(["what's the time", "what time is it now"], Action("say", CLOCK[0], ""))
     table |= dict.fromkeys(["what's the date", "what day is it", "what day is it today", "what is today's date"],
                            Action("say", CLOCK[1], ""))
+    table |= dict.fromkeys(["play", "press play", "pause", "press pause"], _table()["play or pause the music"])
     battery = ["battery level", "what is my battery", "what's my battery", "how much battery do i have",
                "how much battery is left"]
     return table | dict.fromkeys(battery, Action("say", "battery", ""))
@@ -390,15 +394,35 @@ def _search(text: str) -> Action | None:
             return Action("open", url, f"Translated {m[1]} to {m[2].capitalize()}")
     for pattern, site in SEARCHES:
         if m := re.fullmatch(pattern, text):
-            site = site or ("maps" if m["site"] == "map" else m["site"])
+            site, words = site or ("maps" if m["site"] == "map" else m["site"]), m["q"]
+            if site == "spotify":
+                if text.startswith("play ") and re.fullmatch(ANY_MUSIC, words):  # nothing to look for: its Play button
+                    return None
+                words = re.sub(r"^(?:the )?(?:song|track|album) (?=.)", "", words)
+                if "spotify" in installed():
+                    return Action("open", SPOTIFY + quote(words), f"Searched spotify for {words}")
             encode = quote if site == "spotify" else quote_plus  # its words are in the path, where + stays a plus
-            return Action("open", LOOKUPS[site] + encode(m["q"]), f"Searched {site} for {m['q']}")
+            return Action("open", LOOKUPS[site] + encode(words), f"Searched {site} for {words}")
     return None
 
 
 def vocabulary(more: bool = False) -> list[str]:
     """What the lip reader picks from. more: add the opt-in set (_extra)."""
     return [p for p in dict.fromkeys([*ALLOWED, *_table(), *(_extra() if more else [])]) if p not in TRICKS]
+
+
+def _bare(say: str) -> str:
+    return " ".join(w for w in say.split() if w not in ("the", "a", "an", "this", "my"))
+
+
+@functools.cache
+def _loose() -> dict[str, Action]:
+    """Without the little words, which the lips hardly show: "reload page" is "reload the page"."""
+    table = {}
+    for known in (_table(), _more(), _extra()):
+        for say, action in known.items():
+            table.setdefault(_bare(say), action)
+    return table
 
 
 def find(request: str) -> Action | None:
@@ -423,9 +447,9 @@ def find(request: str) -> Action | None:
     if m := re.fullmatch(r"(?:go to |switch to )?tab (?:number )?(\w+)", text):
         if (n := _number(m[1])) in range(1, 9):
             return Action("keys", f"cmd+{n}", f"Went to the {ORDINALS[n - 1]} tab")
-    if action := _search(text):
+    if action := _search(text) or _loose().get(_bare(text)):
         return action
-    if m := re.fullmatch(r"(?:search for|search the web for|google|look up) (.+)", text):
+    if m := re.fullmatch(r"(?:search for|search up|search the web for|google|look up) (.+)", text):
         return Action("open", "https://www.google.com/search?q=" + quote_plus(m[1]), f"Searched for {m[1]}")
     return None
 
@@ -433,7 +457,7 @@ def find(request: str) -> Action | None:
 def from_words(action: Action | None) -> bool:
     """Whether the action carries words read freely from the lips (typing, a search, a translation), which can be
     misread, so the user sees them before it runs."""
-    links = (*LOOKUPS.values(), "https://www.google.com/search?q=", "https://translate.google.com/")
+    links = (*LOOKUPS.values(), SPOTIFY, "https://www.google.com/search?q=", "https://translate.google.com/")
     return bool(action) and (action.kind == "type" or action.kind == "open" and action.value.startswith(links))
 
 

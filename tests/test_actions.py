@@ -82,7 +82,6 @@ def test_never_mind_does_nothing():
     ("search for cats on youtube", "https://www.youtube.com/results?search_query=cats"),
     ("look up alan turing on wikipedia", "https://en.wikipedia.org/wiki/Special:Search?search=alan+turing"),
     ("search amazon for socks", "https://www.amazon.com/s?k=socks"),
-    ("search spotify for daft punk", "https://open.spotify.com/search/daft%20punk"),
     ("directions to the airport", "https://www.google.com/maps/dir/?api=1&destination=the+airport"),
     ("show big ben on the map", "https://www.google.com/maps/search/?api=1&query=big+ben"),
     ("images of red pandas", "https://www.google.com/search?tbm=isch&q=red+pandas"),
@@ -200,3 +199,23 @@ def test_extra_set_never_does_anything_risky():
         assert action.value not in (actions.QUIT, "cmd+delete", "cmd+shift+delete", "return")
         if actions.RISKY.search(say):
             assert (action.kind, action.value) in {("open", str(actions.PLACES["trash"])), ("keys", "cmd+option+escape")}, say
+
+
+@pytest.mark.parametrize("request_, value", [
+    ("reload page", "cmd+r"), ("reload this", "cmd+r"), ("go to the previous tab", "ctrl+shift+tab"),
+    ("search up chat", "https://www.google.com/search?q=chat"),
+    ("search up cats on youtube", "https://www.youtube.com/results?search_query=cats"),
+    ("show the desktop", "f11"),  # an exact match still wins over the desktop folder
+])
+def test_little_words_do_not_matter(request_, value):
+    assert actions.find(request_).value == value
+
+
+def test_spotify_searches_in_its_app_and_plain_play_is_not_a_search(monkeypatch):
+    monkeypatch.setattr(actions, "installed", lambda: {"spotify": Path("/A/Spotify.app")})
+    assert actions.find("play the song hello on spotify").value == "spotify:search:hello"
+    assert actions.from_words(actions.find("search spotify for daft punk"))
+    assert actions.find("play the song on spotify") is None and actions.find("play music on spotify") is None
+    monkeypatch.setattr(actions, "installed", dict)
+    assert actions.find("search spotify for daft punk").value == "https://open.spotify.com/search/daft%20punk"
+    assert actions.find("press play").value == "play"

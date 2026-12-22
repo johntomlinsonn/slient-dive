@@ -2,7 +2,8 @@
 # Run Silent Dive live for p2, for real (not a dry run): it presses keys and opens apps and pages in the app in front.
 #
 #   scripts/live-p2.sh             known commands only (shortcuts, apps, pages, volume), no planner model
-#   scripts/live-p2.sh --planner   full computer use: the planner types and moves the mouse (needs oMLX + Qwen, ~16 GB)
+#   scripts/live-p2.sh --planner   full computer use: the planner types and moves the mouse (the brain .env picks;
+#                                  local needs oMLX + Qwen, ~16 GB)
 #
 # Both use the opt-in command set too (--more-commands: pause music, desktops, settings, more sites and shortcuts).
 # Set FEWER=1 for the default list only.
@@ -26,7 +27,9 @@ case "${1:-}" in
   *) echo "Usage: $0 [--planner]"; exit 2 ;;
 esac
 
-if (( planner )); then
+brain=local
+(( planner )) && brain=$(uv run python -c 'from silent_dive.settings import settings; print(settings().get("SILENT_DIVE_BRAIN", "local").lower())')
+if [[ $planner == 1 && $brain == local ]]; then
   command -v omlx >/dev/null || {
     echo "oMLX is not installed, so the planner cannot run. Use $0 without --planner (known commands only),"
     echo "or install oMLX (https://github.com/jundot/omlx) and the Qwen model named in the README."
@@ -36,6 +39,8 @@ if (( planner )); then
     echo "A tuning or experiment run is using the GPU. The planner needs about 16 GB more: wait until it finishes."
     exit 1
   fi
+fi
+if (( planner )); then
   args=(--act)
 else
   args=(--act --no-planner --free-text)

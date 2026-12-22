@@ -135,6 +135,23 @@ def test_reading_ahead_does_not_pile_up_and_its_errors_stay_inside(monkeypatch, 
     assert reads == ["panel", "panel"] and "Not read in advance: panel closed" in capsys.readouterr().out
 
 
+def test_the_ai_is_told_what_is_in_front(monkeypatch):
+    monkeypatch.setattr(live.recipe, "look_at", lambda panel: (Path("/A/Safari.app"), {"title": "ChatGPT"}))
+    monkeypatch.setattr(live.recipe, "warm", lambda *_: None)
+    eyes, seen = live.Eyes("panel", None), []
+    eyes.open()
+    eyes.last.result(5)
+    monkeypatch.setattr(live, "mouth", lambda *_: "crops")
+    monkeypatch.setattr(live, "readings", lambda *_: ["ask the child hi"])
+    monkeypatch.setattr(live, "closest", lambda *a, **k: (["go back"], False))
+    chat = lambda system, user: seen.append(user) or '["ask chatgpt hi"]'  # noqa: E731
+    decide = live.decider(None, None, chat, front=lambda: eyes.front)
+    assert decide((np.zeros(2), [0.0, 1.0], None), lambda text: None) == "ask chatgpt hi"
+    assert '"in_front": "Safari: ChatGPT"' in seen[0] and "recent" not in seen[0]
+    decide((np.zeros(2), [0.0, 1.0], None), lambda text: None)
+    assert '"recent": [{"read": "ask the child hi", "taken_for": "ask chatgpt hi"}]' in seen[1]
+
+
 def test_cancel_while_reading_frees_the_user_and_does_nothing():
     going = threading.Event()
     before = iter([False, False, False])

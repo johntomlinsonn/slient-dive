@@ -59,7 +59,7 @@ def test_a_step_it_may_take_is_kept(raw, step):
     "menu File > Burn", "menu Window > New Note", "click 99", "double 99", "set 5 hello", "set 99 hello", "set 2",
     "press cmd+q", "press cmd+shift+q", "press ctrl+cmd+q", "press cmd+w", "press cmd+shift+d", "press cmd+space",
     "press cmd+tab", "press cmd+return", "press shift+return", "press banana", "press cmd+a cmd+b", "press ", "type ",
-    "type a\nb", "launch Notes", "", "open http://google.com", "open https://evil.example/google.com",
+    "launch Notes", "", "open http://google.com", "open https://evil.example/google.com",
     "open https://google.com@evil.example/", "open https://notgoogle.com", "open file:///etc",
     "open sms:+15551234&body=hi", "open mailto:sam@x.com?body=hi", "open tel:123", "open /bin/sh",
 ])
@@ -233,6 +233,13 @@ def test_again_means_another_round_told_what_is_done(work):
     assert "Done so far: press cmd+n" in prompts[1]
 
 
+def test_again_without_steps_is_asked_once_more_then_freefall_looks(work):
+    empty = reply("Notes", again=True)
+    got, log, _, prompts, _ = work(empty, NEW)
+    assert got.status == "done" and log == [CMD_N] and "had no steps" in prompts[1]
+    assert work(empty, empty, request="do another")[0] == Result("look", app=APPS["notes"])
+
+
 def test_after_switching_apps_it_plans_with_that_apps_menus(work):
     photos = screen(menus=[("Image > Rotate", "cmd+r")], title="pics")
     got, log, _, prompts, _ = work(reply("Photos", again=True), reply("Photos", "press cmd+r"), screens=[photos])
@@ -266,6 +273,42 @@ def test_an_unchanged_screen_means_another_way_and_the_same_steps_twice_means_st
     click = reply("Notes", "click 5")
     got, log, _, prompts, _ = work(click, click, screens=[STATE])
     assert got.status == "done" and log == [("click", 5, 1)] and "try another way" in prompts[1]
+
+
+def test_typed_text_is_never_typed_twice_when_the_app_does_not_list_it(work):
+    got, log, *_ = work(reply("Notes", "type hi"), screens=[STATE])
+    assert got.status == "done" and log == [("act", "Notes", "hi")]
+
+
+def test_paragraphs_are_kept_where_people_write_and_never_press_return_elsewhere(work):
+    essay = "type The Moon\n\n" + "It is bright. " * 100
+    got, log, *_ = work(reply("Notes", essay))
+    enter = ("act", "Notes", [[36, 0]])
+    assert got.status == "done" and log == [("act", "Notes", "The Moon"), enter, enter, ("act", "Notes", essay[14:].strip())]
+    assert recipe._step("type a\nb", {**STATE, "app": "Slack"}) == ("type", "a b")
+    assert recipe._step("type a\nb", None) == ("type", "a b")
+
+
+def test_it_waits_for_a_page_before_typing_into_it(work, monkeypatch):
+    monkeypatch.setattr(recipe, "PAGE", 0)
+    monkeypatch.setattr(Panel, "front", lambda self: APPS["notes"], raising=False)
+    got, log, _, prompts, _ = work(reply("Notes", "open https://docs.google.com/document/create", "type hi"),
+                                   reply("Notes", "type hi"))
+    assert got.status == "done" and "Done so far: open https://docs" in prompts[1]
+    assert log == [("open", "https://docs.google.com/document/create"), ("act", "Notes", "hi")]
+
+
+def test_only_a_request_to_write_something_gets_the_hint_for_it():
+    seen = []
+    for request in ("write an essay about the moon", "write thanks for your help", "close this tab"):
+        recipe.plan(request, APPS["notes"], STATE, lambda system, user: seen.append(recipe.COMPOSE_HINT in user) or "{}")
+    assert seen == [True, False, False]
+
+
+def test_a_forgotten_bracket_after_the_steps_is_put_back():
+    raw = '{"app": "Notes", "steps": ["type She said \\"hi\\", ok.", "again": false, "risky": false}'
+    got = recipe.plan("do it", APPS["notes"], STATE, lambda *_: raw)
+    assert got.steps == (("type", 'She said "hi", ok.'),) and not got.look
 
 
 def test_an_answer_is_said_and_not_remembered(work):

@@ -10,7 +10,7 @@ import json
 import re
 import time
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from difflib import get_close_matches
 from pathlib import Path
 from urllib.parse import quote, urlsplit
@@ -49,11 +49,15 @@ In front: Shop, 3 field Search, 9 button Go. Request: look for red shoes -> {"wa
 In front: Mail, 5 row Ben: lunch, 6 row Ana: invoice. Request: what does ana want -> {"want": "read Ana's mail, row 6", "app": "Mail", "steps": ["click 6"], "again": true}
 Installed: """.replace("PAGES", ", ".join(names[0] for names in SETTINGS.values()))
 ROUNDS = 8
+NO_STEPS = "your last reply had no steps, but this app is open and these are its menus: give the steps, or look"
 # Return sends a message, submits a page or runs a command there, unless it is a search or address field.
 RETURN_ACTS = {"messages", "mail", "whatsapp", "slack", "discord", "telegram", "signal", "microsoft teams",
                "microsoft outlook", "google chrome", "safari", "firefox", "arc", "brave browser", "microsoft edge",
                "terminal", "iterm", "ghostty", "warp", "visual studio code", "cursor", "zoom.us", "claude", "chatgpt",
                "messenger"}
+# A line break only starts a new line there; elsewhere it could send a message or run a command.
+WRITING = {"microsoft word", "notes", "textedit", "pages", "stickies"}
+LONGEST = 4000  # characters in one step
 BROWSERS = {"google chrome", "safari", "firefox", "arc", "brave browser", "microsoft edge"}
 SEARCHES = re.compile(r"search|find|address|url|go to|filter|look up", re.I)
 MESSAGES = re.compile(r"\b(message|chat|reply|comment|prompt|write|say)\b", re.I)
@@ -74,7 +78,11 @@ DRAFTS = ("sms:&body=", "mailto:?")
 EMAIL = {"mail", "microsoft outlook"}
 EMAIL_HINT = ("A new email starts in its To field, so words typed there are lost. Use one step: "
               '"open mailto:?subject=WORDS&body=WORDS", also when it is for a person whose address you do not know, with a body of at most three short sentences.')
+COMPOSE = re.compile(r"\b(write|compose|draft)\b.*\b(essay|paragraph|poem|story|article|summary|letter|about|on)\b", re.I)
+COMPOSE_HINT = ('They want you to write it yourself: at most 250 words, in one "type" step after clicking where it goes, into what is '
+                'open in front (also a Google Docs page in a browser), with \\n between paragraphs.')
 LINKS = ("spotify:search:", "x-apple.systempreferences:", *DRAFTS)
+PAGE = 3  # seconds for a web page to open. ponytail: a fixed wait; a slow page still loses what is typed
 SETTLE = 0.35  # an app needs a moment to put the cursor in the new note or search field
 MENUS, ITEMS = 300, 140  # what a prompt may carry; more makes it slow
 
@@ -93,7 +101,7 @@ def fits(action, request: str, state: dict | None) -> bool:
     if not state:
         return True
     if action.value.startswith("https://www.google.com/search?q="):  # "search for the budget" may mean in this app
-        return (state["app"].lower() in BROWSERS or bool(re.search(r"\b(google|web|online|internet|look up)\b", request, re.I))
+        return (state["app"].lower() in BROWSERS or bool(re.search(r"\b(google|web|online|internet|look up|search up)\b", request, re.I))
                 or not any(SEARCHES.search(path.split(" > ")[-1]) for path, _ in state["menus"]))
     if action.kind != "keys":
         return True
@@ -139,7 +147,7 @@ def shown(step: tuple[str, str], state: dict | None = None) -> str:
         return f"“{what.partition(' ')[2]}”"
     if kind == "open":
         return "opened " + (urlsplit(what).hostname or what.split(":")[0])
-    return what.split(" > ")[-1] if kind == "menu" else what if kind == "say" else f"“{what}”"
+    return what.split(" > ")[-1] if kind == "menu" else what if kind == "say" else f"“{what if len(what) < 80 else what[:80] + '…'}”"
 
 
 def _item(state: dict | None, n: str) -> dict:
@@ -154,7 +162,10 @@ def _step(raw: str, state: dict | None) -> tuple[str, str]:
     """One checked step. ValueError or KeyError when it is not something this may do."""
     kind, _, what = raw.strip().partition(" ")
     what = what.strip()
-    if not what.isprintable() or not what or len(what) > 1000:
+    if kind == "type":
+        lines = [" ".join(line.split()) for line in what.splitlines()]
+        what = "\n".join(lines) if (state or {}).get("app", "").lower() in WRITING else " ".join(filter(None, lines))
+    if not what.replace("\n", "").isprintable() or not what or len(what) > LONGEST:
         raise ValueError(raw)
     if kind == "press":
         what = what.lower().replace(" ", "")
@@ -210,9 +221,13 @@ def plan(request: str, here: Path, state: dict | None, chat: Callable[[str, str]
     """One round, with the app here in front. chat(system, user) -> reply. before: what happened in the rounds so far."""
     apps, front = installed(), here.stem
     email = front.lower() in EMAIL
-    reply = chat(*_prompt(front, state, "\n".join(filter(None, [before, email and EMAIL_HINT])), request))
+    reply = chat(*_prompt(front, state, "\n".join(filter(None, [before, email and EMAIL_HINT, not email and COMPOSE.search(request) and COMPOSE_HINT])), request))
     try:
-        found = json.loads(re.search(r"\{.*\}", reply, re.S)[0])
+        text = re.search(r"\{.*\}", reply, re.S)[0]
+        try:
+            found = json.loads(text)
+        except ValueError:  # after a long text Claude at times leaves out the ] of the steps
+            found = json.loads(re.sub(r'(?<=[^\\]"), *(?="(?:again|risky|look)":)', "], ", text, count=1))
         name = str(found["app"])
         app = here if name and name.lower() in front.lower() else apps.get(name.lower())
         if found.get("look") or not app and any(not str(s).startswith(("open ", "say ")) for s in found["steps"]):
@@ -365,6 +380,11 @@ def work(request: str, here: Path, state: dict | None, panel, chat, think, cance
         if now.look:
             return done() if did and not now.steps and _listed(rounds[-1][1], rounds[-1][0] or {"menus": []}) else \
                 Result("look", app=here)
+        if not now.steps:  # "again", but it has this app's menus already
+            if log and log[-1] == NO_STEPS:
+                return Result("look", app=here)
+            log.append(NO_STEPS)
+            continue
         if now.steps[0][0] == "say":
             return done(now.steps[0][1] if question or not did else "")
         if rounds and rounds[-1][1] == now.steps:  # it wants the same again, so it sees nothing left to do
@@ -378,6 +398,9 @@ def work(request: str, here: Path, state: dict | None, panel, chat, think, cance
             if not ask(f"{words[:1].upper()}{words[1:]}?"):
                 return Result("cancelled")
             approved.update(why)
+        opens = next((n for n, (kind, what) in enumerate(now.steps[:-1]) if kind == "open" and what.startswith("https://")), None)
+        if opens is not None:  # the page has to open first; then it plans the rest from what is there
+            now = replace(now, steps=now.steps[: opens + 1], again=True)
         picked = None  # the row a later step is about
         for step in now.steps:
             if cancelled():
@@ -409,12 +432,22 @@ def work(request: str, here: Path, state: dict | None, panel, chat, think, cance
         if drafts(now.steps):
             return Result("done", "Draft ready, add who it is for. Nothing is sent", here)
         if now.steps[-1][0] == "open":
-            return done()
+            if opens is None:
+                return done()
+            think("Waiting for the page")
+            end = time.monotonic() + PAGE
+            while time.monotonic() < end and not cancelled():
+                time.sleep(0.05)
+            here, state = look_at(panel, cancelled)
+            front = here.stem
+            continue
         after = panel.read(here, cancelled=cancelled) or None
         same = bool(state and after) and (state["title"], state["items"]) == (after["title"], after["items"])
-        if not now.again and (not same or approved or not state["items"] or _listed(now.steps, state)):
+        # Not every app lists its page of text (Word does not), and trying again would type it twice.
+        typed = any(kind == "type" for kind, _ in now.steps)
+        if not now.again and (typed or not same or approved or not state["items"] or _listed(now.steps, state)):
             return done()
-        if same:
+        if same and not typed:
             log.append("nothing on screen changed, so that may not have worked; try another way")
         state = after
     if cancelled() or not did:
@@ -438,7 +471,13 @@ def _take(step, app: Path, state: dict | None, panel, cancelled) -> None:
     elif kind == "press":
         panel.act(app, strokes=strokes(what), cancelled=cancelled)
     elif kind == "type":
-        panel.act(app, text=what, cancelled=cancelled)
+        for n, line in enumerate(what.split("\n")):
+            if cancelled():
+                return
+            if n:
+                panel.act(app, strokes=strokes("return"), cancelled=cancelled)
+            if line:
+                panel.act(app, text=line, cancelled=cancelled)
     elif kind == "menu":
         panel.act(app, cancelled=cancelled)
         try:
