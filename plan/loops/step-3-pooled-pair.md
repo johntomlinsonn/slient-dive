@@ -2,7 +2,7 @@
 
 - **Plan step:** 3 (tuning), preparing Part 2
 - **Owner:** Ahan, with Claude
-- **Status:** planned. Limit chosen by Ahan on 2026-12-21, before any run. **Waiting for Jack to confirm the limit.** Nothing runs until he does.
+- **Status:** ready to run. Limit chosen by Ahan on 2026-12-21 and confirmed by Jack on 2026-12-22 (reported by Ahan), both before any run.
 
 ## Goal
 
@@ -51,7 +51,7 @@ If 1 or 2 fails, the result is "the app keeps one tuned pair per person". That i
 
 | # | What changed | Result | Evidence | Next |
 |---|---|---|---|---|
-| 0 | Limit chosen: pooled pair at most 3.0 points below own pair, per person; top 3 not lower | Chosen by Ahan, before any code or run. Jack: not yet confirmed | this file | Jack confirms, then write the script and smoke-run it |
+| 0 | Limit chosen: pooled pair at most 3.0 points below own pair, per person; top 3 not lower | Chosen by Ahan, then confirmed by Jack (told to Claude by Ahan, 2026-12-22), before any run | commits `bd99365`, `98d0e8f` hold the limit | Write the script and smoke-run it |
 
 ## Result
 
