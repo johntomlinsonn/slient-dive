@@ -1,7 +1,7 @@
 {
   "version": "0.0.1",
   "configurations": [
-    { "name": "web-demo", "runtimeExecutable": "uv", "runtimeArgs": ["run", "python", "-m", "silent_dive.web"], "port": 8766 },
+    { "name": "web-demo", "runtimeExecutable": "uv", "runtimeArgs": ["run", "python", "-m", "silent_dive.web", "--participant", "p1"], "port": 8766 },
     { "name": "recorder", "runtimeExecutable": "uv", "runtimeArgs": ["run", "python", "-m", "silent_dive.record", "--participant", "selftest"], "port": 8767 }
   ]
 }

@@ -12,7 +12,10 @@ Needs an Apple silicon Mac, [uv](https://docs.astral.sh/uv/) and about 12 GB of 
 scripts/setup.sh
 ```
 
-This fetches the pinned upstream code and the model weights. Two of the weights sit on Google Drive, which often refuses with "quota used up". Everything except those two models works without them; run the script again later.
+This fetches the pinned upstream code and the model weights. Two of the weights sit on Google Drive, which often refuses with "quota used up". Everything except those two models works without them. If it refuses, run the script again later, or open the file in a browser where you are signed in to Google and save it yourself:
+
+- [Auto-AVSR](https://drive.google.com/file/d/1r1kx7l9sWnDOCnaFHIGvOtzuhFyFA88_/view) as `weights/auto_avsr.pth` (1 GB): the second model of the browser demo.
+- [USR 2.0](https://drive.google.com/file/d/1LzFOTYu45zCLOHGVLQt7pMGjw6jmmo9Y/view) as `weights/usr2_huge.pth` (7 GB): optional, only compared in the results table.
 
 ## Try it in the browser
 
@@ -20,7 +23,9 @@ This fetches the pinned upstream code and the model weights. Two of the weights 
 uv run python -m silent_dive.web
 ```
 
-Open http://localhost:8766, turn the camera on, hold Space and mouth a phrase. The page shows what it read, the closest of 100 commands, and the full list. It runs on this Mac, records no sound and saves nothing. After tuning (below), add `--participant p1` to use your own model.
+Open http://localhost:8766, turn the camera on, hold Space and mouth a phrase. The page shows what it read, the closest of 100 commands, and the full list. It runs on this Mac, records no sound and saves nothing. After tuning (below), add `--participant p1`: two models tuned to you then read together.
+
+Already tuned before the second model was added? Run `uv run python -m silent_dive.tune --participant p1 --only-helper` (about 2 minutes).
 
 ## Find out how well it reads you
 

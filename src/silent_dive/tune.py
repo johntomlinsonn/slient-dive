@@ -1,17 +1,19 @@
 """Step 3: tune the lip reader to one person, and test it only on phrases it never trained on.
 
-    uv run python -m silent_dive.tune --participant p1
+    uv run python -m silent_dive.tune --participant p1 [--only-helper]
 
 Five folds: train on 4 groups of phrases, test on the fifth, rotate. Every clip of a phrase stays on one side.
 The method is Auto-AVSR's (same loss mix, crops and time masks, Apache 2.0), cut down to one Mac: one clip at a
 time, a small learning rate, and only part of the model. It starts from Chaplin's weights, which share
-Auto-AVSR's design and read better on paper (19.1% against 20.3% error).
+Auto-AVSR's design and read better on paper (19.1% against 20.3% error). At the end Auto-AVSR's own weights are tuned
+the same way, as the helper that pair.py reads with.
 """
 
 import argparse
 import json
 import multiprocessing
 import random
+import subprocess
 import sys
 import tempfile
 import time
@@ -22,15 +24,15 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-from . import RECORDINGS, RUNS
+from . import RECORDINGS, RUNS, WEIGHTS
 from .clip import Clip, list_clips
-from .models import DEVICE, Chaplin
+from .models import DEVICE, AutoAvsr, Chaplin
 from .rank import pick_threshold
 from .score import READINGS, commands_for, phrase_fold, record, word_accuracy
 
 EPOCHS, LR, BATCH = 8, 5e-5, 8
 CTC_WEIGHT, SMOOTHING = 0.1, 0.1
-FROZEN = ("encoder.frontend.", "decoder.embed.")
+FROZEN = ("encoder.frontend.", "frontend.", "decoder.embed.")  # Chaplin's name and Auto-AVSR's for the first layers
 
 
 def augment(crops: np.ndarray, rng: random.Random) -> np.ndarray:
@@ -128,12 +130,29 @@ def cross_validate(name: str, model: Chaplin, start: dict, clips: list[Clip], mo
     return records
 
 
+def tune_helper(participant: str, root: Path) -> None:
+    """Tune Auto-AVSR on the kinds of takes that worked best for the main model."""
+    if not (WEIGHTS / "auto_avsr.pth").exists():
+        return print("No helper model: weights/auto_avsr.pth is missing (scripts/setup.sh fetches it).")
+    main_model = RUNS / f"tuned-{participant}.json"
+    if not main_model.exists():
+        sys.exit(f"Tune the main model first: --participant {participant} without --only-helper.")
+    modes = tuple(json.loads(main_model.read_text())["variant"].split("+"))
+    model, out = AutoAvsr(), RUNS / f"tuned-{participant}-helper.pth"
+    start = {k: v.clone() for k, v in model.model.state_dict().items()}
+    torch.save(train(model, start, usable(list_clips(root, participant=participant), modes)), out)
+    print(f"Helper model tuned: {out}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--participant", required=True)
     ap.add_argument("--root", type=Path, default=RECORDINGS)
     ap.add_argument("--apply-to", metavar="PERSON", help="score this other person's clips with --participant's tuned model")
+    ap.add_argument("--only-helper", action="store_true", help="the main model is tuned already: add the helper")
     a = ap.parse_args()
+    if a.only_helper:
+        return tune_helper(a.participant, a.root)
     model = Chaplin()
     start = {k: v.clone() for k, v in model.model.state_dict().items()}
     out = RUNS / f"tuned-{a.participant}.json"
@@ -169,7 +188,10 @@ def main() -> None:
                                 if (r := records[c.id])["ranked"][0][0] == c.meta["phrase"]])
     torch.save(train(model, start, usable(clips, modes)), out.with_suffix(".pth"))
     out.write_text(json.dumps({"variant": variant, "threshold": threshold}))
-    print(f"Final model tuned on every phrase ({variant}): {out.with_suffix('.pth')}")
+    print(f"Final model tuned on every phrase ({variant}): {out.with_suffix('.pth')}", flush=True)
+    # Its own process: the upstream packages clash.
+    subprocess.run([sys.executable, "-m", "silent_dive.tune", "--participant", a.participant, "--root", str(a.root),
+                    "--only-helper"], check=True)
 
 
 if __name__ == "__main__":

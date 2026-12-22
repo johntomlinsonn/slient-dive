@@ -55,6 +55,12 @@ def test_reads_a_video(ask, tmp_path):
     assert (status, out["text"], out["top"], out["sure"]) == (200, "30 frames", ["open maps"], False)
 
 
+def test_still_lips_get_a_message(ask, tmp_path, monkeypatch):
+    monkeypatch.setattr(web, "score_commands", lambda *_: ([("go back", -9.0)], float("inf")))
+    status, out = ask("POST", "/read", video(tmp_path, 30))
+    assert status == 422 and "no words" in out
+
+
 def test_bad_input_gets_a_message_not_a_crash(ask, tmp_path):
     assert "Too short" in ask("POST", "/read", video(tmp_path, 5))[1]
     assert "empty" in ask("POST", "/read", b"not a video")[1]

@@ -21,7 +21,7 @@
   </section>
   <aside>
     <h1>Commands to try</h1>
-    <p class="soft">It was not trained on these. It reads any English, then ranks these 100 by how well they fit your lips. Phrases that are not listed can be read, but not matched.</p>
+    <p class="soft"><span id="trained">It was not trained on these.</span> It reads any English, then ranks these 100 by how well they fit your lips. Phrases that are not listed can be read, but not matched.</p>
     <h2>Main 50 commands</h2><ul class="cols" id="recorded"></ul>
     <h2>50 more it can match</h2><ul class="cols" id="extra"></ul>
   </aside>
@@ -29,6 +29,7 @@
 <script>
 const $ = id => document.getElementById(id), lists = /*DATA*/null;
 const items = (box, texts) => box.replaceChildren(...texts.map(t => Object.assign(document.createElement("li"), { textContent: t })));
+if (lists.tuned) $("trained").textContent = "Two models tuned to you read together. They trained on the main 50, so new phrases read less well.";
 items($("recorded"), lists.recorded); items($("extra"), lists.extra);
 let stream, recorder, busy = false, tried = false;
 

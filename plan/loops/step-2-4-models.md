@@ -2,7 +2,7 @@
 
 - **Plan step:** 2, 3 and 4
 - **Owner:** Claude, for Jack
-- **Status:** running. Passed on public SPOKEN video; the real check needs mouthed recordings
+- **Status:** running. First real mouthed score: 59% of words with the shipped model, 66% with a helper model. Goal is 75%
 
 ## Goal
 
@@ -33,10 +33,34 @@ All on an Apple M5 Pro, 48 GB, with Chaplin's model. **These people speak aloud 
 
 False accepts with the right command taken off the list: 30% to 0% (s1) and 8% to 0% (addresses) after tuning, while refusing 7 to 8% of real commands.
 
+### On real mouthed takes (p1, one sitting, 50 mouthed commands, phrases never trained on)
+
+| Reader | Words right | Right first of 100 | In top 3 |
+|---|---|---|---|
+| Chaplin, untuned | 17% (5 to 28) | 26 of 50 | 40 of 50 |
+| Auto-AVSR, untuned | 30% (18 to 42) | 35 of 50 | 46 of 50 |
+| USR 2.0, untuned | 25% (14 to 35) | cannot rank | - |
+| Chaplin, tuned on aloud only | 36% (24 to 48) | 35 of 50 | 44 of 50 |
+| Chaplin, tuned on aloud and mouthed (what `tune` ships) | 59% (47 to 69) | 41 of 50 | 47 of 50 |
+| Auto-AVSR, tuned the same way | 62% (51 to 73) | 38 of 50 | 45 of 50 |
+| Both tuned, together | 66% (54 to 76) | 42 of 50 | 47 of 50 |
+
+"Together": each model gives its 5 best readings, both score all of them, the highest sum wins. Against tuned Chaplin
+alone that is +7.3 points (-1.1 to +17.3), so not certain on 50 takes. On the 100 public address clips, untuned, it was
++4.8 (+2.4 to +7.5). It does not help picking from the list. The browser demo reads this way (`pair.py`); the
+dry-run demo only picks commands, so it keeps the main model.
+
+USR 2.0 added 1 point to the other two untuned and needs about 5 s per take, so it was dropped.
+
+**Bug found and fixed:** holding the key and doing nothing gave a sure command on 10 of 10 idle takes. The model read
+nothing, but the code scored the letter "a" in its place. An empty reading is now always "not sure": 0 of 10, and none of
+the 100 command takes read as empty on the held-out tuned models. `runs/readings` made before the fix still say 10 of 10.
+Off-list phrases are still accepted 2 of 10 times, and 23 of 50 when the right command is taken off the list.
+
 ## Result
 
 The method works on this Mac without a cloud GPU. Still open:
 
-- **Mouthing itself.** Published work found silent speech harder to read than spoken (up to 8.5 points, arXiv 1802.06399).
-- **Auto-AVSR and USR 2.0 were not run.** Google Drive refused the weights (quota). Their adapters were only exercised with random weights. Tuning uses Chaplin's weights with Auto-AVSR's method instead.
+- **Mouthing itself.** Aloud takes read better than mouthed ones (74% against 59%, tuned). Mouthed takes in training helped most (36% to 59%), so more of them is the first thing to try.
+- **Weights from Google Drive.** `scripts/setup.sh` was refused (quota), but signed in to Chrome both files downloaded. Move them to `weights/auto_avsr.pth` (MD5 starts 49f77, as published) and `weights/usr2_huge.pth`.
 - The pretraining sets include public YouTube talks, so the address clips may flatter the untuned score.
