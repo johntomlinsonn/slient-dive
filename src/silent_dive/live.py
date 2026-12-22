@@ -90,6 +90,8 @@ def decider(ranker, helper, chat):
                 think(f"Looks like “{texts[0]}”. Working out what you meant")
             return texts
 
+        if chat is NoPlanner.chat:  # no model to hand the free reading to: do not spend seconds on it
+            return commands[0] if sure else None
         return resolve(commands, sure, free, chat)
 
     return decide
@@ -112,7 +114,31 @@ class Eyes:
             print(f"Not read in advance: {e}", flush=True)
 
 
-def doer(panel, freefall, chat, acting, cancelled, pool, learned):
+class NoPlanner:
+    """--no-planner: no local model and no Freefall. Known commands still run; a request that needs a model is refused."""
+
+    provider, env = None, {}
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        return None
+
+    @staticmethod
+    def chat(*_):
+        raise RuntimeError("no planner")  # intent.guesses goes on without a model
+
+    def do(self, *_, **__):  # doer never asks: it refuses first
+        raise RuntimeError("no planner")
+
+
+class NoEyes:
+    def open(self) -> None:
+        pass
+
+
+def doer(panel, freefall, chat, acting, cancelled, pool, learned, has_planner=True):
     """(request, think) -> (status, what to say): a known command at once, else steps from what the app lists, else
     Freefall looks at the screen."""
     def do(request, think):
@@ -121,11 +147,16 @@ def doer(panel, freefall, chat, acting, cancelled, pool, learned):
         if action and action.kind == "say":
             return "done", actions.do(action, panel.press)
         front, state = recipe.look_at(panel, cancelled)
+        if cancelled():  # a tap while the app was being read: the read comes back empty and would pass as "fits"
+            learned.forget(request, front)  # not what they wanted
+            return "cancelled", ""
         if action and recipe.fits(action, request, state):
             if acting and actions.needs_yes(request) and not ask(f"{request[:1].upper()}{request[1:]}?"):
                 return "cancelled", ""
             return "done", actions.do(action, panel.press) if acting else f"Would do: {request}"
 
+        if not has_planner:
+            return "failed", "That needs the planner. Start again without --no-planner."
         think("Working out the steps")
         if acting:
             job = pool.submit(recipe.work, request, front, state, panel, chat, think, cancelled, ask, learned)
@@ -169,6 +200,8 @@ def main() -> None:
     ap.add_argument("--participant", required=True)
     ap.add_argument("--act", action="store_true", help="really move the mouse and type")
     ap.add_argument("--replay", type=Path, metavar="VIDEO", help="read this video once instead of the camera")
+    ap.add_argument("--no-planner", action="store_true",
+                    help="no local model and no Freefall: only known commands run, anything else is refused")
     a = ap.parse_args()
     if not re.fullmatch(r"[\w-]+", a.participant):  # it names folders and files
         raise SystemExit("participant: letters, digits, - and _ only")
@@ -189,15 +222,17 @@ def main() -> None:
     mode = "drive" if a.act else "dry-run"
     helper = None
     try:
-        act.check_ready(mode)  # before the models, which take most of a minute to load
+        if not a.no_planner:
+            act.check_ready(mode)  # before the models, which take most of a minute to load
         ranker, helper = load_reader(a.participant)
         ranker.commands = actions.vocabulary()
         # The key first: it fails at once without permission, and the models take most of a minute.
-        with (TalkKey() if take is None else nullcontext() as key, Panel() as panel, Planner() as planner,
-              act.Freefall(planner.provider, planner.env, mode) as freefall):
+        with (TalkKey() if take is None else nullcontext() as key, Panel() as panel,
+              (NoPlanner() if a.no_planner else Planner()) as planner,
+              (NoPlanner() if a.no_planner else act.Freefall(planner.provider, planner.env, mode)) as freefall):
             decide = decider(ranker, helper, planner.chat)
             pool = ThreadPoolExecutor(1)  # one reading at a time: the models are shared
-            learned, eyes = Learned(), Eyes(panel, planner.chat)
+            learned, eyes = Learned(), (NoEyes() if a.no_planner else Eyes(panel, planner.chat))
 
             def show(state, title="", text=""):
                 panel.show(state, f"Dry run. {title}" if state == "done" and not a.act else title, text)
@@ -206,12 +241,18 @@ def main() -> None:
                 before = key.presses if key else 0
                 cancelled = lambda: bool(key) and key.presses != before  # noqa: E731
 
-                handle(take, decide, doer(panel, freefall, planner.chat, a.act, cancelled, pool, learned), show, cancelled, pool)
+                handle(take, decide, doer(panel, freefall, planner.chat, a.act, cancelled, pool, learned, not a.no_planner),
+                       show, cancelled, pool)
                 end = time.monotonic() + TAP_SECONDS
                 while key and key.held() and time.monotonic() < end:
                     time.sleep(0.01)  # a tap only cancels; still held after this, it is the next request
 
-            if a.act:
+            if a.no_planner:
+                print("No planner: known commands only. Anything that needs a model is refused, not guessed.")
+            if a.act and a.no_planner:
+                print("ACTING: shortcuts, apps and pages happen at once, in the app in front. Tap right Option to "
+                      "cancel. Only what cannot be undone asks first.")
+            elif a.act:
                 print("ACTING: shortcuts, apps and pages happen at once, in the app in front. For the rest it types "
                       "and moves your real mouse. Tap right Option to cancel. Only what cannot be undone asks first.")
             else:

@@ -41,6 +41,8 @@ Needs a tuned participant (below), [oMLX](https://github.com/jundot/omlx) and th
    uv run python -m silent_dive.live --participant p1 --act
    ```
 
+No oMLX or Qwen model, or Freefall's client? Add `--no-planner`: only the known commands run (shortcuts, apps, pages, volume), with our tuned reader and no AI, and anything else is refused. It is still a dry run without `--act`.
+
 Hold **right Option** in any app, mouth a request, and let go. A box drops out of the notch and says what it is thinking and doing. While it runs, other apps do not see that key; they get it back when you quit.
 
 It knows over 500 commands: every installed app, common websites, shortcuts, volume and brightness (`src/silent_dive/actions.py` lists them). One it is sure of runs in under a second, in the app in front, with no AI involved. So bring the app you want to control to the front first: "close this tab" closes a tab there.

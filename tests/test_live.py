@@ -252,3 +252,55 @@ def test_replay_with_act_is_refused(app):
 def test_bad_participant_is_refused(app):
     with pytest.raises(SystemExit, match="letters"):
         app("--participant", "../x")
+
+
+def test_no_planner_runs_a_known_command_without_a_model_or_freefall(app):
+    log = app("--act", "--no-planner", request="open a new tab")
+    assert log.pressed == [("keys", actions.strokes("cmd+t"))]
+    assert log.modes == [] and "planner" not in log.closed and "freefall" not in log.closed  # neither was started
+    assert log.shown[-1][0] == "done"
+
+
+def test_no_planner_refuses_what_needs_a_model(app, capsys):
+    log = app("--act", "--no-planner", request="tell sam hello")
+    assert log.pressed == [] and log.modes == [] and log.freefall.done == []
+    assert log.shown[-1] == ("error", "That needs the planner. Start again without --no-planner.")
+    assert "No planner" in capsys.readouterr().out
+
+
+def test_no_planner_chat_raises_so_guessing_goes_on_without_a_model():
+    from silent_dive import intent
+
+    assert intent.guesses(["open the file"], ["go back"], live.NoPlanner.chat) == []
+    assert intent.resolve(["go back"], False, lambda: ["open the file"], live.NoPlanner.chat) is None
+
+
+def test_a_tap_while_the_app_is_read_cancels_before_a_known_command_runs(monkeypatch, notes):
+    pressed = []
+    monkeypatch.setattr(live.recipe, "installed", lambda: {"safari": Path("/Applications/Safari.app")})
+    state = {"cancelled": False}
+
+    def read(*_, **k):
+        state["cancelled"] = True  # the user tapped right Option during the read, which then comes back empty
+        return {}
+
+    panel = NS(ask=lambda *a, **k: True, front=lambda: "Safari", press=lambda *k: pressed.append(k), read=read)
+    with ThreadPoolExecutor(1) as pool:
+        do = live.doer(panel, Freefall(), None, True, lambda: state["cancelled"], pool, notes, False)
+        assert do("close this tab", lambda words: None) == ("cancelled", "")
+    assert pressed == []
+
+
+def test_no_planner_does_not_read_freely_when_unsure(monkeypatch):
+    monkeypatch.setattr(live, "mouth", lambda *a: np.zeros(2))
+    monkeypatch.setattr(live, "readings", lambda *a: pytest.fail("free reading is wasted without a planner"))
+    monkeypatch.setattr(live, "closest", lambda *a, **k: (["go back"], False))
+    take = (np.zeros(2), [100.0, 101.0], None)
+    assert live.decider(None, None, live.NoPlanner.chat)(take, lambda *_: None) is None
+    monkeypatch.setattr(live, "closest", lambda *a, **k: (["go back"], True))
+    assert live.decider(None, None, live.NoPlanner.chat)(take, lambda *_: None) == "go back"
+
+
+def test_no_planner_in_dry_run_starts_nothing_and_refuses(app):
+    log = app("--no-planner", request="tell sam hello")
+    assert log.modes == [] and log.pressed == [] and log.shown[-1][0] == "error"
