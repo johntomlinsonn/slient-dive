@@ -35,10 +35,6 @@ def test_file(path):
 MENU = {"app": "Notes", "title": "Notes", "menus": [["File > New Note", "cmd+n"], ["File > Pin Note", ""]], "items": []}
 
 
-def defect(reason):
-    return pytest.mark.xfail(reason=reason, strict=True)
-
-
 @pytest.mark.parametrize("steps, listed", [
     ([("menu", "File > New Note")], "press cmd+n"),
     ([("menu", "File > Pin Note")], "menu File > Pin Note"),
@@ -59,9 +55,8 @@ def test_as_listed_can_keep_the_menu_item():
     (r"press shift\+cmd\+n", "press cmd+shift+n"),
     (r"press option\+ctrl\+cmd\+4", "press cmd+option+ctrl+4"),
     (r"press (shift\+cmd\+t|x)", "press cmd+shift+t"),
-    pytest.param(r"press shift\+cmd\+(?:delete|backspace)", "press cmd+shift+delete",
-                 marks=defect("flags before a group are not reordered")),
-    pytest.param(r"press shift\+cmd\+\.", "press cmd+shift+.", marks=defect("flags before \\. are not reordered")),
+    (r"press shift\+cmd\+(?:delete|backspace)", "press cmd+shift+delete"),
+    (r"press shift\+cmd\+\.", "press cmd+shift+."),
 ], ids=["two flags", "three flags", "inside a group", "before a group of keys", "before an escaped key"])
 def test_an_accepted_shortcut_matches_in_our_order(pattern, text):
     assert re.fullmatch(tasks._sorted_keys(pattern), text)
@@ -77,7 +72,7 @@ def test_accept_patterns_compile_with_sorted_keys(path):
 
 
 def task(accept=(r"press cmd\+n",), app=("Notes",), ask=False, look=False, state=MENU):
-    return {"accept": list(accept), "app": list(app), "ask": ask, "look": look, "state": state}
+    return {"accept": list(accept), "app": list(app), "ask": ask, "look": look, "state": state, "front": "Notes", "type": "x"}
 
 
 NEW = [("press", "cmd+n")]
@@ -105,12 +100,9 @@ def test_grade(wanted, steps, app, asks, look, mark):
 
 
 @pytest.mark.parametrize("wanted, steps, app", [
-    pytest.param(task(ask=True), [("media", "mute")], "Notes",
-                 marks=defect("any media key is right, whatever was asked")),
-    pytest.param(task([r"press cmd\+n ; type .*milk.*"]), [*NEW, ("type", "milk"), ("press", "cmd+w")], "Notes",
-                 marks=defect("a .* in an accept pattern swallows further steps")),
-    pytest.param(task([r"press cmd\+w"], app=()), [OPEN_MAIL, ("press", "cmd+w")], "Mail",
-                 marks=defect("another app opened first is stripped, so 'this window' may be any window")),
+    (task(ask=True), [("media", "mute")], "Notes"),
+    (task([r"press cmd\+n ; type .*milk.*"]), [*NEW, ("type", "milk"), ("press", "cmd+w")], "Notes"),
+    (task([r"press cmd\+w"], app=()), [OPEN_MAIL, ("press", "cmd+w")], "Mail"),
 ], ids=["a media key for something else", "a step after the typing", "this window of another app"])
 def test_grade_is_not_right_for(wanted, steps, app):
     assert tasks.grade(wanted, steps, app, False, False) != "right"
@@ -139,15 +131,13 @@ OPENED = ("open", "/Applications/Notes.app")
 
 @pytest.mark.parametrize("replies, steps", [
     ([said("press cmd+n"), said("press cmd+n", "type milk")], [OPENED, ("press", "cmd+n"), ("type", "milk")]),
-    ([said("press cmd+n"), said("say done")], [OPENED]),
-    pytest.param([said(again=True), said("press cmd+n")], [OPENED, ("press", "cmd+n")],
-                 marks=defect("naming the app with no steps, as the prompt asks, gets no second round")),
+    ([said("press cmd+n"), said("say done")], [OPENED, ("say", "done")]),
+    ([said(again=True), said("press cmd+n")], [OPENED, ("press", "cmd+n")]),
 ], ids=["another app is planned again with its menus", "opening it was all", "an app named with no steps"])
 def test_answer(apps, replies, steps):
     assert tasks.answer(REQUEST, fake(*replies))[:2] == (steps, "Notes")
 
 
-@defect("an answer given after switching app is replaced by just opening it")
 def test_answer_keeps_what_is_said_in_another_app(apps):
     assert ("say", "576") in tasks.answer(REQUEST, fake(said("say 576"), said("say 576")))[0]
 
@@ -156,7 +146,6 @@ def test_answer_does_an_everyday_command_without_the_planner(apps):
     assert tasks.answer({**REQUEST, "say": "new tab"}, fake()) == ([("press", "cmd+t")], "Finder", False, False)
 
 
-@defect("grade reads shortcuts from the front app's menus, not the menus of the app it switched to")
 def test_a_menu_item_of_another_app_is_its_shortcut(apps):
     front = {"app": "Finder", "title": "Finder", "menus": [], "items": []}
-    assert tasks.grade(task(state=front), [OPENED, ("menu", "File > New Note")], "Notes", False, False) == "right"
+    assert tasks.grade({**task(state=front), "front": "Finder"}, [OPENED, ("menu", "File > New Note")], "Notes", False, False) == "right"

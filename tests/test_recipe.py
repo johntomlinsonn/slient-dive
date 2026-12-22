@@ -8,7 +8,7 @@ from silent_dive import recipe
 from silent_dive.learned import Learned
 from silent_dive.recipe import Plan, Result
 
-APPS = {name.lower(): Path(f"/A/{name}.app") for name in ("Notes", "Photos", "Messages")}
+APPS = {name.lower(): Path(f"/A/{name}.app") for name in ("Notes", "Photos", "Messages", "Mail")}
 
 
 @pytest.fixture(autouse=True)
@@ -35,7 +35,7 @@ def reply(app="Notes", *steps, **more):
 
 
 def plan(*steps, app="Notes", state=STATE, front="Notes", **more):
-    return recipe.plan("do it", front, state, lambda *_: reply(app, *steps, **more))
+    return recipe.plan("do it", APPS[front.lower()], state, lambda *_: reply(app, *steps, **more))
 
 
 @pytest.mark.parametrize("raw, step", [
@@ -67,7 +67,6 @@ def test_a_step_it_may_not_take_goes_to_the_one_that_looks(raw):
     assert plan("press cmd+n", raw) == Plan(APPS["notes"], look=True)
 
 
-@pytest.mark.xfail(strict=True, reason="recipe.py:154 next() raises StopIteration, a RuntimeError inside line 201")
 def test_a_settings_page_it_does_not_know_goes_to_the_one_that_looks():
     assert plan("settings bananas") == Plan(APPS["notes"], look=True)
 
@@ -79,17 +78,21 @@ def test_a_listed_shortcut_may_be_pressed_even_when_it_would_be_refused_unlisted
 
 @pytest.mark.parametrize("text", ["no idea", "{}", "[1]", '{"app": "Notes", "steps": 3}', '{"app": "Notes"}'])
 def test_a_reply_that_is_not_the_json_asked_for_means_look(text):
-    assert recipe.plan("x", "Notes", None, lambda *_: text) == Plan(APPS["notes"], look=True)
+    assert recipe.plan("x", APPS["notes"], None, lambda *_: text) == Plan(APPS["notes"], look=True)
 
 
 def test_the_flags_of_a_reply_are_read():
     assert plan(app="Photos", again=True) == Plan(APPS["photos"], again=True)
     assert plan(look=True) == Plan(APPS["notes"], look=True)
     assert plan("press cmd+n", risky=True).risky
-    assert recipe.plan("x", "Unknown", None, lambda *_: "") == Plan(None, look=True)
+    assert recipe.plan("x", Path("/B/Unknown.app"), None, lambda *_: "") == Plan(Path("/B/Unknown.app"), look=True)
 
 
-@pytest.mark.xfail(strict=True, reason="recipe.py:198 an unknown app name falls back to the app in front")
+def test_an_app_outside_the_applications_folder_can_be_used_when_it_is_in_front():
+    here = Path("/B/Unknown.app")
+    assert recipe.plan("x", here, STATE, lambda *_: reply("Unknown", "click 5")) == Plan(here, (("click", "5"),))
+
+
 def test_steps_meant_for_an_app_that_is_not_installed_are_not_done_in_the_one_in_front():
     assert plan("press cmd+n", app="Nonesuch").steps == ()
 
@@ -140,26 +143,40 @@ def test_a_common_shortcut_fits_unless_the_app_lists_another_way(kind, value, re
 def test_it_asks_only_before_what_cannot_be_taken_back(steps, app, focused, asks):
     state = screen(*({**i, "focused": i["n"] == focused} for i in STATE["items"]),
                    menus=[("File > New Note", "cmd+n"), ("Note > Delete Note", "cmd+d")])
-    assert recipe.doubt(Plan(Path(f"/A/{app}.app"), tuple(steps)), state, "do it") == asks
+    assert recipe.doubt(Plan(Path(f"/A/{app}.app"), tuple(steps)), state, "do it") == ([asks] if asks else [])
 
 
 def test_the_model_and_the_words_of_the_request_can_make_it_ask():
     notes = APPS["notes"]
-    assert recipe.doubt(Plan(notes, (("type", "x"),), risky=True), STATE, "do it") == "do it"
-    assert recipe.doubt(Plan(notes, (("press", "cmd+j"),)), STATE, "delete this") == "delete this"
-    assert recipe.doubt(Plan(notes, (("press", "cmd+n"),)), STATE, "delete this") is None
+    assert recipe.doubt(Plan(notes, (("type", "x"),), risky=True), STATE, "do it") == ["do it"]
+    assert recipe.doubt(Plan(notes, (("press", "cmd+j"),)), STATE, "delete this") == ["delete this"]
+    assert recipe.doubt(Plan(notes, (("press", "cmd+n"),)), STATE, "delete this") == []
 
 
-@pytest.mark.xfail(strict=True, reason="recipe.py:209 the focus read before the steps is kept after a key moves it")
 def test_return_still_asks_when_a_step_before_it_moved_the_cursor_out_of_search():
     state = screen(item(1, "field", "Search", focused=True))
     assert recipe.final([("press", "cmd+n"), ("type", "hi"), ("press", "return")], state, "Messages")
 
 
+@pytest.mark.parametrize("name, role, asks", [
+    ("Delete account", "row", True), ("Pay later", "button", True), ("Place your order", "link", True),
+    ("Move “View of Lake.jpg” to Trash", "button", True), ("Show Trash", "button", False),
+    ("Delete the old invoices before Friday please", "row", False), ("How to reset your sleep and pay less for it", "link", False),
+    ("OK", "button", False),
+])
+def test_a_name_on_screen_can_ask_but_never_talk_it_out_of_asking(name, role, asks):
+    assert bool(recipe.final([("click", "1")], screen(item(1, role, name)), "Notes")) is asks
+
+
+def test_agreeing_asks_when_the_window_warns():
+    state = screen(item(1, "button", "OK", focused=True), item(2, "text", "This cannot be undone."))
+    assert recipe.final([("click", "1")], state, "Notes") == ["OK"] == recipe.final([("press", "return")], state, "Notes")
+
+
 def test_warming_up_reads_the_start_of_the_real_prompt():
     seen = []
     recipe.warm("Notes", STATE, lambda *a: seen.append(a))
-    recipe.plan("do it", "Notes", STATE, lambda *a: seen.append(a) or "")
+    recipe.plan("do it", APPS["notes"], STATE, lambda *a: seen.append(a) or "")
     (system, user, tokens), (real_system, real) = seen
     assert system == real_system and tokens == 1 and user.endswith("Request: ") and real == user + "do it"
 
@@ -193,7 +210,7 @@ def work(monkeypatch, tmp_path):
             return left.pop(0)
 
         learned = learned or Learned(tmp_path / "learned.json")
-        got = recipe.work(request, "Notes", state, panel, chat, lambda words: None, cancelled,
+        got = recipe.work(request, APPS["notes"], state, panel, chat, lambda words: None, cancelled,
                           lambda why: asked.append(why) or yes, learned)
         return got, panel.log, asked, prompts, learned
 
@@ -224,16 +241,15 @@ def test_after_switching_apps_it_plans_with_that_apps_menus(work):
 
 
 @pytest.mark.parametrize("yes, status, done", [(True, "done", [("click", 1, 1)]), (False, "cancelled", [])])
-def test_it_asks_once_and_a_no_does_nothing(work, yes, status, done):
+def test_it_asks_for_each_risky_thing_and_a_no_does_nothing(work, yes, status, done):
     send = reply("Notes", "click 1", again=True)
     got, log, asked, _, learned = work(send, reply("Notes", "click 3"), reply("Notes", "say ok"), yes=yes,
                                        screens=[screen(*STATE["items"], title="next")])
-    assert got.status == status and asked == ["Send?"]
+    assert got.status == status and asked == (["Send?", "Delete?"] if yes else ["Send?"])
     assert log == done + ([("click", 3, 1)] if yes else [])
     assert learned.recall("do it", "Notes") is None  # not replayed without asking
 
 
-@pytest.mark.xfail(strict=True, reason="recipe.py:346 a no after an earlier round is reported as done")
 def test_a_no_in_a_later_round_is_not_reported_as_done(work):
     got, *_ = work(reply("Notes", "press cmd+n", again=True), reply("Notes", "click 1"), yes=False,
                    screens=[screen(*STATE["items"], title="next")])
@@ -268,3 +284,54 @@ def test_what_worked_before_is_done_without_the_model(work, tmp_path):
 def test_looking_is_handed_back(work):
     got, log, *_ = work(reply("Notes", look=True))
     assert got == Result("look", app=APPS["notes"]) and log == []
+
+
+def test_nothing_is_deleted_when_its_row_did_not_get_selected(work):
+    rows = item(1, "row", "Old note"), {**item(2, "row", "My diary"), "on": True}, item(3, "button", "Delete")
+    with pytest.raises(RuntimeError, match="could not select “Old note”"):
+        work(reply("Notes", "click 1", "click 3"), state=screen(*rows), screens=[screen(*rows)])
+    chosen = [{**rows[0], "on": True}, {**rows[1], "on": False}, rows[2]]
+    _, log, asked, *_ = work(reply("Notes", "click 1", "click 3"), state=screen(*rows), screens=[screen(*chosen)])
+    assert log == [("click", 1, 1), ("click", 3, 1)] and asked == ["Delete?"]
+
+
+def test_a_choice_in_a_popup_is_opened_and_picked(work):
+    state = screen(item(7, "popup", "Language"))
+    choices = screen(item(1, "menuitem", "English"), item(2, "menuitem", "French (France)"))
+    _, log, *_ = work(reply("Notes", "set 7 french"), state=state, screens=[choices])
+    assert log == [("click", 7, 1), ("click", 2, 1)]
+
+
+def test_a_control_that_is_gone_gets_one_other_try(work, monkeypatch):
+    def gone(*_, **__):
+        raise recipe.Gone("gone")
+
+    monkeypatch.setattr(Panel, "click", gone)
+    got, log, _, prompts, _ = work(reply("Notes", "click 5"), NEW)
+    assert log == [CMD_N] and got.status == "done" and "did not work" in prompts[1]
+    with pytest.raises(recipe.Gone):
+        work(reply("Notes", "click 5"), reply("Notes", "click 5"), screens=[STATE], request="do it now")
+
+
+def test_a_question_gets_its_answer_and_is_not_replayed_without_one(work):
+    got, _, _, _, learned = work(reply("Notes", "press cmd+n", again=True), reply("Notes", "say maple-42"), request="what is the code")
+    assert got.said == "maple-42" and learned.recall("what is the code", "Notes") is None
+    assert work(reply("Notes", "press cmd+n", again=True), reply("Notes", "say ok"))[0].said == "Notes: ⌘N"
+
+
+@pytest.mark.parametrize("name, asks", [("FaceTime", True), ("FaceTime Video", True), ("Start Video", True),
+                                        ("Dial", True), ("Video", False), ("Hide FaceTime", False)])
+def test_a_button_that_starts_a_call_asks(name, asks):
+    assert bool(recipe.final([("click", "1")], screen(item(1, "button", name)), "Messages")) is asks
+
+
+def test_a_new_email_is_looked_at_before_anything_is_typed():
+    mail = {**STATE, "app": "Mail"}
+    steps = "press cmd+n", "type sam", "press return", "type I am late"
+    now = recipe.plan("email sam", APPS["mail"], mail, lambda *_: reply("Mail", *steps))
+    assert now.steps == (("press", "cmd+n"),) and now.again
+    assert len(plan(*steps).steps) == 4  # in Notes the cursor is where the words go
+
+
+def test_a_name_is_not_an_address():
+    assert plan("open mailto:sam?subject=Late&body=I am late").steps == (("open", "mailto:?subject=Late&body=I%20am%20late"),)

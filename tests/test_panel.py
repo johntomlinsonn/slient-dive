@@ -63,7 +63,7 @@ def test_an_answer_to_the_last_question_is_not_used(panel):
 
 def test_keys_for_an_app_that_never_comes_to_the_front(panel):
     p = panel("")
-    assert p.front() == "Google Chrome"
+    assert p.front().stem == "Google Chrome"
     p.act(Path("/A/Notes.app"), text="hi")
     with pytest.raises(RuntimeError, match="Notes did not come"):
         p.act(Path("/A/Notes.app"), strokes=[[45, 1 << 20]])

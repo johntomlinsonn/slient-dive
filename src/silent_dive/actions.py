@@ -97,7 +97,8 @@ QUIT = "cmd+q"  # a misread one could close a lot, or the program itself
 # Cannot be taken back, so a cancel would come too late. ponytail: judged by the words of the request alone; Freefall's
 # own check of what it is about to click needs element names, which it only has with --target-app.
 RISKY = re.compile(r"\b(send|reply|respond|forward this|call|tell|post|tweet|share|submit|delete|remove|erase|empty|"
-                   r"trash|pay|buy|purchase|order|transfer|password|cancel my)\b|(^|\band )(text|message|e-?mail) ", re.I)
+                   r"trash|pay|buy|purchase|order|transfer|password|cancel my|restart (?:my|the|this) (?:mac|computer)|"
+                   r"shut ?down|(?:log|sign) (?:me )?(?:out|off)|quit|unsubscribe|check ?out|reset)\b|(^|\band )(text|message|e-?mail) ", re.I)
 NEVER_MIND = ["cancel", "cancel that", "never mind"]
 CLOCK = ["what time is it", "what is the date"]
 
@@ -367,6 +368,10 @@ def needs_yes(request: str) -> bool:
     """Whether to ask before doing it: what cannot be undone, and quitting an app."""
     if action := find(request):
         return action.value == QUIT
+    # "Add buy milk to the list" buys nothing: after such a verb only what follows an "and" is a command.
+    if re.match(r"\s*(add|type|note|search|find|look|show|read|remind|what|who|when|where|how)\b", request, re.I) \
+            and not re.search(r"\b(press|click|tap|hit)\b", request, re.I):
+        request = " ".join(re.split(r"\b(?:and|then)\b", request, flags=re.I)[1:])
     return bool(RISKY.search(request))
 
 

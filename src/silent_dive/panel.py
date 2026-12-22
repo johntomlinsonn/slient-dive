@@ -30,6 +30,10 @@ def build() -> Path:
     return BINARY
 
 
+class Gone(RuntimeError):
+    """The app is there, but that control is not, or it refused."""
+
+
 class Panel:
     """One panel process, kept for the whole session so the box appears at once."""
 
@@ -75,9 +79,9 @@ class Panel:
         finally:
             self.show("hide")
 
-    def front(self) -> str:
-        """The name of the app in front."""
-        return Path(self._request(state="front")).stem
+    def front(self) -> Path:
+        """The app in front; its name is .stem."""
+        return Path(self._request(state="front"))
 
     def act(self, app: Path, strokes: list[list[int]] | None = None, text: str = "",
             cancelled: Callable[[], bool] = lambda: False) -> None:
@@ -108,7 +112,7 @@ class Panel:
         if answer == "away":
             raise RuntimeError(f"{app.stem} is not running or not in front, so nothing was done")
         if answer == "gone":
-            raise RuntimeError(f"That is no longer there in {app.stem}, or it refused, so nothing was done")
+            raise Gone(f"That is no longer there in {app.stem}, or it refused, so nothing was done")
         return answer
 
     def _request(self, cancelled: Callable[[], bool] = lambda: False, **message) -> str:

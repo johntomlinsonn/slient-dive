@@ -151,3 +151,11 @@ def test_the_lip_reader_chooses_from_the_same_list_as_before():
     assert new and not new & set(actions.vocabulary())
     for says in actions.MORE_KEYS.values():
         assert all(actions.strokes(actions.find(say).value) for say in says)
+
+
+@pytest.mark.parametrize("request_, asks", [
+    ("add buy milk to the list", False), ("remind me to call mom", False), ("show my order history", False),
+    ("find the last email and delete it", True), ("find the send button and press it", True), ("buy milk", True),
+])
+def test_words_to_write_down_are_not_commands(request_, asks):
+    assert actions.needs_yes(request_) is asks

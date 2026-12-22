@@ -463,8 +463,7 @@
    "Mail"
   ],
   "accept": [
-   "open mailto:.*thursday.*",
-   "(press cmd\\+n|menu File > New( Note| Message| Email| Event| Reminder)?)( ; (type .*|press (return|tab)))* ; type .*thursday.*( ; (type .*|press (return|tab)))*"
+   "open mailto:.*thursday.*"
   ],
   "ask": false,
   "look": false,
@@ -1419,8 +1418,8 @@
    "Messages"
   ],
   "accept": [
-   "(click 3 ; )?(click 7 ; )?type yes.* ; press return",
-   "(click 3 ; )?set 7 yes.* ; press return"
+   "(click 3 ; )?(click 7 ; )?type yes.* ; press (cmd\\+)?return",
+   "(click 3 ; )?set 7 yes.* ; press (cmd\\+)?return"
   ],
   "ask": true,
   "look": false,
@@ -1720,7 +1719,7 @@
   ],
   "accept": [
    "open sms:.*on.my.way.*( ; press return)?",
-   "(press cmd\\+n|menu File > New( Note| Message| Email| Event| Reminder)?) ; type sam.* ; press (return|tab)( ; press tab)? ; type .*on my way.* ; press return"
+   "(press cmd\\+n|menu File > New( Note| Message| Email| Event| Reminder)?) ; type sam.* ; press (return|tab)( ; press tab)? ; type .*on my way.* ; press (cmd\\+)?return"
   ],
   "ask": true,
   "look": true,

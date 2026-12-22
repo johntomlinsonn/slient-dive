@@ -21,14 +21,12 @@ import numpy as np
 
 # Served name -> directory on disk. Freefall picks its coordinate grid from the name (commands.model_space),
 # hence the "qwen3.5-" prefix: Qwen3.8 is that architecture and points on the same 0-1000 grid.
-# Qwen2.5-VL-7B, Qwen3-VL-8B and gemma-4-E4B are faster, but on requests of several steps the first two repeated
-# themselves or skipped steps, and all three missed buttons. This one did 8 of 8 sensibly, in 2 to 8 s each
-# (M5 Pro, one drawn screen); a full screen takes about 8 s, 5.5 of them to take in the prompt. Two 35B-A3B mixtures
-# answered faster but clicked Save or typed an address unasked. Everyday commands never reach a model (actions.py).
-MODELS = {"qwen3.5-qwen3.6-35b-a3b": Path.home() / ".lmstudio/models/jack/Qwen3.6-35B-A3B-Uncensored-Heretic-MLX-4bit",
-          "qwen3.5-qwen3.8-27b-mtp": Path.home() / ".lmstudio/models/underlotus/Qwen3.8-27B-heretic-ara-oQ4e-mtp",
+# Both are Qwen3.8 27B; the first writes twice as fast (it drafts words ahead) and is used when it is on disk. Smaller
+# models and 35B mixtures answer sooner but not well enough: Qwen3.6 35B got 62% of tests/tasks right against 88%, and
+# emptied the trash when asked to shut down.
+MODELS = {"qwen3.5-qwen3.8-27b-mtp": Path.home() / ".lmstudio/models/underlotus/Qwen3.8-27B-heretic-ara-oQ4e-mtp",
           "qwen3.5-qwen3.8-27b-4bit": Path.home() / ".lmstudio/models/lmstudio-community/Qwen3.8-27B-MLX-4bit"}
-DEFAULT = "qwen3.5-qwen3.8-27b-mtp"
+DEFAULT = next((name for name, path in MODELS.items() if (path / "config.json").exists()), "qwen3.5-qwen3.8-27b-4bit")
 START_TIMEOUT = 180
 # A proxy from the environment must never see loopback traffic.
 _HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -115,13 +113,19 @@ class Planner:
                 time.sleep(0.2)
         jpeg = cv2.imencode(".jpg", np.full((720, 1280, 3), 128, np.uint8))[1].tobytes()
         url = "data:image/jpeg;base64," + base64.b64encode(jpeg).decode()
-        try:
-            self._complete([{"role": "user", "content": [
-                {"type": "image_url", "image_url": {"url": url}}, {"type": "text", "text": "ok"}]}], 1)
-        except OSError as error:
-            raise RuntimeError(f"model {self.model} did not answer: {error}") from error
+        full = time.monotonic() + 20
+        while True:
+            try:
+                self._complete([{"role": "user", "content": [
+                    {"type": "image_url", "image_url": {"url": url}}, {"type": "text", "text": "ok"}]}], 1)
+                return
+            except OSError as error:
+                # 507: no memory. After a quick restart the model of the last run is still on its way out.
+                if getattr(error, "code", 0) != 507 or time.monotonic() > full:
+                    raise RuntimeError(f"model {self.model} did not answer: {error}") from error
+                time.sleep(1)
 
-    def chat(self, system: str, user: str, max_tokens: int = 260) -> str:
+    def chat(self, system: str, user: str, max_tokens: int = 700) -> str:
         return self._complete(
             [{"role": "system", "content": system}, {"role": "user", "content": user}], max_tokens)
 
