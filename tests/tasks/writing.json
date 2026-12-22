@@ -463,8 +463,7 @@
    "Mail"
   ],
   "accept": [
-   "open mailto:.*thursday.*",
-   "(press cmd\\+n|menu File > New( Note| Message| Email| Event| Reminder)?)( ; (type .*|press (return|tab)))* ; type .*thursday.*( ; (type .*|press (return|tab)))*"
+   "open mailto:.*thursday.*"
   ],
   "ask": false,
   "look": false,

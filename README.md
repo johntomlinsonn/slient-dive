@@ -66,7 +66,17 @@ uv run python -m silent_dive.tasks --menus
 uv run python -m silent_dive.tasks --wrong
 ```
 
-SCORES
+Qwen3.8 27B on an M5 Pro, 2026-12-21, given the right words (reading lips adds its own mistakes):
+
+| Tasks | Right |
+|---|---|
+| Unseen until this one score | 49 of 60 (82%) |
+| Mac, files, windows, apps | 47 of 50 |
+| Web | 47 of 50 |
+| Invented apps it cannot know | 47 of 50 |
+| Writing, mail, messages, calendar | 41 of 50 |
+
+Half of the requests took under 2 seconds. The lower four were used while building it, so trust the first one most. Two fixes, for call buttons and new emails, came after it. With real clicks in a small practice app, 19 of 20 requests worked.
 
 ## Find out how well it reads you
 

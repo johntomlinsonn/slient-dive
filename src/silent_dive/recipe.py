@@ -71,6 +71,9 @@ TO_SEARCH = {"cmd+l", "cmd+f", "cmd+t", "option+cmd+f", "cmd+option+f", "cmd+k"}
 QUESTION = re.compile(r"\s*(what|who|whose|when|where|which|why|how|is|are|am i|does|did|has|do (i|you|we|they)|"
                       r"can you (tell|read)|read|tell me)\b", re.I)
 DRAFTS = ("sms:&body=", "mailto:?")
+EMAIL = {"mail", "microsoft outlook"}
+EMAIL_HINT = ("A new email starts in its To field, so words typed there are lost. Use one step: "
+              '"open mailto:?subject=WORDS&body=WORDS", also when it is for a person whose address you do not know, with a body of at most three short sentences.')
 LINKS = ("spotify:search:", "x-apple.systempreferences:", *DRAFTS)
 SETTLE = 0.35  # an app needs a moment to put the cursor in the new note or search field
 MENUS, ITEMS = 300, 140  # what a prompt may carry; more makes it slow
@@ -169,6 +172,7 @@ def _step(raw: str, state: dict | None) -> tuple[str, str]:
             raise ValueError(raw)
         return "open", f"x-apple.systempreferences:{pane}"
     elif kind == "open":
+        what = re.sub(r"^mailto:[^@?]*\?", "mailto:?", what)  # a name is no address: the user fills that in
         what = quote(what, safe="%:/?&=+,#@.")
         host = urlsplit(what).netloc
         ours = any(host == s or host.endswith("." + s) for s in (*SITES.values(), "apple.com"))
@@ -205,7 +209,8 @@ def warm(front: str, state: dict | None, chat) -> None:
 def plan(request: str, here: Path, state: dict | None, chat: Callable[[str, str], str], before: str = "") -> Plan:
     """One round, with the app here in front. chat(system, user) -> reply. before: what happened in the rounds so far."""
     apps, front = installed(), here.stem
-    reply = chat(*_prompt(front, state, before, request))
+    email = front.lower() in EMAIL
+    reply = chat(*_prompt(front, state, "\n".join(filter(None, [before, email and EMAIL_HINT])), request))
     try:
         found = json.loads(re.search(r"\{.*\}", reply, re.S)[0])
         name = str(found["app"])
@@ -213,6 +218,9 @@ def plan(request: str, here: Path, state: dict | None, chat: Callable[[str, str]
         if found.get("look") or not app and any(not str(s).startswith(("open ", "say ")) for s in found["steps"]):
             return Plan(app, look=True)
         steps = tuple(_step(str(s), state) for s in found["steps"])
+        if email and app == here and len(steps) > 1 and (
+                steps[0] == ("press", "cmd+n") or steps[0][0] == "menu" and re.search(r" > New (Message|Email)", steps[0][1])):
+            return Plan(app, steps[:1], again=True)  # then it sees the fields, and fills them by number
         return Plan(app, steps, bool(found.get("again")), not steps and not found.get("again"), bool(found.get("risky")))
     except (ValueError, KeyError, TypeError, IndexError):  # not JSON, or a step it may not take
         return Plan(here, look=True)
@@ -399,7 +407,7 @@ def work(request: str, here: Path, state: dict | None, panel, chat, think, cance
             continue
         rounds.append((state, now.steps))
         if drafts(now.steps):
-            return Result("done", "Draft ready, nothing sent", here)
+            return Result("done", "Draft ready, add who it is for. Nothing is sent", here)
         if now.steps[-1][0] == "open":
             return done()
         after = panel.read(here, cancelled=cancelled) or None

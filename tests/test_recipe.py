@@ -8,7 +8,7 @@ from silent_dive import recipe
 from silent_dive.learned import Learned
 from silent_dive.recipe import Plan, Result
 
-APPS = {name.lower(): Path(f"/A/{name}.app") for name in ("Notes", "Photos", "Messages")}
+APPS = {name.lower(): Path(f"/A/{name}.app") for name in ("Notes", "Photos", "Messages", "Mail")}
 
 
 @pytest.fixture(autouse=True)
@@ -323,3 +323,15 @@ def test_a_question_gets_its_answer_and_is_not_replayed_without_one(work):
                                         ("Dial", True), ("Video", False), ("Hide FaceTime", False)])
 def test_a_button_that_starts_a_call_asks(name, asks):
     assert bool(recipe.final([("click", "1")], screen(item(1, "button", name)), "Messages")) is asks
+
+
+def test_a_new_email_is_looked_at_before_anything_is_typed():
+    mail = {**STATE, "app": "Mail"}
+    steps = "press cmd+n", "type sam", "press return", "type I am late"
+    now = recipe.plan("email sam", APPS["mail"], mail, lambda *_: reply("Mail", *steps))
+    assert now.steps == (("press", "cmd+n"),) and now.again
+    assert len(plan(*steps).steps) == 4  # in Notes the cursor is where the words go
+
+
+def test_a_name_is_not_an_address():
+    assert plan("open mailto:sam?subject=Late&body=I am late").steps == (("open", "mailto:?subject=Late&body=I%20am%20late"),)

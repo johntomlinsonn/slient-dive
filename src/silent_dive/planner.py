@@ -125,7 +125,7 @@ class Planner:
                     raise RuntimeError(f"model {self.model} did not answer: {error}") from error
                 time.sleep(1)
 
-    def chat(self, system: str, user: str, max_tokens: int = 260) -> str:
+    def chat(self, system: str, user: str, max_tokens: int = 700) -> str:
         return self._complete(
             [{"role": "system", "content": system}, {"role": "user", "content": user}], max_tokens)
 
