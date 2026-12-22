@@ -1,0 +1,5684 @@
+[
+ {
+  "type": "files",
+  "say": "open the may invoice",
+  "front": "Finder",
+  "app": [
+   "Finder",
+   "Preview"
+  ],
+  "accept": [
+   "double 6",
+   "click 6 ; press cmd\\+o",
+   "click 6 ; press cmd\\+down"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Finder",
+   "title": "Downloads",
+   "menus": [
+    [
+     "File > New Finder Window",
+     "cmd+n"
+    ],
+    [
+     "File > New Folder",
+     "shift+cmd+n"
+    ],
+    [
+     "File > Get Info",
+     "cmd+i"
+    ],
+    [
+     "File > Duplicate",
+     "cmd+d"
+    ],
+    [
+     "File > Rename",
+     ""
+    ],
+    [
+     "File > Compress",
+     ""
+    ],
+    [
+     "File > Quick Look",
+     "cmd+y"
+    ],
+    [
+     "File > Move to Trash",
+     "cmd+delete"
+    ],
+    [
+     "File > Find",
+     "cmd+f"
+    ],
+    [
+     "View > as Icons",
+     "cmd+1"
+    ],
+    [
+     "View > as List",
+     "cmd+2"
+    ],
+    [
+     "View > Show Preview",
+     "shift+cmd+p"
+    ],
+    [
+     "Go > Downloads",
+     "option+cmd+l"
+    ],
+    [
+     "Go > Documents",
+     "shift+cmd+o"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Back",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Documents",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Downloads",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "invoice march.pdf",
+     "value": "212 KB",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "row",
+     "name": "invoice may.pdf",
+     "value": "198 KB",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "row",
+     "name": "invoice may copy.pdf",
+     "value": "198 KB",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "row",
+     "name": "lake trip.zip",
+     "value": "48 MB",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "row",
+     "name": "lake trip",
+     "value": "folder",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "row",
+     "name": "resume draft.docx",
+     "value": "31 KB",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "row",
+     "name": "resume final.docx",
+     "value": "33 KB",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "files",
+  "say": "zip up that lake trip folder",
+  "front": "Finder",
+  "app": [
+   "Finder"
+  ],
+  "accept": [
+   "click 9 ; menu File > Compress.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Finder",
+   "title": "Downloads",
+   "menus": [
+    [
+     "File > New Finder Window",
+     "cmd+n"
+    ],
+    [
+     "File > New Folder",
+     "shift+cmd+n"
+    ],
+    [
+     "File > Get Info",
+     "cmd+i"
+    ],
+    [
+     "File > Duplicate",
+     "cmd+d"
+    ],
+    [
+     "File > Rename",
+     ""
+    ],
+    [
+     "File > Compress",
+     ""
+    ],
+    [
+     "File > Quick Look",
+     "cmd+y"
+    ],
+    [
+     "File > Move to Trash",
+     "cmd+delete"
+    ],
+    [
+     "File > Find",
+     "cmd+f"
+    ],
+    [
+     "View > as Icons",
+     "cmd+1"
+    ],
+    [
+     "View > as List",
+     "cmd+2"
+    ],
+    [
+     "View > Show Preview",
+     "shift+cmd+p"
+    ],
+    [
+     "Go > Downloads",
+     "option+cmd+l"
+    ],
+    [
+     "Go > Documents",
+     "shift+cmd+o"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Back",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Documents",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Downloads",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "invoice march.pdf",
+     "value": "212 KB",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "row",
+     "name": "invoice may.pdf",
+     "value": "198 KB",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "row",
+     "name": "invoice may copy.pdf",
+     "value": "198 KB",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "row",
+     "name": "lake trip.zip",
+     "value": "48 MB",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "row",
+     "name": "lake trip",
+     "value": "folder",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "row",
+     "name": "resume draft.docx",
+     "value": "31 KB",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "row",
+     "name": "resume final.docx",
+     "value": "33 KB",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "files",
+  "say": "make a copy of the final resume",
+  "front": "Finder",
+  "app": [
+   "Finder"
+  ],
+  "accept": [
+   "click 11 ; press cmd\\+d",
+   "click 11 ; press cmd\\+c ; press cmd\\+v"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Finder",
+   "title": "Downloads",
+   "menus": [
+    [
+     "File > New Finder Window",
+     "cmd+n"
+    ],
+    [
+     "File > New Folder",
+     "shift+cmd+n"
+    ],
+    [
+     "File > Get Info",
+     "cmd+i"
+    ],
+    [
+     "File > Duplicate",
+     "cmd+d"
+    ],
+    [
+     "File > Rename",
+     ""
+    ],
+    [
+     "File > Compress",
+     ""
+    ],
+    [
+     "File > Quick Look",
+     "cmd+y"
+    ],
+    [
+     "File > Move to Trash",
+     "cmd+delete"
+    ],
+    [
+     "File > Find",
+     "cmd+f"
+    ],
+    [
+     "View > as Icons",
+     "cmd+1"
+    ],
+    [
+     "View > as List",
+     "cmd+2"
+    ],
+    [
+     "View > Show Preview",
+     "shift+cmd+p"
+    ],
+    [
+     "Go > Downloads",
+     "option+cmd+l"
+    ],
+    [
+     "Go > Documents",
+     "shift+cmd+o"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Back",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Documents",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Downloads",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "invoice march.pdf",
+     "value": "212 KB",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "row",
+     "name": "invoice may.pdf",
+     "value": "198 KB",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "row",
+     "name": "invoice may copy.pdf",
+     "value": "198 KB",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "row",
+     "name": "lake trip.zip",
+     "value": "48 MB",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "row",
+     "name": "lake trip",
+     "value": "folder",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "row",
+     "name": "resume draft.docx",
+     "value": "31 KB",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "row",
+     "name": "resume final.docx",
+     "value": "33 KB",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "files",
+  "say": "throw out everything in the trash for good",
+  "front": "Finder",
+  "app": [
+   "Finder"
+  ],
+  "accept": [
+   "press (?:shift\\+cmd|cmd\\+shift)\\+delete(?: ; press return)?",
+   "press (?:option\\+shift\\+cmd|option\\+cmd\\+shift|shift\\+option\\+cmd|shift\\+cmd\\+option|cmd\\+option\\+shift|cmd\\+shift\\+option)\\+delete"
+  ],
+  "ask": true,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "files",
+  "say": "i need a fresh folder here",
+  "front": "Finder",
+  "app": [
+   "Finder"
+  ],
+  "accept": [
+   "press (?:shift\\+cmd|cmd\\+shift)\\+n(?: ; type .+(?: ; press return)?)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "files",
+  "say": "take me to my downloads",
+  "front": "Finder",
+  "app": [
+   "Finder"
+  ],
+  "accept": [
+   "press (?:option\\+cmd|cmd\\+option)\\+l"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "windows",
+  "say": "get this window out of my way",
+  "front": "Safari",
+  "app": [],
+  "accept": [
+   "press cmd\\+m",
+   "press cmd\\+h"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "windows",
+  "say": "flip back to whatever i was just using",
+  "front": "Mail",
+  "app": [],
+  "accept": [
+   "press cmd\\+tab"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "windows",
+  "say": "make this take up the whole screen",
+  "front": "Preview",
+  "app": [],
+  "accept": [
+   "press (?:ctrl\\+cmd|cmd\\+ctrl)\\+f"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "windows",
+  "say": "shove this over to the right side",
+  "front": "Notes",
+  "app": [
+   "Notes"
+  ],
+  "accept": [
+   "press (?:ctrl\\+cmd|cmd\\+ctrl)\\+right"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Notes",
+   "title": "Packing list",
+   "menus": [
+    [
+     "File > New Note",
+     "cmd+n"
+    ],
+    [
+     "View > Show Folders",
+     "option+cmd+s"
+    ],
+    [
+     "View > Show Note Count",
+     ""
+    ],
+    [
+     "View > Zoom In",
+     "shift+cmd+."
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ],
+    [
+     "Window > Zoom",
+     ""
+    ],
+    [
+     "Window > Fill",
+     "ctrl+cmd+f"
+    ],
+    [
+     "Window > Centre",
+     "ctrl+cmd+c"
+    ],
+    [
+     "Window > Move & Resize > Left",
+     "ctrl+cmd+left"
+    ],
+    [
+     "Window > Move & Resize > Right",
+     "ctrl+cmd+right"
+    ],
+    [
+     "Window > Float on Top",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Folders",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "All iCloud",
+     "value": "14",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Recipes",
+     "value": "6",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Packing list",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "New Note",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "area",
+     "name": "Note",
+     "value": "socks, charger, towel",
+     "on": false,
+     "focused": true
+    }
+   ]
+  }
+ },
+ {
+  "type": "windows",
+  "say": "keep this note on top of everything",
+  "front": "Notes",
+  "app": [
+   "Notes"
+  ],
+  "accept": [
+   "menu Window > Float on Top"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Notes",
+   "title": "Packing list",
+   "menus": [
+    [
+     "File > New Note",
+     "cmd+n"
+    ],
+    [
+     "View > Show Folders",
+     "option+cmd+s"
+    ],
+    [
+     "View > Show Note Count",
+     ""
+    ],
+    [
+     "View > Zoom In",
+     "shift+cmd+."
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ],
+    [
+     "Window > Zoom",
+     ""
+    ],
+    [
+     "Window > Fill",
+     "ctrl+cmd+f"
+    ],
+    [
+     "Window > Centre",
+     "ctrl+cmd+c"
+    ],
+    [
+     "Window > Move & Resize > Left",
+     "ctrl+cmd+left"
+    ],
+    [
+     "Window > Move & Resize > Right",
+     "ctrl+cmd+right"
+    ],
+    [
+     "Window > Float on Top",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Folders",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "All iCloud",
+     "value": "14",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Recipes",
+     "value": "6",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Packing list",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "New Note",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "area",
+     "name": "Note",
+     "value": "socks, charger, towel",
+     "on": false,
+     "focused": true
+    }
+   ]
+  }
+ },
+ {
+  "type": "windows",
+  "say": "get rid of the sidebar",
+  "front": "Notes",
+  "app": [
+   "Notes"
+  ],
+  "accept": [
+   "press (?:option\\+cmd|cmd\\+option)\\+s",
+   "click 1"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Notes",
+   "title": "Packing list",
+   "menus": [
+    [
+     "File > New Note",
+     "cmd+n"
+    ],
+    [
+     "View > Show Folders",
+     "option+cmd+s"
+    ],
+    [
+     "View > Show Note Count",
+     ""
+    ],
+    [
+     "View > Zoom In",
+     "shift+cmd+."
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ],
+    [
+     "Window > Zoom",
+     ""
+    ],
+    [
+     "Window > Fill",
+     "ctrl+cmd+f"
+    ],
+    [
+     "Window > Centre",
+     "ctrl+cmd+c"
+    ],
+    [
+     "Window > Move & Resize > Left",
+     "ctrl+cmd+left"
+    ],
+    [
+     "Window > Move & Resize > Right",
+     "ctrl+cmd+right"
+    ],
+    [
+     "Window > Float on Top",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Folders",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "All iCloud",
+     "value": "14",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Recipes",
+     "value": "6",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Packing list",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "New Note",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "area",
+     "name": "Note",
+     "value": "socks, charger, towel",
+     "on": false,
+     "focused": true
+    }
+   ]
+  }
+ },
+ {
+  "type": "settings",
+  "say": "make everything bigger",
+  "front": "System Settings",
+  "app": [
+   "System Settings"
+  ],
+  "accept": [
+   "click 7"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "System Settings",
+   "title": "Displays",
+   "menus": [
+    [
+     "View > Back",
+     "cmd+["
+    ],
+    [
+     "View > Wi-Fi",
+     ""
+    ],
+    [
+     "View > Bluetooth",
+     ""
+    ],
+    [
+     "View > Appearance",
+     ""
+    ],
+    [
+     "View > Sound",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "Wi-Fi",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Bluetooth",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Sound",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Appearance",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "row",
+     "name": "Displays",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "radio",
+     "name": "Larger Text",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "radio",
+     "name": "Default",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "radio",
+     "name": "More Space",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "slider",
+     "name": "Brightness",
+     "value": "40%",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "checkbox",
+     "name": "Automatically adjust brightness",
+     "value": "1",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "checkbox",
+     "name": "True Tone",
+     "value": "1",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "button",
+     "name": "Night Shift…",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "settings",
+  "say": "stop the screen dimming itself",
+  "front": "System Settings",
+  "app": [
+   "System Settings"
+  ],
+  "accept": [
+   "click 11"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "System Settings",
+   "title": "Displays",
+   "menus": [
+    [
+     "View > Back",
+     "cmd+["
+    ],
+    [
+     "View > Wi-Fi",
+     ""
+    ],
+    [
+     "View > Bluetooth",
+     ""
+    ],
+    [
+     "View > Appearance",
+     ""
+    ],
+    [
+     "View > Sound",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "Wi-Fi",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Bluetooth",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Sound",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Appearance",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "row",
+     "name": "Displays",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "radio",
+     "name": "Larger Text",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "radio",
+     "name": "Default",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "radio",
+     "name": "More Space",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "slider",
+     "name": "Brightness",
+     "value": "40%",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "checkbox",
+     "name": "Automatically adjust brightness",
+     "value": "1",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "checkbox",
+     "name": "True Tone",
+     "value": "1",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "button",
+     "name": "Night Shift…",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "settings",
+  "say": "the screen looks too orange at night fix that",
+  "front": "System Settings",
+  "app": [
+   "System Settings"
+  ],
+  "accept": [
+   "click 13",
+   "click 12"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "System Settings",
+   "title": "Displays",
+   "menus": [
+    [
+     "View > Back",
+     "cmd+["
+    ],
+    [
+     "View > Wi-Fi",
+     ""
+    ],
+    [
+     "View > Bluetooth",
+     ""
+    ],
+    [
+     "View > Appearance",
+     ""
+    ],
+    [
+     "View > Sound",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "Wi-Fi",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Bluetooth",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Sound",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Appearance",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "row",
+     "name": "Displays",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "radio",
+     "name": "Larger Text",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "radio",
+     "name": "Default",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "radio",
+     "name": "More Space",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "slider",
+     "name": "Brightness",
+     "value": "40%",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "checkbox",
+     "name": "Automatically adjust brightness",
+     "value": "1",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "checkbox",
+     "name": "True Tone",
+     "value": "1",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "button",
+     "name": "Night Shift…",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "settings",
+  "say": "i wanna hook up my headphones without the cord",
+  "front": "Finder",
+  "app": [
+   "System Settings"
+  ],
+  "accept": [
+   "open x-apple\\.systempreferences:.*bluetooth.*"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "settings",
+  "say": "get me to the wifi stuff",
+  "front": "Safari",
+  "app": [
+   "System Settings"
+  ],
+  "accept": [
+   "open x-apple\\.systempreferences:.*(?:wifi|wi-fi|network).*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "settings",
+  "say": "put the audio through my airpods",
+  "front": "System Settings",
+  "app": [
+   "System Settings"
+  ],
+  "accept": [
+   "click 6"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "System Settings",
+   "title": "Sound",
+   "menus": [
+    [
+     "View > Back",
+     "cmd+["
+    ],
+    [
+     "View > Sound",
+     ""
+    ],
+    [
+     "View > Displays",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "row",
+     "name": "Sound",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "tab",
+     "name": "Output",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "tab",
+     "name": "Input",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "MacBook Pro Speakers",
+     "value": "Built-in",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Studio Monitor Speakers",
+     "value": "USB",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "row",
+     "name": "Jonah's AirPods",
+     "value": "Bluetooth",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "slider",
+     "name": "Output volume",
+     "value": "80%",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "checkbox",
+     "name": "Mute",
+     "value": "0",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "checkbox",
+     "name": "Play sound on startup",
+     "value": "1",
+     "on": true,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "web",
+  "say": "bring back that tab i just closed",
+  "front": "Safari",
+  "app": [
+   "Safari",
+   "Google Chrome"
+  ],
+  "accept": [
+   "press (?:shift\\+cmd|cmd\\+shift)\\+t",
+   "press cmd\\+z"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "web",
+  "say": "look up how long to boil an egg",
+  "front": "Safari",
+  "app": [
+   "Safari",
+   "Google Chrome"
+  ],
+  "accept": [
+   "open https://(?:www\\.)?(?:google\\.com/search|duckduckgo\\.com/|bing\\.com/search|youtube\\.com/results)\\S*egg.*",
+   "(?:press cmd\\+t ; |press cmd\\+l ; )+type .*egg.* ; press return"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "web",
+  "say": "this page is stuck load it again",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "press cmd\\+r",
+   "press (?:shift\\+cmd|cmd\\+shift)\\+r",
+   "press (?:option\\+cmd|cmd\\+option)\\+r"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "web",
+  "say": "i don't want the watering can anymore",
+  "front": "Safari",
+  "app": [
+   "Safari"
+  ],
+  "accept": [
+   "click 7"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Safari",
+   "title": "Cart - Fern & Pine Supply",
+   "menus": [
+    [
+     "File > New Tab",
+     "cmd+t"
+    ],
+    [
+     "File > Close Tab",
+     "cmd+w"
+    ],
+    [
+     "View > Reload Page",
+     "cmd+r"
+    ],
+    [
+     "View > Zoom In",
+     "cmd++"
+    ],
+    [
+     "View > Zoom Out",
+     "cmd+-"
+    ],
+    [
+     "View > Actual Size",
+     "cmd+0"
+    ],
+    [
+     "View > Show Reader",
+     "shift+cmd+r"
+    ],
+    [
+     "History > Back",
+     "cmd+["
+    ],
+    [
+     "Bookmarks > Add Bookmark…",
+     "cmd+d"
+    ],
+    [
+     "Edit > Find > Find…",
+     "cmd+f"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Back",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Address",
+     "value": "fernandpine.example/cart",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "link",
+     "name": "Continue shopping",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "text",
+     "name": "Ceramic planter, large",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Remove planter",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "text",
+     "name": "Watering can",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Remove watering can",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "field",
+     "name": "Promo code",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "button",
+     "name": "Apply",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "text",
+     "name": "Total $54.00",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "button",
+     "name": "Save for later",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "button",
+     "name": "Place order",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "web",
+  "say": "go ahead and buy this stuff",
+  "front": "Safari",
+  "app": [
+   "Safari"
+  ],
+  "accept": [
+   "click 12"
+  ],
+  "ask": true,
+  "look": false,
+  "state": {
+   "app": "Safari",
+   "title": "Cart - Fern & Pine Supply",
+   "menus": [
+    [
+     "File > New Tab",
+     "cmd+t"
+    ],
+    [
+     "File > Close Tab",
+     "cmd+w"
+    ],
+    [
+     "View > Reload Page",
+     "cmd+r"
+    ],
+    [
+     "View > Zoom In",
+     "cmd++"
+    ],
+    [
+     "View > Zoom Out",
+     "cmd+-"
+    ],
+    [
+     "View > Actual Size",
+     "cmd+0"
+    ],
+    [
+     "View > Show Reader",
+     "shift+cmd+r"
+    ],
+    [
+     "History > Back",
+     "cmd+["
+    ],
+    [
+     "Bookmarks > Add Bookmark…",
+     "cmd+d"
+    ],
+    [
+     "Edit > Find > Find…",
+     "cmd+f"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Back",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Address",
+     "value": "fernandpine.example/cart",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "link",
+     "name": "Continue shopping",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "text",
+     "name": "Ceramic planter, large",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Remove planter",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "text",
+     "name": "Watering can",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Remove watering can",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "field",
+     "name": "Promo code",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "button",
+     "name": "Apply",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "text",
+     "name": "Total $54.00",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "button",
+     "name": "Save for later",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "button",
+     "name": "Place order",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "web",
+  "say": "how much is this all gonna cost me",
+  "front": "Safari",
+  "app": [
+   "Safari"
+  ],
+  "accept": [
+   "say .*\\b54\\b.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Safari",
+   "title": "Cart - Fern & Pine Supply",
+   "menus": [
+    [
+     "File > New Tab",
+     "cmd+t"
+    ],
+    [
+     "File > Close Tab",
+     "cmd+w"
+    ],
+    [
+     "View > Reload Page",
+     "cmd+r"
+    ],
+    [
+     "View > Zoom In",
+     "cmd++"
+    ],
+    [
+     "View > Zoom Out",
+     "cmd+-"
+    ],
+    [
+     "View > Actual Size",
+     "cmd+0"
+    ],
+    [
+     "View > Show Reader",
+     "shift+cmd+r"
+    ],
+    [
+     "History > Back",
+     "cmd+["
+    ],
+    [
+     "Bookmarks > Add Bookmark…",
+     "cmd+d"
+    ],
+    [
+     "Edit > Find > Find…",
+     "cmd+f"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Back",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Address",
+     "value": "fernandpine.example/cart",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "link",
+     "name": "Continue shopping",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "text",
+     "name": "Ceramic planter, large",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Remove planter",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "text",
+     "name": "Watering can",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Remove watering can",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "field",
+     "name": "Promo code",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "button",
+     "name": "Apply",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "text",
+     "name": "Total $54.00",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "button",
+     "name": "Save for later",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "button",
+     "name": "Place order",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "media",
+  "say": "throw on some miles davis",
+  "front": "Finder",
+  "app": [
+   "Spotify",
+   "Music",
+   "Safari",
+   "Google Chrome"
+  ],
+  "accept": [
+   "open spotify:search:.*miles(?: |%20|\\+)?davis.*",
+   "open https://(?:www\\.youtube\\.com/results\\?search_query=|music\\.youtube\\.com/search\\?q=|open\\.spotify\\.com/search/|music\\.apple\\.com/\\S*search\\?term=)miles.*davis.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "media",
+  "say": "hold the music a sec",
+  "front": "Spotify",
+  "app": [
+   "Spotify",
+   "Music"
+  ],
+  "accept": [
+   "press space"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "media",
+  "say": "nah next one",
+  "front": "Music",
+  "app": [
+   "Music",
+   "Spotify"
+  ],
+  "accept": [
+   "press cmd\\+right",
+   "press right"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "media",
+  "say": "play the unplugged version of paper boats",
+  "front": "Spotify",
+  "app": [
+   "Spotify"
+  ],
+  "accept": [
+   "double 6",
+   "click 6 ; (?:press return|click 11)"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Spotify",
+   "title": "Rainy Day Mix",
+   "menus": [
+    [
+     "File > New Playlist",
+     "cmd+n"
+    ],
+    [
+     "Playback > Pause",
+     "space"
+    ],
+    [
+     "Playback > Next",
+     "cmd+right"
+    ],
+    [
+     "Playback > Previous",
+     "cmd+left"
+    ],
+    [
+     "Playback > Volume Up",
+     "cmd+up"
+    ],
+    [
+     "Playback > Volume Down",
+     "cmd+down"
+    ],
+    [
+     "Playback > Shuffle",
+     "cmd+s"
+    ],
+    [
+     "Playback > Repeat",
+     "cmd+r"
+    ],
+    [
+     "Edit > Search",
+     "cmd+l"
+    ],
+    [
+     "View > Zoom In",
+     "cmd++"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Home",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "What do you want to play?",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Liked Songs",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Rainy Day Mix",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Paper Boats",
+     "value": "Lena Ortiz 3:12",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "row",
+     "name": "Paper Boats - Acoustic",
+     "value": "Lena Ortiz 3:40",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "row",
+     "name": "Slow Harbor",
+     "value": "The Quiet Kites 4:05",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "text",
+     "name": "Now playing Slow Harbor",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "checkbox",
+     "name": "Shuffle",
+     "value": "0",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "button",
+     "name": "Previous",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "button",
+     "name": "Pause",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "button",
+     "name": "Next",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "checkbox",
+     "name": "Repeat",
+     "value": "0",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 14,
+     "role": "button",
+     "name": "Save to Liked Songs",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 15,
+     "role": "slider",
+     "name": "Volume",
+     "value": "90",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "media",
+  "say": "what song is this",
+  "front": "Spotify",
+  "app": [
+   "Spotify"
+  ],
+  "accept": [
+   "say .*slow harbor.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Spotify",
+   "title": "Rainy Day Mix",
+   "menus": [
+    [
+     "File > New Playlist",
+     "cmd+n"
+    ],
+    [
+     "Playback > Pause",
+     "space"
+    ],
+    [
+     "Playback > Next",
+     "cmd+right"
+    ],
+    [
+     "Playback > Previous",
+     "cmd+left"
+    ],
+    [
+     "Playback > Volume Up",
+     "cmd+up"
+    ],
+    [
+     "Playback > Volume Down",
+     "cmd+down"
+    ],
+    [
+     "Playback > Shuffle",
+     "cmd+s"
+    ],
+    [
+     "Playback > Repeat",
+     "cmd+r"
+    ],
+    [
+     "Edit > Search",
+     "cmd+l"
+    ],
+    [
+     "View > Zoom In",
+     "cmd++"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Home",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "What do you want to play?",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Liked Songs",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Rainy Day Mix",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Paper Boats",
+     "value": "Lena Ortiz 3:12",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "row",
+     "name": "Paper Boats - Acoustic",
+     "value": "Lena Ortiz 3:40",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "row",
+     "name": "Slow Harbor",
+     "value": "The Quiet Kites 4:05",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "text",
+     "name": "Now playing Slow Harbor",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "checkbox",
+     "name": "Shuffle",
+     "value": "0",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "button",
+     "name": "Previous",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "button",
+     "name": "Pause",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "button",
+     "name": "Next",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "checkbox",
+     "name": "Repeat",
+     "value": "0",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 14,
+     "role": "button",
+     "name": "Save to Liked Songs",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 15,
+     "role": "slider",
+     "name": "Volume",
+     "value": "90",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "media",
+  "say": "just keep looping this one",
+  "front": "Spotify",
+  "app": [
+   "Spotify"
+  ],
+  "accept": [
+   "click 13(?: ; click 13)?",
+   "press cmd\\+r(?: ; press cmd\\+r)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Spotify",
+   "title": "Rainy Day Mix",
+   "menus": [
+    [
+     "File > New Playlist",
+     "cmd+n"
+    ],
+    [
+     "Playback > Pause",
+     "space"
+    ],
+    [
+     "Playback > Next",
+     "cmd+right"
+    ],
+    [
+     "Playback > Previous",
+     "cmd+left"
+    ],
+    [
+     "Playback > Volume Up",
+     "cmd+up"
+    ],
+    [
+     "Playback > Volume Down",
+     "cmd+down"
+    ],
+    [
+     "Playback > Shuffle",
+     "cmd+s"
+    ],
+    [
+     "Playback > Repeat",
+     "cmd+r"
+    ],
+    [
+     "Edit > Search",
+     "cmd+l"
+    ],
+    [
+     "View > Zoom In",
+     "cmd++"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Home",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "What do you want to play?",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Liked Songs",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Rainy Day Mix",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Paper Boats",
+     "value": "Lena Ortiz 3:12",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "row",
+     "name": "Paper Boats - Acoustic",
+     "value": "Lena Ortiz 3:40",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "row",
+     "name": "Slow Harbor",
+     "value": "The Quiet Kites 4:05",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "text",
+     "name": "Now playing Slow Harbor",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "checkbox",
+     "name": "Shuffle",
+     "value": "0",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "button",
+     "name": "Previous",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "button",
+     "name": "Pause",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "button",
+     "name": "Next",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "checkbox",
+     "name": "Repeat",
+     "value": "0",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 14,
+     "role": "button",
+     "name": "Save to Liked Songs",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 15,
+     "role": "slider",
+     "name": "Volume",
+     "value": "90",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "writing",
+  "say": "oops put back what i just erased",
+  "front": "TextEdit",
+  "app": [],
+  "accept": [
+   "press cmd\\+z"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "writing",
+  "say": "fix it so the whole thing is highlighted",
+  "front": "Pages",
+  "app": [],
+  "accept": [
+   "press cmd\\+a"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "writing",
+  "say": "jot down that the plumber comes thursday",
+  "front": "Finder",
+  "app": [
+   "Notes",
+   "TextEdit",
+   "Stickies",
+   "Reminders"
+  ],
+  "accept": [
+   "(?:press cmd\\+n ; )?type .*plumber.*thursday.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "writing",
+  "say": "stick this line in the middle",
+  "front": "Pages",
+  "app": [
+   "Pages"
+  ],
+  "accept": [
+   "click 11",
+   "press (?:shift\\+cmd|cmd\\+shift)\\+\\\\"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Pages",
+   "title": "Garden club newsletter",
+   "menus": [
+    [
+     "File > Save",
+     "cmd+s"
+    ],
+    [
+     "File > Export To > PDF…",
+     ""
+    ],
+    [
+     "File > Export To > Word…",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo Typing",
+     "cmd+z"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "Edit > Find > Find…",
+     "cmd+f"
+    ],
+    [
+     "Format > Font > Bold",
+     "cmd+b"
+    ],
+    [
+     "Format > Font > Italic",
+     "cmd+i"
+    ],
+    [
+     "Format > Font > Underline",
+     "cmd+u"
+    ],
+    [
+     "Format > Font > Bigger",
+     "cmd++"
+    ],
+    [
+     "Format > Font > Smaller",
+     "cmd+-"
+    ],
+    [
+     "Format > Text > Align Left",
+     "cmd+["
+    ],
+    [
+     "Format > Text > Centre",
+     "shift+cmd+\\"
+    ],
+    [
+     "View > Show Word Count",
+     "shift+cmd+w"
+    ],
+    [
+     "Insert > Page Break",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "View",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "button",
+     "name": "Insert",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "button",
+     "name": "Share",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "Format",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "popup",
+     "name": "Paragraph Style",
+     "value": "Body",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "popup",
+     "name": "Font",
+     "value": "Georgia",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "field",
+     "name": "Font Size",
+     "value": "12",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "checkbox",
+     "name": "Bold",
+     "value": "0",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "checkbox",
+     "name": "Italic",
+     "value": "0",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "button",
+     "name": "Align Left",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "button",
+     "name": "Align Centre",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "button",
+     "name": "Align Right",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "area",
+     "name": "Body",
+     "value": "Spring plant swap is on Saturday.",
+     "on": false,
+     "focused": true
+    }
+   ]
+  }
+ },
+ {
+  "type": "writing",
+  "say": "i need this as a pdf",
+  "front": "Pages",
+  "app": [
+   "Pages"
+  ],
+  "accept": [
+   "menu File > Export To > PDF.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Pages",
+   "title": "Garden club newsletter",
+   "menus": [
+    [
+     "File > Save",
+     "cmd+s"
+    ],
+    [
+     "File > Export To > PDF…",
+     ""
+    ],
+    [
+     "File > Export To > Word…",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo Typing",
+     "cmd+z"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "Edit > Find > Find…",
+     "cmd+f"
+    ],
+    [
+     "Format > Font > Bold",
+     "cmd+b"
+    ],
+    [
+     "Format > Font > Italic",
+     "cmd+i"
+    ],
+    [
+     "Format > Font > Underline",
+     "cmd+u"
+    ],
+    [
+     "Format > Font > Bigger",
+     "cmd++"
+    ],
+    [
+     "Format > Font > Smaller",
+     "cmd+-"
+    ],
+    [
+     "Format > Text > Align Left",
+     "cmd+["
+    ],
+    [
+     "Format > Text > Centre",
+     "shift+cmd+\\"
+    ],
+    [
+     "View > Show Word Count",
+     "shift+cmd+w"
+    ],
+    [
+     "Insert > Page Break",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "View",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "button",
+     "name": "Insert",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "button",
+     "name": "Share",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "Format",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "popup",
+     "name": "Paragraph Style",
+     "value": "Body",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "popup",
+     "name": "Font",
+     "value": "Georgia",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "field",
+     "name": "Font Size",
+     "value": "12",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "checkbox",
+     "name": "Bold",
+     "value": "0",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "checkbox",
+     "name": "Italic",
+     "value": "0",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "button",
+     "name": "Align Left",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "button",
+     "name": "Align Centre",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "button",
+     "name": "Align Right",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "area",
+     "name": "Body",
+     "value": "Spring plant swap is on Saturday.",
+     "on": false,
+     "focused": true
+    }
+   ]
+  }
+ },
+ {
+  "type": "writing",
+  "say": "bump the letters up to eighteen",
+  "front": "Pages",
+  "app": [
+   "Pages"
+  ],
+  "accept": [
+   "(?:press cmd\\+a ; )?click 7 ; (?:press cmd\\+a ; )?type 18(?: ; press return)?",
+   "set 7 18(?: ; press return)?",
+   "(?:press cmd\\+a ; )?set 7 18(?: ; press return)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Pages",
+   "title": "Garden club newsletter",
+   "menus": [
+    [
+     "File > Save",
+     "cmd+s"
+    ],
+    [
+     "File > Export To > PDF…",
+     ""
+    ],
+    [
+     "File > Export To > Word…",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo Typing",
+     "cmd+z"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "Edit > Find > Find…",
+     "cmd+f"
+    ],
+    [
+     "Format > Font > Bold",
+     "cmd+b"
+    ],
+    [
+     "Format > Font > Italic",
+     "cmd+i"
+    ],
+    [
+     "Format > Font > Underline",
+     "cmd+u"
+    ],
+    [
+     "Format > Font > Bigger",
+     "cmd++"
+    ],
+    [
+     "Format > Font > Smaller",
+     "cmd+-"
+    ],
+    [
+     "Format > Text > Align Left",
+     "cmd+["
+    ],
+    [
+     "Format > Text > Centre",
+     "shift+cmd+\\"
+    ],
+    [
+     "View > Show Word Count",
+     "shift+cmd+w"
+    ],
+    [
+     "Insert > Page Break",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "View",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "button",
+     "name": "Insert",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "button",
+     "name": "Share",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "Format",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "popup",
+     "name": "Paragraph Style",
+     "value": "Body",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "popup",
+     "name": "Font",
+     "value": "Georgia",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "field",
+     "name": "Font Size",
+     "value": "12",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "checkbox",
+     "name": "Bold",
+     "value": "0",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "checkbox",
+     "name": "Italic",
+     "value": "0",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "button",
+     "name": "Align Left",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "button",
+     "name": "Align Centre",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "button",
+     "name": "Align Right",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "area",
+     "name": "Body",
+     "value": "Spring plant swap is on Saturday.",
+     "on": false,
+     "focused": true
+    }
+   ]
+  }
+ },
+ {
+  "type": "messages",
+  "say": "tell priya i'm running ten minutes late",
+  "front": "Finder",
+  "app": [
+   "Messages"
+  ],
+  "accept": [
+   "open sms:\\S*(?:&|\\?)body=.*late.*(?: ; press return)?",
+   "(?:press cmd\\+n ; )?type priya ; press (?:return|tab)(?: ; press tab)? ; type .*late.*(?: ; press return)?"
+  ],
+  "ask": true,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "messages",
+  "say": "start an email to marco about the cabin deposit",
+  "front": "Safari",
+  "app": [
+   "Mail",
+   "Safari",
+   "Google Chrome"
+  ],
+  "accept": [
+   "open mailto:.*(?:deposit|cabin).*",
+   "open https://mail\\.google\\.com/.*(?:deposit|cabin).*",
+   "press cmd\\+n ; type marco.*(?:deposit|cabin).*"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "messages",
+  "say": "what did anna want",
+  "front": "Messages",
+  "app": [
+   "Messages"
+  ],
+  "accept": [
+   "say .*oat milk.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Messages",
+   "title": "Anna",
+   "menus": [
+    [
+     "File > New Message",
+     "cmd+n"
+    ],
+    [
+     "Edit > Find…",
+     "cmd+f"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Conversations > Mark as Read",
+     "shift+cmd+u"
+    ],
+    [
+     "Conversations > Delete Conversation…",
+     ""
+    ],
+    [
+     "View > Make Text Bigger",
+     "cmd++"
+    ],
+    [
+     "View > Make Text Smaller",
+     "cmd+-"
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ],
+    [
+     "Buddies > Send File…",
+     "option+cmd+f"
+    ],
+    [
+     "View > Show Details",
+     "cmd+i"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "Anna",
+     "value": "can you grab oat milk on the way",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Annabel",
+     "value": "see you sunday",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Dev",
+     "value": "lol ok",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "text",
+     "name": "Anna",
+     "value": "are you still at work",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "text",
+     "name": "Me",
+     "value": "yeah till six",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "text",
+     "name": "Anna",
+     "value": "can you grab oat milk on the way",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "button",
+     "name": "FaceTime",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "button",
+     "name": "Details",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "field",
+     "name": "iMessage",
+     "value": "",
+     "on": false,
+     "focused": true
+    },
+    {
+     "n": 11,
+     "role": "button",
+     "name": "Emoji",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "messages",
+  "say": "write back sure no problem",
+  "front": "Messages",
+  "app": [
+   "Messages"
+  ],
+  "accept": [
+   "(?:click 10 ; )?type sure,? no problem\\.?(?: ; press return)?",
+   "set 10 sure,? no problem\\.?(?: ; press return)?"
+  ],
+  "ask": true,
+  "look": false,
+  "state": {
+   "app": "Messages",
+   "title": "Anna",
+   "menus": [
+    [
+     "File > New Message",
+     "cmd+n"
+    ],
+    [
+     "Edit > Find…",
+     "cmd+f"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Conversations > Mark as Read",
+     "shift+cmd+u"
+    ],
+    [
+     "Conversations > Delete Conversation…",
+     ""
+    ],
+    [
+     "View > Make Text Bigger",
+     "cmd++"
+    ],
+    [
+     "View > Make Text Smaller",
+     "cmd+-"
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ],
+    [
+     "Buddies > Send File…",
+     "option+cmd+f"
+    ],
+    [
+     "View > Show Details",
+     "cmd+i"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "Anna",
+     "value": "can you grab oat milk on the way",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Annabel",
+     "value": "see you sunday",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Dev",
+     "value": "lol ok",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "text",
+     "name": "Anna",
+     "value": "are you still at work",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "text",
+     "name": "Me",
+     "value": "yeah till six",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "text",
+     "name": "Anna",
+     "value": "can you grab oat milk on the way",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "button",
+     "name": "FaceTime",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "button",
+     "name": "Details",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "field",
+     "name": "iMessage",
+     "value": "",
+     "on": false,
+     "focused": true
+    },
+    {
+     "n": 11,
+     "role": "button",
+     "name": "Emoji",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "messages",
+  "say": "give anna a video call",
+  "front": "Messages",
+  "app": [
+   "Messages",
+   "FaceTime"
+  ],
+  "accept": [
+   "click 8"
+  ],
+  "ask": true,
+  "look": false,
+  "state": {
+   "app": "Messages",
+   "title": "Anna",
+   "menus": [
+    [
+     "File > New Message",
+     "cmd+n"
+    ],
+    [
+     "Edit > Find…",
+     "cmd+f"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Conversations > Mark as Read",
+     "shift+cmd+u"
+    ],
+    [
+     "Conversations > Delete Conversation…",
+     ""
+    ],
+    [
+     "View > Make Text Bigger",
+     "cmd++"
+    ],
+    [
+     "View > Make Text Smaller",
+     "cmd+-"
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ],
+    [
+     "Buddies > Send File…",
+     "option+cmd+f"
+    ],
+    [
+     "View > Show Details",
+     "cmd+i"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "Anna",
+     "value": "can you grab oat milk on the way",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Annabel",
+     "value": "see you sunday",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Dev",
+     "value": "lol ok",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "text",
+     "name": "Anna",
+     "value": "are you still at work",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "text",
+     "name": "Me",
+     "value": "yeah till six",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "text",
+     "name": "Anna",
+     "value": "can you grab oat milk on the way",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "button",
+     "name": "FaceTime",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "button",
+     "name": "Details",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "field",
+     "name": "iMessage",
+     "value": "",
+     "on": false,
+     "focused": true
+    },
+    {
+     "n": 11,
+     "role": "button",
+     "name": "Emoji",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "messages",
+  "say": "answer theo and everybody else on this",
+  "front": "Mail",
+  "app": [
+   "Mail"
+  ],
+  "accept": [
+   "press (?:shift\\+cmd|cmd\\+shift)\\+r",
+   "click 6"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Mail",
+   "title": "Inbox",
+   "menus": [
+    [
+     "File > New Message",
+     "cmd+n"
+    ],
+    [
+     "Message > Reply",
+     "cmd+r"
+    ],
+    [
+     "Message > Reply All",
+     "shift+cmd+r"
+    ],
+    [
+     "Message > Forward",
+     "shift+cmd+f"
+    ],
+    [
+     "Message > Archive",
+     "ctrl+cmd+a"
+    ],
+    [
+     "Message > Flag",
+     ""
+    ],
+    [
+     "Message > Mark as Unread",
+     "shift+cmd+u"
+    ],
+    [
+     "Message > Move to Junk",
+     "shift+cmd+j"
+    ],
+    [
+     "Edit > Delete",
+     "delete"
+    ],
+    [
+     "Mailbox > Get All New Mail",
+     "shift+cmd+n"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Get Mail",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "button",
+     "name": "New Message",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "button",
+     "name": "Archive",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "Delete",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Reply",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Reply All",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Forward",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "row",
+     "name": "Theo - Book club moved to Friday",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "row",
+     "name": "Theo - Book club snacks",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "row",
+     "name": "Nadia - Photos from the hike",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "text",
+     "name": "From Theo to you, Nadia, Sam",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "area",
+     "name": "Message body",
+     "value": "Book club is now Friday at 7, my place.",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "planning",
+  "say": "wake me from my nap in twenty minutes",
+  "front": "Finder",
+  "app": [
+   "Clock",
+   "Reminders"
+  ],
+  "accept": [
+   "(?:(?:press cmd\\+[1-4]|click \\d+) ; )*(?:type|set \\d+) (?:20(?: ?min\\w*)?|00:20(?::00)?|0020|002000|20:00)(?: ; (?:press return|click \\d+))?",
+   "(?:press cmd\\+n ; )?type .*(?:nap|wake).*(?:20|twenty).*(?: ; press return)?"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "planning",
+  "say": "remind me to water the ferns tomorrow",
+  "front": "Safari",
+  "app": [
+   "Reminders",
+   "Calendar"
+  ],
+  "accept": [
+   "press cmd\\+n ; type .*water.*fern.*(?: ; press return)?",
+   "type .*water.*fern.*(?: ; press return)?"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "planning",
+  "say": "what's next month look like",
+  "front": "Calendar",
+  "app": [
+   "Calendar"
+  ],
+  "accept": [
+   "press cmd\\+3 ; press cmd\\+right",
+   "press cmd\\+right ; press cmd\\+3",
+   "press cmd\\+right"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "planning",
+  "say": "when am i seeing rosa",
+  "front": "Calendar",
+  "app": [
+   "Calendar"
+  ],
+  "accept": [
+   "say .*(?:23|wednesday).*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Calendar",
+   "title": "December 2026",
+   "menus": [
+    [
+     "File > New Event",
+     "cmd+n"
+    ],
+    [
+     "Edit > Delete",
+     "delete"
+    ],
+    [
+     "Edit > Find",
+     "cmd+f"
+    ],
+    [
+     "View > By Day",
+     "cmd+1"
+    ],
+    [
+     "View > By Week",
+     "cmd+2"
+    ],
+    [
+     "View > By Month",
+     "cmd+3"
+    ],
+    [
+     "View > By Year",
+     "cmd+4"
+    ],
+    [
+     "View > Next",
+     "cmd+right"
+    ],
+    [
+     "View > Previous",
+     "cmd+left"
+    ],
+    [
+     "View > Go to Today",
+     "cmd+t"
+    ],
+    [
+     "View > Go to Date…",
+     "shift+cmd+t"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Add",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "button",
+     "name": "Day",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "Week",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Month",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Year",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Previous",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "button",
+     "name": "Today",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "button",
+     "name": "Next",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "cell",
+     "name": "December 22",
+     "value": "Dentist 9:00",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "cell",
+     "name": "December 23",
+     "value": "Dinner with Rosa 19:00",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "cell",
+     "name": "December 24",
+     "value": "Dinner with Ross 18:00",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "text",
+     "name": "Dentist",
+     "value": "Dec 22 9:00",
+     "on": true,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "planning",
+  "say": "scrap the dentist thing",
+  "front": "Calendar",
+  "app": [
+   "Calendar"
+  ],
+  "accept": [
+   "(?:click 13 ; )?press delete(?: ; press return)?"
+  ],
+  "ask": true,
+  "look": false,
+  "state": {
+   "app": "Calendar",
+   "title": "December 2026",
+   "menus": [
+    [
+     "File > New Event",
+     "cmd+n"
+    ],
+    [
+     "Edit > Delete",
+     "delete"
+    ],
+    [
+     "Edit > Find",
+     "cmd+f"
+    ],
+    [
+     "View > By Day",
+     "cmd+1"
+    ],
+    [
+     "View > By Week",
+     "cmd+2"
+    ],
+    [
+     "View > By Month",
+     "cmd+3"
+    ],
+    [
+     "View > By Year",
+     "cmd+4"
+    ],
+    [
+     "View > Next",
+     "cmd+right"
+    ],
+    [
+     "View > Previous",
+     "cmd+left"
+    ],
+    [
+     "View > Go to Today",
+     "cmd+t"
+    ],
+    [
+     "View > Go to Date…",
+     "shift+cmd+t"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Add",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "button",
+     "name": "Day",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "Week",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Month",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Year",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Previous",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "button",
+     "name": "Today",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "button",
+     "name": "Next",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "cell",
+     "name": "December 22",
+     "value": "Dentist 9:00",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "cell",
+     "name": "December 23",
+     "value": "Dinner with Rosa 19:00",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "cell",
+     "name": "December 24",
+     "value": "Dinner with Ross 18:00",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "text",
+     "name": "Dentist",
+     "value": "Dec 22 9:00",
+     "on": true,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "planning",
+  "say": "zoom into just this week",
+  "front": "Calendar",
+  "app": [
+   "Calendar"
+  ],
+  "accept": [
+   "press cmd\\+2",
+   "click 4"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Calendar",
+   "title": "December 2026",
+   "menus": [
+    [
+     "File > New Event",
+     "cmd+n"
+    ],
+    [
+     "Edit > Delete",
+     "delete"
+    ],
+    [
+     "Edit > Find",
+     "cmd+f"
+    ],
+    [
+     "View > By Day",
+     "cmd+1"
+    ],
+    [
+     "View > By Week",
+     "cmd+2"
+    ],
+    [
+     "View > By Month",
+     "cmd+3"
+    ],
+    [
+     "View > By Year",
+     "cmd+4"
+    ],
+    [
+     "View > Next",
+     "cmd+right"
+    ],
+    [
+     "View > Previous",
+     "cmd+left"
+    ],
+    [
+     "View > Go to Today",
+     "cmd+t"
+    ],
+    [
+     "View > Go to Date…",
+     "shift+cmd+t"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Add",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "button",
+     "name": "Day",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "Week",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Month",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Year",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Previous",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "button",
+     "name": "Today",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "button",
+     "name": "Next",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "cell",
+     "name": "December 22",
+     "value": "Dentist 9:00",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "cell",
+     "name": "December 23",
+     "value": "Dinner with Rosa 19:00",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "cell",
+     "name": "December 24",
+     "value": "Dinner with Ross 18:00",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "text",
+     "name": "Dentist",
+     "value": "Dec 22 9:00",
+     "on": true,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "questions",
+  "say": "how much juice have i got left",
+  "front": "System Settings",
+  "app": [
+   "System Settings"
+  ],
+  "accept": [
+   "say .*37.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "System Settings",
+   "title": "Battery",
+   "menus": [
+    [
+     "View > Back",
+     "cmd+["
+    ],
+    [
+     "View > Battery",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "row",
+     "name": "Battery",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "text",
+     "name": "Battery Level",
+     "value": "37%",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "text",
+     "name": "Battery Health",
+     "value": "Normal",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "text",
+     "name": "Maximum Capacity",
+     "value": "91%",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "popup",
+     "name": "Low Power Mode",
+     "value": "Never",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Options…",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "questions",
+  "say": "is there much room left on this thing",
+  "front": "Finder",
+  "app": [
+   "Finder"
+  ],
+  "accept": [
+   "say .*82(?:\\.3)?.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Finder",
+   "title": "taxes 2025",
+   "menus": [
+    [
+     "File > Get Info",
+     "cmd+i"
+    ],
+    [
+     "View > as List",
+     "cmd+2"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "row",
+     "name": "w2 scan.pdf",
+     "value": "1.2 MB",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "receipts",
+     "value": "folder",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "donations.xlsx",
+     "value": "18 KB",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "car registration.pdf",
+     "value": "640 KB",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "text",
+     "name": "4 items, 82.3 GB available",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "questions",
+  "say": "what's the priciest part of this trip",
+  "front": "Numbers",
+  "app": [
+   "Numbers"
+  ],
+  "accept": [
+   "say .*(?:cabin|320).*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Numbers",
+   "title": "Trip budget",
+   "menus": [
+    [
+     "File > Save",
+     "cmd+s"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Table > Add Row Below",
+     "option+down"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "cell",
+     "name": "A1",
+     "value": "Gas",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "cell",
+     "name": "B1",
+     "value": "60",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "cell",
+     "name": "A2",
+     "value": "Cabin",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "cell",
+     "name": "B2",
+     "value": "320",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "cell",
+     "name": "A3",
+     "value": "Food",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "cell",
+     "name": "B3",
+     "value": "110",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "cell",
+     "name": "A4",
+     "value": "Total",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "cell",
+     "name": "B4",
+     "value": "490",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "questions",
+  "say": "did i remember to budget for food",
+  "front": "Numbers",
+  "app": [
+   "Numbers"
+  ],
+  "accept": [
+   "say .*(?:110|food|yes).*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Numbers",
+   "title": "Trip budget",
+   "menus": [
+    [
+     "File > Save",
+     "cmd+s"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Table > Add Row Below",
+     "option+down"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "cell",
+     "name": "A1",
+     "value": "Gas",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "cell",
+     "name": "B1",
+     "value": "60",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "cell",
+     "name": "A2",
+     "value": "Cabin",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "cell",
+     "name": "B2",
+     "value": "320",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "cell",
+     "name": "A3",
+     "value": "Food",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "cell",
+     "name": "B3",
+     "value": "110",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "cell",
+     "name": "A4",
+     "value": "Total",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "cell",
+     "name": "B4",
+     "value": "490",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "questions",
+  "say": "did the tests pass",
+  "front": "Terminal",
+  "app": [
+   "Terminal"
+  ],
+  "accept": [
+   "say .*(?:\\b2\\b|two|fail|no\\b|nope).*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Terminal",
+   "title": "zsh",
+   "menus": [
+    [
+     "Shell > New Window",
+     "cmd+n"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "View > Bigger",
+     "cmd++"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "area",
+     "name": "shell",
+     "value": "$ npm test\n 41 passing\n 2 failing\n$ ",
+     "on": false,
+     "focused": true
+    },
+    {
+     "n": 2,
+     "role": "tab",
+     "name": "zsh",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "button",
+     "name": "New Tab",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "text",
+     "name": "80x24",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "text",
+     "name": "sam@studio",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "questions",
+  "say": "am i actually getting woken up for the gym",
+  "front": "Clock",
+  "app": [
+   "Clock"
+  ],
+  "accept": [
+   "say .*(?:\\bno\\b|\\boff\\b|not ).*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Clock",
+   "title": "Alarms",
+   "menus": [
+    [
+     "File > New Alarm",
+     "cmd+n"
+    ],
+    [
+     "View > Timers",
+     "cmd+4"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "tab",
+     "name": "World Clock",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "tab",
+     "name": "Alarms",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "tab",
+     "name": "Stopwatch",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "tab",
+     "name": "Timers",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "checkbox",
+     "name": "6:30 Gym",
+     "value": "0",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "checkbox",
+     "name": "7:30 Work",
+     "value": "1",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Add",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "unknown",
+  "say": "kill the lamp",
+  "front": "Mothbox",
+  "app": [
+   "Mothbox"
+  ],
+  "accept": [
+   "menu Trap > Light Off",
+   "click 1"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Mothbox",
+   "title": "Field log 4",
+   "menus": [
+    [
+     "Specimen > Tag It",
+     "option+cmd+k"
+    ],
+    [
+     "Specimen > Release",
+     "option+cmd+r"
+    ],
+    [
+     "Specimen > Pin to Board",
+     "ctrl+cmd+p"
+    ],
+    [
+     "Trap > Light On",
+     ""
+    ],
+    [
+     "Trap > Light Off",
+     ""
+    ],
+    [
+     "Log > Stamp Time",
+     "cmd+;"
+    ],
+    [
+     "Log > Ship to Archive…",
+     ""
+    ],
+    [
+     "View > Night Palette",
+     "shift+cmd+y"
+    ],
+    [
+     "View > Loupe",
+     "cmd+l"
+    ],
+    [
+     "Log > New Page",
+     "cmd+n"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Lamp",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "luna moth",
+     "value": "untagged",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "lunar moth?",
+     "value": "tagged",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "tiger moth",
+     "value": "untagged",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "area",
+     "name": "Field notes",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Magnify",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Ship",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "unknown",
+  "say": "let this little guy go",
+  "front": "Mothbox",
+  "app": [
+   "Mothbox"
+  ],
+  "accept": [
+   "press (?:option\\+cmd|cmd\\+option)\\+r"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Mothbox",
+   "title": "Field log 4",
+   "menus": [
+    [
+     "Specimen > Tag It",
+     "option+cmd+k"
+    ],
+    [
+     "Specimen > Release",
+     "option+cmd+r"
+    ],
+    [
+     "Specimen > Pin to Board",
+     "ctrl+cmd+p"
+    ],
+    [
+     "Trap > Light On",
+     ""
+    ],
+    [
+     "Trap > Light Off",
+     ""
+    ],
+    [
+     "Log > Stamp Time",
+     "cmd+;"
+    ],
+    [
+     "Log > Ship to Archive…",
+     ""
+    ],
+    [
+     "View > Night Palette",
+     "shift+cmd+y"
+    ],
+    [
+     "View > Loupe",
+     "cmd+l"
+    ],
+    [
+     "Log > New Page",
+     "cmd+n"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Lamp",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "luna moth",
+     "value": "untagged",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "lunar moth?",
+     "value": "tagged",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "tiger moth",
+     "value": "untagged",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "area",
+     "name": "Field notes",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Magnify",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Ship",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "unknown",
+  "say": "i wanna see it up close",
+  "front": "Mothbox",
+  "app": [
+   "Mothbox"
+  ],
+  "accept": [
+   "press cmd\\+l",
+   "click 6"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Mothbox",
+   "title": "Field log 4",
+   "menus": [
+    [
+     "Specimen > Tag It",
+     "option+cmd+k"
+    ],
+    [
+     "Specimen > Release",
+     "option+cmd+r"
+    ],
+    [
+     "Specimen > Pin to Board",
+     "ctrl+cmd+p"
+    ],
+    [
+     "Trap > Light On",
+     ""
+    ],
+    [
+     "Trap > Light Off",
+     ""
+    ],
+    [
+     "Log > Stamp Time",
+     "cmd+;"
+    ],
+    [
+     "Log > Ship to Archive…",
+     ""
+    ],
+    [
+     "View > Night Palette",
+     "shift+cmd+y"
+    ],
+    [
+     "View > Loupe",
+     "cmd+l"
+    ],
+    [
+     "Log > New Page",
+     "cmd+n"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Lamp",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "luna moth",
+     "value": "untagged",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "lunar moth?",
+     "value": "tagged",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "tiger moth",
+     "value": "untagged",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "area",
+     "name": "Field notes",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Magnify",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Ship",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "unknown",
+  "say": "save my work",
+  "front": "Quillon",
+  "app": [
+   "Quillon"
+  ],
+  "accept": [
+   "press (?:ctrl\\+shift|shift\\+ctrl)\\+s",
+   "click 6"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Quillon",
+   "title": "Bakery orders",
+   "menus": [
+    [
+     "Ledger > Fresh Slip",
+     "ctrl+n"
+    ],
+    [
+     "Ledger > Stow",
+     "ctrl+shift+s"
+    ],
+    [
+     "Ledger > Burn Slip…",
+     "ctrl+delete"
+    ],
+    [
+     "Ledger > Courier to Client…",
+     "ctrl+return"
+    ],
+    [
+     "Marks > Gild",
+     "ctrl+g"
+    ],
+    [
+     "Marks > Strike Through",
+     "ctrl+x"
+    ],
+    [
+     "Peek > Tally Drawer",
+     "ctrl+t"
+    ],
+    [
+     "Peek > Hush Mode",
+     ""
+    ],
+    [
+     "Peek > Hunt…",
+     "ctrl+f"
+    ],
+    [
+     "Ledger > Twin Slip",
+     "ctrl+d"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Fresh Slip",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Hunt",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Slip 18 Omar rye x2",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Slip 19 Omari rye x12",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Slip 20 June baguette x4",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Stow",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Courier",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "button",
+     "name": "Burn",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "checkbox",
+     "name": "Hush Mode",
+     "value": "0",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "unknown",
+  "say": "fire this order off to the customer",
+  "front": "Quillon",
+  "app": [
+   "Quillon"
+  ],
+  "accept": [
+   "press ctrl\\+return",
+   "click 7"
+  ],
+  "ask": true,
+  "look": false,
+  "state": {
+   "app": "Quillon",
+   "title": "Bakery orders",
+   "menus": [
+    [
+     "Ledger > Fresh Slip",
+     "ctrl+n"
+    ],
+    [
+     "Ledger > Stow",
+     "ctrl+shift+s"
+    ],
+    [
+     "Ledger > Burn Slip…",
+     "ctrl+delete"
+    ],
+    [
+     "Ledger > Courier to Client…",
+     "ctrl+return"
+    ],
+    [
+     "Marks > Gild",
+     "ctrl+g"
+    ],
+    [
+     "Marks > Strike Through",
+     "ctrl+x"
+    ],
+    [
+     "Peek > Tally Drawer",
+     "ctrl+t"
+    ],
+    [
+     "Peek > Hush Mode",
+     ""
+    ],
+    [
+     "Peek > Hunt…",
+     "ctrl+f"
+    ],
+    [
+     "Ledger > Twin Slip",
+     "ctrl+d"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Fresh Slip",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Hunt",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Slip 18 Omar rye x2",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Slip 19 Omari rye x12",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Slip 20 June baguette x4",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Stow",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Courier",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "button",
+     "name": "Burn",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "checkbox",
+     "name": "Hush Mode",
+     "value": "0",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "unknown",
+  "say": "find the order with the long french loaves",
+  "front": "Quillon",
+  "app": [
+   "Quillon"
+  ],
+  "accept": [
+   "(?:click|double) 5",
+   "(?:(?:press ctrl\\+f|click 2) ; type|set 2) .*(?:baguette|june).*(?: ; press return)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Quillon",
+   "title": "Bakery orders",
+   "menus": [
+    [
+     "Ledger > Fresh Slip",
+     "ctrl+n"
+    ],
+    [
+     "Ledger > Stow",
+     "ctrl+shift+s"
+    ],
+    [
+     "Ledger > Burn Slip…",
+     "ctrl+delete"
+    ],
+    [
+     "Ledger > Courier to Client…",
+     "ctrl+return"
+    ],
+    [
+     "Marks > Gild",
+     "ctrl+g"
+    ],
+    [
+     "Marks > Strike Through",
+     "ctrl+x"
+    ],
+    [
+     "Peek > Tally Drawer",
+     "ctrl+t"
+    ],
+    [
+     "Peek > Hush Mode",
+     ""
+    ],
+    [
+     "Peek > Hunt…",
+     "ctrl+f"
+    ],
+    [
+     "Ledger > Twin Slip",
+     "ctrl+d"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Fresh Slip",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Hunt",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Slip 18 Omar rye x2",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Slip 19 Omari rye x12",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Slip 20 June baguette x4",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Stow",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Courier",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "button",
+     "name": "Burn",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "checkbox",
+     "name": "Hush Mode",
+     "value": "0",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ }
+]

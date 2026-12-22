@@ -1,0 +1,109 @@
+# How Silent Dive works
+
+For people changing the code. The [README](../README.md) covers setup and use, and [plan/PLAN.md](../plan/PLAN.md) covers why each step exists. Everything named here is in `src/silent_dive/` unless a path says otherwise.
+
+## The pipeline
+
+```
+ hold right ⌥ ──► camera frames ──► mouth crops ──► lip readers ──► a request ──► an action ──► the Mac
+ (listen.py)       (listen.py)       (track.py,      (models.py,     (live.py      (actions.py,    (panel.py keys/typing,
+                                      web.mouth)      pair.py)        decider)      recipe.py,      open, Freefall)
+                                                                                    act.py)
+```
+
+1. **Filming.** `listen.TalkKey` watches right Option. Frames are only read while it is held. `track.py` finds the face with MediaPipe, and `web.mouth` cuts 96×96 mouth crops.
+2. **Reading.** Two lip readers, each tuned to the person: **Chaplin** (`runs/tuned-<p>.pth`) and **Auto-AVSR** (`runs/tuned-<p>-helper.pth`). `pair.py` reads with both together: each model proposes its 5 best texts, both models score all of them, and the highest summed score wins. Auto-AVSR runs in its own process, because the two upstream packages clash (`models.py`).
+3. **Deciding** (`live.decider`). The lips are scored against every phrase in the command list (`web.closest`). The best command counts as **sure** only if all of these hold:
+   - both models put the same command first;
+   - its score beats the free reading's score by the person's threshold (`runs/tuned-<p>.json`);
+   - it resembles the rough reading (similarity of at least 0.6, `LIKE`).
+4. **Doing** (`live.doer`), cheapest first:
+   1. a **known command** (`actions.find`): keys, media keys, apps, pages and settings run in under a second, with no AI;
+   2. with the planner, **steps from the app's own menus and controls** (`recipe.work`), planned by the AI that `.env` picks (a local Qwen model unless you change it, see the README);
+   3. with the planner, **Freefall** looks at the window and uses the real mouse (`act.py`).
+5. **Telling the user.** The box in the notch (`panel.py`, `panel.swift`) shows what it is thinking and doing, and asks yes or no where needed. Return means yes, Esc means no.
+
+## Ways to run it
+
+| Command | Reads lips with | Decides with | Acts with | Needs |
+|---|---|---|---|---|
+| `live --participant p2` | your tuned pair | commands, then Qwen | nothing (**dry run**) | oMLX + Qwen, Freefall client |
+| `live --participant p2 --act` | your tuned pair | commands, then Qwen | keys, recipe, Freefall | same |
+| `live --participant p2 --act --no-planner` | your tuned pair | the command list only | keys, media, `open` | nothing extra |
+| `scripts/live-p2.sh` | your tuned pair | commands, then `--free-text` | keys, media, `open`, typing | nothing extra; asks `yes` first |
+| `live ... --replay VIDEO` | your tuned pair | as above | never (always a dry run) | a saved video |
+
+Options that change the command list or how free text is used:
+
+- `--more-commands` adds the opt-in set: 155 more phrases, 723 in all (see below).
+- `--free-text` (with `--no-planner`): when no command is sure, the pair reads freely. A reading that `actions.find` turns into typing or a search ("type hello world", "search youtube for cats", "directions to the airport", "translate hello to spanish") is shown, and runs only after Return.
+
+Without `--planner`, **no language model and no Freefall run at all.** `live.NoPlanner` stands in for both. Freefall always needs a planner model that can see the screen, because it decides clicks from screenshots. The lip readers only produce text, so they cannot replace it.
+
+## Commands (`actions.py`)
+
+| Table | In the lip reader's list? | Examples |
+|---|---|---|
+| `KEYS`, `MEDIA_KEYS`, `SITES`, `FOLDERS`, `APPS`, installed apps | yes (default, 568 on Ahan's Mac) | "close this tab", "pause the music", "open github" |
+| `ALLOWED` (`phrases.py`) | yes, the 50 recorded commands plus 50 decoys | decoys such as "send this message now" test wrong accepts |
+| `MORE_KEYS`, `SETTINGS`, `PLACES`, battery | only `find()`: reachable through the planner's text | "tile left", "wifi settings" |
+| `EXTRA_KEYS`, `EXTRA_MEDIA`, `EXTRA_SITES`, plus longer forms of the row above | with `--more-commands` | "pause music", "go to the next desktop", "open wifi settings", "open notion" |
+| `SEARCHES`, `LOOKUPS`, "type …", sums, dates | `find()` rules on free text | "search reddit for keyboards", "what is 12 times 7" |
+
+- **`vocabulary(more=False)`** is the list the lip reader picks from. The default list is fixed on purpose: a longer list is misread more often. `tests/test_actions.py` checks that it does not change.
+- **To add a command**, add its ways to ask to `EXTRA_*` (opt-in) or to `KEYS` / `MEDIA_KEYS` (default, which changes every measured result). Choose several words with mouth shapes unlike the existing ones, and never reuse a phrase from `ALLOWED`. The tests check uniqueness, that each phrase leads to an action, and that no decoy becomes an action.
+- **Toggles.** Play/pause, mute and the dock are single keys, so "pause music" plays music when nothing is playing.
+
+## Safety
+
+- Without `--act` nothing is pressed, typed or opened.
+- **Asks first** (`actions.needs_yes`, `RISKY`): sending, replying, posting, calling, deleting, emptying, paying, buying, logging out, resetting and quitting. With `--free-text`, every typed text and every search is shown before it runs.
+- **Never by lips alone:** quitting an app asks first (`QUIT`), and `tests/test_actions.py` checks that the opt-in set cannot send, delete or quit.
+- Freefall refuses dangerous shell text itself. The request text reaches it as one argument, never through a shell (`act.Freefall.do`).
+- Tap right Option to cancel at any moment.
+
+## Models and tuning
+
+- `tune.py` tunes one person with `phrase_fold`: five groups of the 50 commands. A model is always tested on a group it never trained on, so scores are for unseen phrases. Training uses aloud and mouthed takes; scoring uses mouthed takes only.
+- `score.py` rebuilds `runs/results.md` from the saved clips. `rank.py` scores the command list.
+- The experiments that compare recipes (`pair_cv.py`, `pooled.py`, `pooled_pair.py`, `not_sure.py`) all share `pooled.split` and `pooled.check_split`. Each one raises an error if a test phrase is ever in a training set.
+
+## Experiments and loops
+
+Every experiment has a loop file in `plan/loops/`: its pass limit is written down and committed **before** the run, every attempt is logged, and a failed check is reported, not re-run until it passes. Rules: [plan/agents-md/AGENTS.md](../plan/agents-md/AGENTS.md).
+
+| Loop | Question | Result |
+|---|---|---|
+| `step-3-pair-cv.md` | Do Chaplin and Auto-AVSR together beat Chaplin alone on unseen phrases? | **Passed**: p1 58.6% → 66.0%, p2 67.0% → 78.5% of words right |
+| `step-3-pooled-tuning.md` | Does tuning on both people beat tuning on one, by 3+ points? | **Failed**: +0.8 points on average |
+| `step-3-pooled-pair.md` | Is one pooled pair at most 3 points worse than each person's own pair? | **Failed**: p1 -3.1, p2 -4.7 points; keep one pair per person |
+| `step-4-not-sure.md` | Does a new "not sure" rule do better? | **Failed** checks 1 and 2 |
+| `step-5-live-rule.md` (branch `live-rule`) | How does the live "sure" rule behave on the 568-command list? | Planned; limits not confirmed |
+
+All results are one seed, one Apple M5 Pro (24 GB), and two people with 50 phrases each, so ranges are wide. Results files and readings stay in `runs/`, which git ignores.
+
+## Data and privacy
+
+- Recordings sit in `recordings/`, and tuned models and readings in `runs/`. Both stay on the Mac and are git-ignored. Models tuned on clips contain faces, and pooled ones contain both people's.
+- Jack's takes are on Ahan's Mac with Jack's yes, for the pooled experiments only. Experiments delete their temporary models after reading.
+- `runs/learned.json` remembers steps that worked, including words you asked it to type.
+- The local pages (`web.py`, `record.py`) only accept connections from this Mac (`serve.py`).
+
+## Branches and workflow
+
+| Branch | What | Merges into main |
+|---|---|---|
+| `main` | Reviewed work (PRs #1–#3) | — |
+| `computer-use` | Live control of the Mac, experiments, commands, free text | fast-forward: `main` has nothing it lacks |
+| `live-rule` | Unfinished loop and scripts, no tests yet | after its limits are agreed and it has tests |
+
+To merge `computer-use`, open a pull request from it into `main`. It has no conflicts, because `main` has no commits that `computer-use` lacks. Loop files and `plan/*-state.md` record what is on each Mac.
+
+## Tests
+
+`uv run pytest` runs everything without a camera, microphone, GPU or weights: models, clips and the Freefall client are faked. On 2026-12-22, 593 passed and 2 were skipped (the real-oMLX checks).
+
+Known issues:
+
+- **A checkout path with a space** ("AI Projects") used to fail 34 tests: macOS cannot run a `#!` line that contains a space. The stand-in programs now start through a link (`interpreter()` in `tests/test_act.py` and `tests/test_planner.py`).
+- **`objc[…]: Class AVFFrameReceiver is implemented in both … av … and … cv2 …`** is printed at start-up. PyAV and OpenCV each ship their own copy of FFmpeg's `libavdevice`. Nothing here has crashed from it, but it is a known risk of that pair of packages.

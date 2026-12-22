@@ -8,3 +8,6 @@ vendor/
 .venv/
 __pycache__/
 .DS_Store
+
+# Holds your API key
+.env

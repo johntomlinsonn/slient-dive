@@ -10,7 +10,7 @@ Read this first, then [PLAN.md](../PLAN.md). Work only on the current step of th
 4. **Reuse before writing.** Check the repos listed in the plan. Keep their licence notices when copying code.
 5. **Never test on training phrases.** Both takes of a phrase stay on the same side of the split. Where a fixed command set is tested (Step 4b), split by sitting instead.
 6. **Do not move the goalposts.** Pass limits are set before a run. Only Jack and Ahan together change them.
-7. **Real clicks need a yes.** Use Freefall in dry-run mode unless Jack or Ahan says otherwise.
+7. **Real clicks need a yes.** Use Freefall in dry-run mode unless Jack or Ahan says otherwise. `live.py --act` is for a person to start, not an agent.
 8. **Measure before claiming.** Every number says how it was measured, on which Mac and in what conditions.
 9. **Check licences separately** for code, model weights and datasets.
 10. **Report what happened,** including failures and skipped checks.
@@ -37,3 +37,17 @@ Add one line each, with the source. Fix or remove lines that turn out to be wron
 - Tuning runs on the Mac: about 0.1 s per clip per pass, 5 GB of GPU memory. No cloud GPU is needed. (M5 Pro, 2026-12-21)
 - `mediapipe` brings `opencv-contrib-python`. Do not add `opencv-python` as well: they overwrite each other's files.
 - AV Digits, the one public dataset with silent speech, is offline (404 and 500, 2026-12-21), so silent mouthing can only be measured on our own recordings.
+- Without `--target-app`, Freefall judges a pixel click by the words of the request only, so "tell Sam I'm late" could press Send unasked. `FREEFALL_RISK_THRESHOLD=0` makes every click, typed text and `open` ask. (`safety/gate.py`, 2026-12-21)
+- Freefall's `--decider local` answers 0.5 to "is it done?", which passes, so a planner that did nothing still ends as done. `structured:<provider>` looks at the screen. (`decide/local.py`, `act.py`, 2026-12-21)
+- Freefall lists buttons by name for the planner only with `--target-app`, which also sends that app's window alone and refuses to leave the app. The app needs an open window. (`server/session.py`, 2026-12-21)
+- Freefall's client takes a hand on the mouse as "the user takes over" and stops, even right after the user clicked its own confirmation. `live.py` turns both off (`--confirmations off --interrupt-on-input no`); shell text such as `sudo` is still refused. (Jack's session and `tests/test_act.py`, which runs the real gate, 2026-12-21)
+- Freefall refuses drive mode to outside clients unless `FREEFALL_DRIVE_ALLOWED=1`. (`server/session.py`, commit `67d3757`)
+- A Mac app's menus and controls read through Accessibility (0.1 to 0.6 s) beat a screenshot for planning: exact names, no missed clicks. Some apps list nothing (Spotify's window), so keep the screenshot way. (28 apps, 2026-12-21)
+- `kill` on a Python run that started an oMLX server leaves the server alive with its 16 GB: stop that process too. (seen 2026-12-21)
+- Muse Glimmer 1.5 30B (4-bit) was tried and not taken: 44 of 60 on the unseen tasks at 3.3 s with thinking skipped, against 49 at 2.0 s for Qwen3.8 27B, whose prompt it had to use. Thinking on "low" takes 5 to 15 s. At finding things on five drawn screens it was about even: 47 of 50 against 44. (M5 Pro, oMLX, 2026-12-22)
+- Small local planners are not good enough for requests of several steps: Qwen2.5-VL-7B and Qwen3-VL-8B repeated themselves and missed buttons. Qwen3.8 27B did 8 of 8 sensibly in 2 to 8 s. (one drawn screen, M5 Pro, 2026-12-21)
+- A window started from a background process gets no keyboard focus, except a non-activating `NSPanel`: it takes the keys while the user's app stays in front. (`panel.swift`, 2026-12-21)
+- A lip reader picking from 530 commands beats a local AI guessing from its free reading: 37 of 50 right against 20 to 24 of 60. Use the AI only when no command fits. (`intent.py`, p1 held out, 2026-12-21)
+- Freefall's own `chatgpt` provider answers every question with command lines, so `structured:chatgpt:` cannot judge "is it done?". Codex and Claude Code go through `bridge.py` instead, where the judge works. (real calls, one true and one false case each, 2026-12-22)
+- `codex app-server` always adds the user's `~/.codex/AGENTS.md`; `project_doc_max_bytes=0` does not stop it. (asked the model, Codex 0.162.1, 2026-12-22)
+- A `claude -p` process started ahead and waiting on stdin saves about 0.3 s a request. Use each for one request only. (recipe.plan 0.85 s against 1.19 s, 2026-12-22)

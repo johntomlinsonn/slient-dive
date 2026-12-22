@@ -121,6 +121,11 @@ class Chaplin:
         ys = [torch.tensor(self.tokenize(t)) for t in texts]
         return self._decoder_log_probs(enc, ys), self._ctc_log_probs(enc, ys)
 
+    @torch.no_grad()
+    def ctc_log_probs(self, enc: torch.Tensor, texts: list[str]) -> torch.Tensor:
+        """The CTC half of log_probs: hundreds of texts in a few milliseconds."""
+        return self._ctc_log_probs(enc, [torch.tensor(self.tokenize(t)) for t in texts])
+
     def _decoder_log_probs(self, enc, ys):
         from espnet.nets.pytorch_backend.transformer.mask import subsequent_mask
 

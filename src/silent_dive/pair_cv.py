@@ -90,7 +90,9 @@ def _read_three_ways(weights: Path, helper_weights: Path, clips: list[Clip], com
             text = helper.submit(_read_alone, crops).result()
             out["auto_avsr"][c.id] = {"text": text, "seconds": time.perf_counter() - t}
             t = time.perf_counter()
-            text, order = pair.read_together(ranker, helper, crops, mine["ranked"])
+            texts = pair.read_together(ranker, helper, crops)  # the app's API: free texts, best first
+            ranked, _ = pair.rank_together(ranker, helper, crops, commands)  # the commands, best first by both models
+            text, order = (texts[0] if texts else ""), [p for p, _ in ranked]
             out["together"][c.id] = {"text": text, "seconds": time.perf_counter() - t, "order": order}
     return out
 

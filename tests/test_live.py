@@ -1,0 +1,404 @@
+import sys
+import threading
+import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import nullcontext
+from pathlib import Path
+from types import SimpleNamespace as NS
+
+import numpy as np
+import pytest
+
+from silent_dive import actions, learned, live
+from silent_dive import settings as brains
+from silent_dive.recipe import Plan, Result
+
+TAKE = (["frame", "frame"], [100.0, 101.0], None)
+
+
+class Freefall:
+    def __init__(self, fail=False):
+        self.done, self.fail = [], fail
+
+    def do(self, text, on_line=print, timeout=120, cancelled=None, app=None):
+        self.done.append(text)
+        self.app = app
+        if self.fail:
+            raise RuntimeError("freefall broke")
+        return NS(status="done", said="did it", lines=[])
+
+
+def handle(request, do=lambda request, think: ("done", f"did {request}"), cancelled=lambda: False):
+    """What it showed."""
+    shown = []
+
+    def decide(take, think):
+        if isinstance(request, Exception):
+            raise request
+        return request() if callable(request) else request
+
+    with ThreadPoolExecutor(1) as pool:
+        live.handle(TAKE, decide, do, lambda *words: shown.append(words), cancelled, pool)
+    return shown
+
+
+def broken(*_):
+    raise RuntimeError("freefall broke")
+
+
+READING = ("think", "Reading your lips", "")
+
+
+def test_it_says_what_it_does_and_does_it_at_once():
+    assert handle("go back") == [READING, ("act", "Go back", ""), ("done", "did go back")]
+    assert handle("x", do=lambda *_: ("cancelled", ""))[-1] == ("error", "Cancelled")
+    assert handle("x", do=broken)[-1] == ("error", "freefall broke")
+    assert handle("x", do=lambda *_: ("stopped", "stopped"))[-1] == ("error", "stopped")
+    assert handle(ValueError("I saw no words."))[-1] == ("error", "I saw no words.")
+    assert handle(None)[-1][1] == "I did not get that"
+    assert ("act", "X", "Clicked") in handle("x", do=lambda r, think: think("Clicked") or ("done", ""))
+
+
+NOTES = Path("/A/Notes.app")
+LOOK, NEW_NOTE = Plan(NOTES, look=True), Plan(NOTES, (("press", "cmd+n"),))
+DRAFT, SEND = Plan(NOTES, (("open", "sms:&body=hello"),)), Plan(NOTES, (("press", "return"),))
+
+
+@pytest.fixture
+def notes(monkeypatch, tmp_path):
+    monkeypatch.setattr(live.recipe, "installed", lambda: {"notes": NOTES})
+    monkeypatch.setattr(live.recipe, "SETTLE", 0)
+    return learned.Learned(tmp_path / "learned.json")
+
+
+@pytest.mark.parametrize("request_, steps, yes, asked, did", [
+    ("go back", None, False, 0, ["key"]),
+    ("make a new note", NEW_NOTE, False, 0, ["steps"]),
+    ("read this page", LOOK, False, 0, ["looked"]),
+    ("empty the trash", LOOK, True, 1, ["looked"]),
+    ("empty the trash", LOOK, False, 1, []),
+    ("quit this app", None, False, 1, []),
+    ("text mom hello", DRAFT, False, 0, ["steps"]),
+    ("delete this note", NEW_NOTE, False, 1, []),
+    ("send this message now", SEND, False, 1, []),
+    ("send this message now", SEND, True, 1, ["steps"]),
+])
+@pytest.mark.parametrize("acting", [True, False])
+def test_the_quickest_way_and_only_what_cannot_be_undone_asks(monkeypatch, notes, request_, steps, yes, asked, did,
+                                                              acting):
+    asks, done, freefall = [], [], Freefall()
+    monkeypatch.setattr(live.recipe, "plan", lambda *_, **k: steps)
+    monkeypatch.setattr(live.recipe, "open_it", lambda what: done.append("steps"))
+    panel = NS(ask=lambda title, cancelled: asks.append(title) or yes, front=lambda: Path("/A/Notes.app"),
+               press=lambda *_: done.append("key"), read=lambda *_, **k: {},
+               act=lambda *_, **k: done.append("steps"))
+    with ThreadPoolExecutor(1) as pool:
+        do = live.doer(panel, freefall, None, acting, lambda: False, pool, notes)
+        status, _ = do(request_, lambda words: None)
+    done += ["looked"] * len(freefall.done)
+    if acting:
+        assert (len(asks), done, status) == (asked, did, "done" if did else "cancelled")
+    else:
+        assert asks == [] and done in ([], ["looked"]) and status == "done"
+    if freefall.done:
+        assert freefall.app == NOTES
+
+
+def test_cancel_while_working_frees_the_user_and_forgets_what_was_learned(monkeypatch, notes):
+    notes.keep("make a new note", "Notes", ["press cmd+n"])
+    going, freefall = threading.Event(), Freefall()
+    monkeypatch.setattr(live.recipe, "work", lambda *_: going.wait(5) and Result("done"))
+    panel = NS(front=lambda: Path("/A/Notes.app"), read=lambda *_, **k: {})
+    with ThreadPoolExecutor(1) as pool:
+        do = live.doer(panel, freefall, None, True, lambda: True, pool, notes)
+        assert do("make a new note", lambda words: None) == ("cancelled", "")
+        going.set()
+    assert notes.recall("make a new note", "Notes") is None and freefall.done == []
+
+
+def test_reading_ahead_does_not_pile_up_and_its_errors_stay_inside(monkeypatch, capsys):
+    going, reads = threading.Event(), []
+
+    def look_at(panel):
+        reads.append(panel)
+        going.wait(5)
+        raise RuntimeError("panel closed")
+
+    monkeypatch.setattr(live.recipe, "look_at", look_at)
+    eyes = live.Eyes("panel", None)
+    eyes.open()
+    eyes.open()
+    going.set()
+    assert eyes.last.result(5) is None and reads == ["panel"]
+    eyes.open()
+    eyes.pool.shutdown()
+    assert reads == ["panel", "panel"] and "Not read in advance: panel closed" in capsys.readouterr().out
+
+
+def test_cancel_while_reading_frees_the_user_and_does_nothing():
+    going = threading.Event()
+    before = iter([False, False, False])
+
+    def cancelled():
+        if next(before, True):
+            going.set()
+            return True
+        return False
+
+    def slow():
+        going.wait(5)
+        return "go back"
+
+    assert handle(slow, do=broken, cancelled=cancelled) == [READING, ("error", "Cancelled")]
+
+
+def test_the_reader_tells_the_user_what_it_is_thinking(monkeypatch):
+    def mouth(frames, times, points):
+        assert times.tolist() == [0.0, 1.0]  # not the camera's clock
+        return "crops"
+
+    said = []
+    monkeypatch.setattr(live, "mouth", mouth)
+    monkeypatch.setattr(live, "readings", lambda *_: ["open the pile"])
+    take = (np.zeros(2), [100.0, 101.0], None)
+    for sure, request in ((True, "go back"), (False, "open the file")):
+        monkeypatch.setattr(live, "closest", lambda *a, **k: (["go back"], sure))
+        assert live.decider(None, None, lambda *_: '["open the file"]')(take, said.append) == request
+    assert len(said) == 1 and "open the pile" in said[0]
+
+
+@pytest.fixture
+def app(monkeypatch, notes):
+    log = NS(modes=[], closed=[], shown=[], pressed=[], takes=[TAKE], freefall=Freefall(), request="tell sam hello",
+             held=None, chosen={})
+
+    class Closes:
+        def __init__(self, name):
+            self.name = name
+
+        def __enter__(self):
+            return log.freefall if self.name == "freefall" else NS(
+                provider="p", env={}, chat=lambda *_: "", held=lambda: next(log.held), presses=0, ready=lambda: None,
+                read=lambda *_, **k: {},
+                ask=lambda *a, **k: True, show=lambda state, title, text: log.shown.append((state, title)),
+                press=lambda *keys: log.pressed.append(keys), front=lambda: Path("/A/Notes.app"))
+
+        def __exit__(self, *_):
+            log.closed.append(self.name)
+
+    def freefall(provider, env, mode):
+        log.modes.append(mode)
+        return Closes("freefall")
+
+    def film(held, camera, tracker, show):
+        if not log.takes:
+            raise KeyboardInterrupt
+        return log.takes.pop()
+
+    monkeypatch.setattr(live, "act", NS(Freefall=freefall, check_ready=lambda mode: None, step=lambda raw: None))
+    monkeypatch.setattr(live.recipe, "plan", lambda *_: Plan(None, look=True))
+    monkeypatch.setattr(live.recipe, "work", lambda *_: Result("look"))
+    monkeypatch.setattr(learned, "Learned", lambda: notes)  # never runs/learned.json
+    monkeypatch.setattr(brains, "settings", lambda: log.chosen)  # never the user's .env
+    fakes = dict(planner=NS(Planner=lambda model: Closes("planner")),
+                 panel=NS(Panel=lambda: Closes("panel")),
+                 listen=NS(film=film, TalkKey=lambda: Closes("key"), Camera=lambda: Closes("camera")))
+    for name, fake in fakes.items():
+        monkeypatch.setitem(sys.modules, f"silent_dive.{name}", fake)
+    monkeypatch.setattr(live, "Tracker", lambda: nullcontext())
+    monkeypatch.setattr(live, "load_reader", lambda p: (NS(), None))
+    monkeypatch.setattr(live, "decider", lambda *_: lambda take, think: log.request)
+    monkeypatch.setattr(live, "decode", lambda video: TAKE[:2])
+
+    def run(*args, request="tell sam hello", chosen=None):
+        log.request, log.chosen = request, chosen or {}
+        log.held = iter([True, False, True])  # pressed, let go, pressed again: then film ends the session
+        monkeypatch.setattr(sys, "argv", ["live", "--participant", "p1", *args])
+        live.main()
+        return log
+
+    return run
+
+
+def test_default_is_dry_run_and_ctrl_c_closes_everything(app):
+    log = app()
+    assert log.modes == ["dry-run"] and log.freefall.done == ["tell sam hello"]
+    assert log.shown[-1] == ("done", "Dry run. did it")  # or it looks as if it had acted
+    assert log.closed == ["camera", "freefall", "planner", "panel", "key"]
+
+
+def test_only_act_drives(app, capsys):
+    log = app("--act")
+    assert log.modes == ["drive"] and log.shown[-1] == ("done", "did it")
+    assert "Tap right Option" in capsys.readouterr().out
+
+
+def test_a_shortcut_is_pressed_at_once_and_only_when_acting(app):
+    log = app(request="open a new tab")
+    assert log.pressed == [] and log.shown[-1] == ("done", "Dry run. Would do: open a new tab")
+    log.takes.append(TAKE)
+    app("--act", request="open a new tab")
+    assert log.pressed == [("keys", actions.strokes("cmd+t"))] and log.freefall.done == []
+
+
+def test_replay_runs_once_in_dry_run(app, tmp_path):
+    (tmp_path / "v.mp4").write_bytes(b"x")
+    log = app("--replay", str(tmp_path / "v.mp4"))
+    assert log.modes == ["dry-run"] and log.freefall.done == ["tell sam hello"] and log.takes == [TAKE]
+
+
+def test_replay_with_act_is_refused(app):
+    with pytest.raises(SystemExit, match="dry run"):
+        app("--replay", "v.mp4", "--act")
+
+
+def test_bad_participant_is_refused(app):
+    with pytest.raises(SystemExit, match="letters"):
+        app("--participant", "../x")
+
+
+def test_it_says_that_all_stays_here(app, capsys):
+    app()
+    assert "Everything stays on this Mac" in capsys.readouterr().out
+
+
+def test_another_brain_is_named_and_the_key_is_not(app, capsys, monkeypatch):
+    brain = sys.modules["silent_dive.planner"].Planner  # the same fake, under another name
+    monkeypatch.setitem(sys.modules, "silent_dive.openrouter", NS(OpenRouter=lambda model, key: brain(model)))
+    monkeypatch.setattr(brains, "settings", lambda: {"SILENT_DIVE_BRAIN": "openrouter", "SILENT_DIVE_MODEL": "a/b",
+                                                    "OPENROUTER_API_KEY": "sk-secret"})
+    log = app()
+    out = capsys.readouterr().out
+    assert "openrouter, a/b" in out and "picture of its window" in out and "sk-secret" not in out
+    assert log.closed == ["camera", "freefall", "planner", "panel", "key"]
+
+
+@pytest.mark.parametrize("chosen", [{"SILENT_DIVE_BRAIN": "gpt"}, {"SILENT_DIVE_BRAIN": "openrouter"}])
+def test_a_wrong_choice_fails_before_the_models_load(app, monkeypatch, chosen):
+    monkeypatch.setattr(brains, "settings", lambda: chosen)
+    monkeypatch.setattr(live, "load_reader", lambda p: pytest.fail("loaded the models"))
+    with pytest.raises(SystemExit, match="BRAIN|OPENROUTER_API_KEY"):
+        app()
+
+
+def test_no_planner_runs_a_known_command_without_a_model_or_freefall(app):
+    log = app("--act", "--no-planner", request="open a new tab")
+    assert log.pressed == [("keys", actions.strokes("cmd+t"))]
+    assert log.modes == [] and "planner" not in log.closed and "freefall" not in log.closed  # neither was started
+    assert log.shown[-1][0] == "done"
+
+
+def test_no_planner_refuses_what_needs_a_model(app, capsys):
+    log = app("--act", "--no-planner", request="tell sam hello")
+    assert log.pressed == [] and log.modes == [] and log.freefall.done == []
+    assert log.shown[-1] == ("error", "That needs the planner. Start again without --no-planner.")
+    assert "No planner" in capsys.readouterr().out
+
+
+def test_no_planner_chat_raises_so_guessing_goes_on_without_a_model():
+    from silent_dive import intent
+
+    assert intent.guesses(["open the file"], ["go back"], live.NoPlanner.chat) == []
+    assert intent.resolve(["go back"], False, lambda: ["open the file"], live.NoPlanner.chat) is None
+
+
+def test_a_tap_while_the_app_is_read_cancels_before_a_known_command_runs(monkeypatch, notes):
+    pressed = []
+    monkeypatch.setattr(live.recipe, "installed", lambda: {"safari": Path("/Applications/Safari.app")})
+    state = {"cancelled": False}
+
+    def read(*_, **k):
+        state["cancelled"] = True  # the user tapped right Option during the read, which then comes back empty
+        return {}
+
+    panel = NS(ask=lambda *a, **k: True, front=lambda: Path("/Applications/Safari.app"), press=lambda *k: pressed.append(k), read=read)
+    with ThreadPoolExecutor(1) as pool:
+        do = live.doer(panel, Freefall(), None, True, lambda: state["cancelled"], pool, notes, False)
+        assert do("close this tab", lambda words: None) == ("cancelled", "")
+    assert pressed == []
+
+
+def test_no_planner_does_not_read_freely_when_unsure(monkeypatch):
+    monkeypatch.setattr(live, "mouth", lambda *a: np.zeros(2))
+    monkeypatch.setattr(live, "readings", lambda *a: pytest.fail("free reading is wasted without a planner"))
+    monkeypatch.setattr(live, "closest", lambda *a, **k: (["go back"], False))
+    take = (np.zeros(2), [100.0, 101.0], None)
+    assert live.decider(None, None, live.NoPlanner.chat)(take, lambda *_: None) is None
+    monkeypatch.setattr(live, "closest", lambda *a, **k: (["go back"], True))
+    assert live.decider(None, None, live.NoPlanner.chat)(take, lambda *_: None) == "go back"
+
+
+def test_no_planner_in_dry_run_starts_nothing_and_refuses(app):
+    log = app("--no-planner", request="tell sam hello")
+    assert log.modes == [] and log.pressed == [] and log.shown[-1][0] == "error"
+
+
+# --free-text without a planner: typing and searches from the user's own free reading, confirmed first
+
+def free_decider(monkeypatch, texts, sure=False):
+    monkeypatch.setattr(live, "mouth", lambda *a: np.zeros(2))
+    monkeypatch.setattr(live, "closest", lambda *a, **k: (["go back"], sure))
+    monkeypatch.setattr(live, "readings", lambda *a: texts if texts is not None else pytest.fail("no free reading"))
+    decide = live.decider(None, None, live.NoPlanner.chat, free_text=True)
+    return decide((np.zeros(2), [100.0, 101.0], None), lambda *_: None)
+
+
+def test_free_text_takes_the_best_reading_that_types_or_searches(monkeypatch):
+    assert free_decider(monkeypatch, ["tip hello world", "type hello world", "search for cats"]) == "type hello world"
+    assert free_decider(monkeypatch, ["search youtube for cats"]) == "search youtube for cats"
+    assert free_decider(monkeypatch, ["open github", "go back now", "next tab"]) is None  # commands are not free text
+    assert free_decider(monkeypatch, ["a", "b", "c", "type four"]) is None  # only the first three readings count
+
+
+def test_a_sure_command_never_reads_freely(monkeypatch):
+    assert free_decider(monkeypatch, None, sure=True) == "go back"
+
+
+def test_free_text_is_off_by_default(monkeypatch):
+    monkeypatch.setattr(live, "mouth", lambda *a: np.zeros(2))
+    monkeypatch.setattr(live, "closest", lambda *a, **k: (["go back"], False))
+    monkeypatch.setattr(live, "readings", lambda *a: pytest.fail("free reading is off without --free-text"))
+    assert live.decider(None, None, live.NoPlanner.chat)((np.zeros(2), [100.0, 101.0], None), lambda *_: None) is None
+
+
+@pytest.mark.parametrize("request_,kind,shown", [
+    ("type hello world", "type", "Type “hello world”?"),
+    ("search youtube for cats", "open", "Search youtube for cats?"),
+])
+@pytest.mark.parametrize("yes", [True, False])
+def test_no_planner_shows_the_words_and_runs_only_on_yes(monkeypatch, notes, request_, kind, shown, yes):
+    asks, done = [], []
+    monkeypatch.setattr(live.actions, "open_it", lambda target: done.append(("open", target)))
+    panel = NS(ask=lambda title, cancelled: asks.append(title) or yes, press=lambda *a: done.append(a),
+               front=lambda: pytest.fail("no need to read the app"), read=lambda *_, **k: {})
+    with ThreadPoolExecutor(1) as pool:
+        do = live.doer(panel, Freefall(), None, True, lambda: False, pool, notes, False)
+        status, _ = do(request_, lambda words: None)
+    assert asks == [shown]
+    if yes:
+        assert status == "done" and len(done) == 1
+        assert done[0] == ("type", "hello world") if kind == "type" else done[0][1].startswith("https://www.youtube.com/")
+    else:
+        assert (status, done) == ("cancelled", [])
+
+
+def test_no_planner_dry_run_only_says_what_it_would_type(notes):
+    panel = NS(ask=lambda *a, **k: pytest.fail("a dry run asks nothing"), press=lambda *a: pytest.fail("pressed"))
+    with ThreadPoolExecutor(1) as pool:
+        do = live.doer(panel, Freefall(), None, False, lambda: False, pool, notes, False)
+        assert do("type hello", lambda words: None) == ("done", "Would do: Typed hello")
+
+
+def test_from_words():
+    assert actions.from_words(actions.find("type hello"))
+    assert actions.from_words(actions.find("search for cats"))
+    assert actions.from_words(actions.find("search youtube for cats"))
+    assert actions.from_words(actions.find("translate hello to spanish"))
+    assert not actions.from_words(actions.find("open github"))
+    assert not actions.from_words(actions.find("pause music"))
+    assert not actions.from_words(None)
+
+
+def test_no_planner_ignores_env(app, capsys):
+    log = app("--act", "--no-planner", request="open a new tab", chosen={"SILENT_DIVE_BRAIN": "openrouter"})
+    assert log.modes == [] and "Thinking:" not in capsys.readouterr().out

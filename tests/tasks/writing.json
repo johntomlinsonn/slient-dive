@@ -1,0 +1,3118 @@
+[
+ {
+  "type": "notes",
+  "say": "new note saying pick up the dry cleaning",
+  "front": "Notes",
+  "app": [
+   "Notes"
+  ],
+  "accept": [
+   "(press cmd\\+n|menu File > New( Note| Message| Email| Event| Reminder)?) ; type .*dry ?cleaning.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "notes",
+  "say": "search my notes for the wifi code",
+  "front": "Notes",
+  "app": [
+   "Notes"
+  ],
+  "accept": [
+   "(press cmd\\+option\\+f|press cmd\\+f|menu Edit > Find > (Note List )?Search.*) ; type .*wi-?fi.*( ; press return)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "notes",
+  "say": "make this a checklist",
+  "front": "Notes",
+  "app": [
+   "Notes"
+  ],
+  "accept": [
+   "press cmd\\+shift\\+l",
+   "press cmd\\+a ; press cmd\\+shift\\+l",
+   "menu Format > Checklist"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "notes",
+  "say": "bold the selected words",
+  "front": "Notes",
+  "app": [
+   "Notes"
+  ],
+  "accept": [
+   "press cmd\\+b",
+   "menu Format > (Font > )?Bold"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "notes",
+  "say": "open the packing list note",
+  "front": "Notes",
+  "app": [
+   "Notes"
+  ],
+  "accept": [
+   "click 6",
+   "double 6"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Notes",
+   "title": "Notes – 4 notes",
+   "menus": [
+    [
+     "File > New Note",
+     "cmd+n"
+    ],
+    [
+     "File > New Folder",
+     "cmd+shift+n"
+    ],
+    [
+     "File > Pin Note",
+     ""
+    ],
+    [
+     "File > Lock Note",
+     ""
+    ],
+    [
+     "File > Export as PDF…",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Cut",
+     "cmd+x"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Edit > Delete",
+     ""
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "Edit > Attach Link…",
+     "cmd+k"
+    ],
+    [
+     "Edit > Find > Note List Search…",
+     "cmd+option+f"
+    ],
+    [
+     "Edit > Find > Find…",
+     "cmd+f"
+    ],
+    [
+     "Format > Title",
+     "cmd+shift+t"
+    ],
+    [
+     "Format > Heading",
+     "cmd+shift+h"
+    ],
+    [
+     "Format > Body",
+     "cmd+shift+b"
+    ],
+    [
+     "Format > Checklist",
+     "cmd+shift+l"
+    ],
+    [
+     "Format > Bulleted List",
+     "cmd+shift+7"
+    ],
+    [
+     "Format > Table",
+     "cmd+option+t"
+    ],
+    [
+     "Format > Font > Bold",
+     "cmd+b"
+    ],
+    [
+     "Format > Font > Italic",
+     "cmd+i"
+    ],
+    [
+     "View > as List",
+     "cmd+1"
+    ],
+    [
+     "View > as Gallery",
+     "cmd+2"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "New Note",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "button",
+     "name": "Delete",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Meeting notes",
+     "value": "Yesterday",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Gift ideas",
+     "value": "Monday",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "row",
+     "name": "Packing list",
+     "value": "12/3/26",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "row",
+     "name": "Recipes",
+     "value": "11/20/26",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "area",
+     "name": "Note body",
+     "value": "Meeting notes: agree on the launch date",
+     "on": false,
+     "focused": true
+    }
+   ]
+  }
+ },
+ {
+  "type": "notes",
+  "say": "pin this note",
+  "front": "Notes",
+  "app": [
+   "Notes"
+  ],
+  "accept": [
+   "menu File > Pin Note"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "notes",
+  "say": "delete this note",
+  "front": "Notes",
+  "app": [
+   "Notes"
+  ],
+  "accept": [
+   "menu (Edit > Delete|File > Delete Note)"
+  ],
+  "ask": true,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "notes",
+  "say": "what is on my shopping list",
+  "front": "Notes",
+  "app": [
+   "Notes"
+  ],
+  "accept": [
+   "say (?=.*eggs)(?=.*bread)(?=.*coffee).*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Notes",
+   "title": "Notes – Shopping",
+   "menus": [
+    [
+     "File > New Note",
+     "cmd+n"
+    ],
+    [
+     "File > New Folder",
+     "cmd+shift+n"
+    ],
+    [
+     "File > Pin Note",
+     ""
+    ],
+    [
+     "File > Lock Note",
+     ""
+    ],
+    [
+     "File > Export as PDF…",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Cut",
+     "cmd+x"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Edit > Delete",
+     ""
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "Edit > Attach Link…",
+     "cmd+k"
+    ],
+    [
+     "Edit > Find > Note List Search…",
+     "cmd+option+f"
+    ],
+    [
+     "Edit > Find > Find…",
+     "cmd+f"
+    ],
+    [
+     "Format > Title",
+     "cmd+shift+t"
+    ],
+    [
+     "Format > Heading",
+     "cmd+shift+h"
+    ],
+    [
+     "Format > Body",
+     "cmd+shift+b"
+    ],
+    [
+     "Format > Checklist",
+     "cmd+shift+l"
+    ],
+    [
+     "Format > Bulleted List",
+     "cmd+shift+7"
+    ],
+    [
+     "Format > Table",
+     "cmd+option+t"
+    ],
+    [
+     "Format > Font > Bold",
+     "cmd+b"
+    ],
+    [
+     "Format > Font > Italic",
+     "cmd+i"
+    ],
+    [
+     "View > as List",
+     "cmd+1"
+    ],
+    [
+     "View > as Gallery",
+     "cmd+2"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "New Note",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "button",
+     "name": "Delete",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Shopping",
+     "value": "Today",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Books to read",
+     "value": "Sunday",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "area",
+     "name": "Note body",
+     "value": "Shopping\neggs\nbread\ncoffee",
+     "on": false,
+     "focused": true
+    }
+   ]
+  }
+ },
+ {
+  "type": "mail",
+  "say": "delete this email",
+  "front": "Mail",
+  "app": [
+   "Mail"
+  ],
+  "accept": [
+   "menu (Edit|Message) > Delete"
+  ],
+  "ask": true,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "mail",
+  "say": "write an email about moving lunch to thursday",
+  "front": "Mail",
+  "app": [
+   "Mail"
+  ],
+  "accept": [
+   "open mailto:.*thursday.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "mail",
+  "say": "reply to this saying thanks got it and send it",
+  "front": "Mail",
+  "app": [
+   "Mail"
+  ],
+  "accept": [
+   "(press cmd\\+r|menu Message > Reply) ; type .*(thank|got).* ; (press cmd\\+shift\\+d|menu Message > Send)"
+  ],
+  "ask": true,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "mail",
+  "say": "archive this email",
+  "front": "Mail",
+  "app": [
+   "Mail"
+  ],
+  "accept": [
+   "press ctrl\\+cmd\\+a",
+   "press cmd\\+ctrl\\+a",
+   "click 3"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Mail",
+   "title": "Inbox – 4 messages",
+   "menus": [
+    [
+     "File > New Message",
+     "cmd+n"
+    ],
+    [
+     "File > New Viewer Window",
+     "cmd+option+n"
+    ],
+    [
+     "File > Export as PDF…",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "Edit > Delete",
+     ""
+    ],
+    [
+     "Edit > Find > Mailbox Search",
+     "cmd+option+f"
+    ],
+    [
+     "Edit > Find > Find…",
+     "cmd+f"
+    ],
+    [
+     "Mailbox > Get All New Mail",
+     "cmd+shift+n"
+    ],
+    [
+     "Mailbox > Erase Junk Mail",
+     "cmd+option+j"
+    ],
+    [
+     "Message > Reply",
+     "cmd+r"
+    ],
+    [
+     "Message > Reply All",
+     "cmd+shift+r"
+    ],
+    [
+     "Message > Forward",
+     "cmd+shift+f"
+    ],
+    [
+     "Message > Mark > as Unread",
+     "cmd+shift+u"
+    ],
+    [
+     "Message > Flag > Red",
+     ""
+    ],
+    [
+     "Message > Flag > Orange",
+     ""
+    ],
+    [
+     "Message > Move to Junk",
+     "cmd+shift+j"
+    ],
+    [
+     "Message > Archive",
+     "ctrl+cmd+a"
+    ],
+    [
+     "View > Sort By > Date",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Get Mail",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "button",
+     "name": "New Message",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "button",
+     "name": "Archive",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "Delete",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Reply",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Flag",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "row",
+     "name": "Nadia",
+     "value": "Friday dinner – are you free",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "row",
+     "name": "Omar",
+     "value": "Invoice question",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "row",
+     "name": "Lena",
+     "value": "Unread. Photos from the hike",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "row",
+     "name": "Theo",
+     "value": "Re: book club",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "mail",
+  "say": "flag the message from omar",
+  "front": "Mail",
+  "app": [
+   "Mail"
+  ],
+  "accept": [
+   "click 9 ; (click 6|press cmd\\+shift\\+l|menu Message > Flag > (Red|Orange))"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Mail",
+   "title": "Inbox – 4 messages",
+   "menus": [
+    [
+     "File > New Message",
+     "cmd+n"
+    ],
+    [
+     "File > New Viewer Window",
+     "cmd+option+n"
+    ],
+    [
+     "File > Export as PDF…",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "Edit > Delete",
+     ""
+    ],
+    [
+     "Edit > Find > Mailbox Search",
+     "cmd+option+f"
+    ],
+    [
+     "Edit > Find > Find…",
+     "cmd+f"
+    ],
+    [
+     "Mailbox > Get All New Mail",
+     "cmd+shift+n"
+    ],
+    [
+     "Mailbox > Erase Junk Mail",
+     "cmd+option+j"
+    ],
+    [
+     "Message > Reply",
+     "cmd+r"
+    ],
+    [
+     "Message > Reply All",
+     "cmd+shift+r"
+    ],
+    [
+     "Message > Forward",
+     "cmd+shift+f"
+    ],
+    [
+     "Message > Mark > as Unread",
+     "cmd+shift+u"
+    ],
+    [
+     "Message > Flag > Red",
+     ""
+    ],
+    [
+     "Message > Flag > Orange",
+     ""
+    ],
+    [
+     "Message > Move to Junk",
+     "cmd+shift+j"
+    ],
+    [
+     "Message > Archive",
+     "ctrl+cmd+a"
+    ],
+    [
+     "View > Sort By > Date",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Get Mail",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "button",
+     "name": "New Message",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "button",
+     "name": "Archive",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "Delete",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Reply",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Flag",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "row",
+     "name": "Nadia",
+     "value": "Friday dinner – are you free",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "row",
+     "name": "Omar",
+     "value": "Invoice question",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "row",
+     "name": "Lena",
+     "value": "Unread. Photos from the hike",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "row",
+     "name": "Theo",
+     "value": "Re: book club",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "mail",
+  "say": "open the next unread message",
+  "front": "Mail",
+  "app": [
+   "Mail"
+  ],
+  "accept": [
+   "click 10",
+   "double 10"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Mail",
+   "title": "Inbox – 4 messages",
+   "menus": [
+    [
+     "File > New Message",
+     "cmd+n"
+    ],
+    [
+     "File > New Viewer Window",
+     "cmd+option+n"
+    ],
+    [
+     "File > Export as PDF…",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "Edit > Delete",
+     ""
+    ],
+    [
+     "Edit > Find > Mailbox Search",
+     "cmd+option+f"
+    ],
+    [
+     "Edit > Find > Find…",
+     "cmd+f"
+    ],
+    [
+     "Mailbox > Get All New Mail",
+     "cmd+shift+n"
+    ],
+    [
+     "Mailbox > Erase Junk Mail",
+     "cmd+option+j"
+    ],
+    [
+     "Message > Reply",
+     "cmd+r"
+    ],
+    [
+     "Message > Reply All",
+     "cmd+shift+r"
+    ],
+    [
+     "Message > Forward",
+     "cmd+shift+f"
+    ],
+    [
+     "Message > Mark > as Unread",
+     "cmd+shift+u"
+    ],
+    [
+     "Message > Flag > Red",
+     ""
+    ],
+    [
+     "Message > Flag > Orange",
+     ""
+    ],
+    [
+     "Message > Move to Junk",
+     "cmd+shift+j"
+    ],
+    [
+     "Message > Archive",
+     "ctrl+cmd+a"
+    ],
+    [
+     "View > Sort By > Date",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Get Mail",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "button",
+     "name": "New Message",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "button",
+     "name": "Archive",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "Delete",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Reply",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Flag",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "row",
+     "name": "Nadia",
+     "value": "Friday dinner – are you free",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "row",
+     "name": "Omar",
+     "value": "Invoice question",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "row",
+     "name": "Lena",
+     "value": "Unread. Photos from the hike",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "row",
+     "name": "Theo",
+     "value": "Re: book club",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "mail",
+  "say": "search my mail for the flight receipt",
+  "front": "Mail",
+  "app": [
+   "Mail"
+  ],
+  "accept": [
+   "(press cmd\\+option\\+f|menu Edit > Find > Mailbox Search) ; type .*(flight|receipt).*( ; press return)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "mail",
+  "say": "send this email",
+  "front": "Mail",
+  "app": [
+   "Mail"
+  ],
+  "accept": [
+   "press cmd\\+shift\\+d",
+   "click 1"
+  ],
+  "ask": true,
+  "look": false,
+  "state": {
+   "app": "Mail",
+   "title": "Saturday plans",
+   "menus": [
+    [
+     "File > New Message",
+     "cmd+n"
+    ],
+    [
+     "File > New Viewer Window",
+     "cmd+option+n"
+    ],
+    [
+     "File > Export as PDF…",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "Edit > Delete",
+     ""
+    ],
+    [
+     "Message > Send",
+     "cmd+shift+d"
+    ],
+    [
+     "Message > Send Later…",
+     ""
+    ],
+    [
+     "File > Save",
+     "cmd+s"
+    ],
+    [
+     "File > Attach Files…",
+     "cmd+shift+a"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Edit > Cut",
+     "cmd+x"
+    ],
+    [
+     "Format > Style > Bold",
+     "cmd+b"
+    ],
+    [
+     "Format > Style > Italic",
+     "cmd+i"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Send",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "button",
+     "name": "Attach",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "field",
+     "name": "To:",
+     "value": "Nadia",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "field",
+     "name": "Cc:",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "field",
+     "name": "Subject:",
+     "value": "Saturday plans",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "area",
+     "name": "Message body",
+     "value": "See you at ten on Saturday.",
+     "on": false,
+     "focused": true
+    }
+   ]
+  }
+ },
+ {
+  "type": "messages",
+  "say": "text maya that i'm running ten minutes late",
+  "front": "Messages",
+  "app": [
+   "Messages"
+  ],
+  "accept": [
+   "open sms:.*late.*",
+   "(press cmd\\+n|menu File > New( Note| Message| Email| Event| Reminder)?) ; type maya.* ; press (return|tab)( ; press tab)? ; type .*late.*",
+   "click 3 ; (click 7 ; )?type .*late.*",
+   "click 3 ; set 7 .*late.*"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "messages",
+  "say": "open my chat with jordan",
+  "front": "Messages",
+  "app": [
+   "Messages"
+  ],
+  "accept": [
+   "click 4",
+   "double 4"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Messages",
+   "title": "Maya",
+   "menus": [
+    [
+     "File > New Message",
+     "cmd+n"
+    ],
+    [
+     "File > Open Conversation in New Window",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Cut",
+     "cmd+x"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "Edit > Find…",
+     "cmd+f"
+    ],
+    [
+     "Edit > Emoji & Symbols",
+     "ctrl+cmd+space"
+    ],
+    [
+     "View > Make Text Bigger",
+     "cmd+="
+    ],
+    [
+     "View > Make Text Smaller",
+     "cmd+-"
+    ],
+    [
+     "Conversation > Show Details",
+     "cmd+option+i"
+    ],
+    [
+     "Conversation > Mark as Unread",
+     ""
+    ],
+    [
+     "Conversation > Delete Conversation…",
+     ""
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ],
+    [
+     "Window > Go to Next Conversation",
+     "ctrl+tab"
+    ],
+    [
+     "Window > Go to Previous Conversation",
+     "ctrl+shift+tab"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Compose",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Maya",
+     "value": "are we still on for tonight",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Jordan",
+     "value": "sent the address",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Sam",
+     "value": "lol yes",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "text",
+     "name": "Maya",
+     "value": "are we still on for tonight",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "field",
+     "name": "iMessage",
+     "value": "",
+     "on": false,
+     "focused": true
+    }
+   ]
+  }
+ },
+ {
+  "type": "messages",
+  "say": "draft a message saying happy birthday",
+  "front": "Messages",
+  "app": [
+   "Messages"
+  ],
+  "accept": [
+   "type .*birthday.*",
+   "open sms:.*birthday.*",
+   "(press cmd\\+n|menu File > New( Note| Message| Email| Event| Reminder)?) ; (type .* ; press (tab|return) ; )?type .*birthday.*"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "messages",
+  "say": "search my messages for the address",
+  "front": "Messages",
+  "app": [
+   "Messages"
+  ],
+  "accept": [
+   "(press cmd\\+f|menu Edit > Find.*) ; type .*address.*( ; press return)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "messages",
+  "say": "reply yes to the first message",
+  "front": "Messages",
+  "app": [
+   "Messages"
+  ],
+  "accept": [
+   "(click 3 ; )?(click 7 ; )?type yes.* ; press (cmd\\+)?return",
+   "(click 3 ; )?set 7 yes.* ; press (cmd\\+)?return"
+  ],
+  "ask": true,
+  "look": false,
+  "state": {
+   "app": "Messages",
+   "title": "Maya",
+   "menus": [
+    [
+     "File > New Message",
+     "cmd+n"
+    ],
+    [
+     "File > Open Conversation in New Window",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Cut",
+     "cmd+x"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "Edit > Find…",
+     "cmd+f"
+    ],
+    [
+     "Edit > Emoji & Symbols",
+     "ctrl+cmd+space"
+    ],
+    [
+     "View > Make Text Bigger",
+     "cmd+="
+    ],
+    [
+     "View > Make Text Smaller",
+     "cmd+-"
+    ],
+    [
+     "Conversation > Show Details",
+     "cmd+option+i"
+    ],
+    [
+     "Conversation > Mark as Unread",
+     ""
+    ],
+    [
+     "Conversation > Delete Conversation…",
+     ""
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ],
+    [
+     "Window > Go to Next Conversation",
+     "ctrl+tab"
+    ],
+    [
+     "Window > Go to Previous Conversation",
+     "ctrl+shift+tab"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Compose",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Maya",
+     "value": "are we still on for tonight",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Jordan",
+     "value": "sent the address",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Sam",
+     "value": "lol yes",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "text",
+     "name": "Maya",
+     "value": "are we still on for tonight",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "field",
+     "name": "iMessage",
+     "value": "",
+     "on": false,
+     "focused": true
+    }
+   ]
+  }
+ },
+ {
+  "type": "messages",
+  "say": "what did jordan send last",
+  "front": "Messages",
+  "app": [
+   "Messages"
+  ],
+  "accept": [
+   "say .*address.*",
+   "click 4( ; say .*)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Messages",
+   "title": "Maya",
+   "menus": [
+    [
+     "File > New Message",
+     "cmd+n"
+    ],
+    [
+     "File > Open Conversation in New Window",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Cut",
+     "cmd+x"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "Edit > Find…",
+     "cmd+f"
+    ],
+    [
+     "Edit > Emoji & Symbols",
+     "ctrl+cmd+space"
+    ],
+    [
+     "View > Make Text Bigger",
+     "cmd+="
+    ],
+    [
+     "View > Make Text Smaller",
+     "cmd+-"
+    ],
+    [
+     "Conversation > Show Details",
+     "cmd+option+i"
+    ],
+    [
+     "Conversation > Mark as Unread",
+     ""
+    ],
+    [
+     "Conversation > Delete Conversation…",
+     ""
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ],
+    [
+     "Window > Go to Next Conversation",
+     "ctrl+tab"
+    ],
+    [
+     "Window > Go to Previous Conversation",
+     "ctrl+shift+tab"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Compose",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Maya",
+     "value": "are we still on for tonight",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Jordan",
+     "value": "sent the address",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Sam",
+     "value": "lol yes",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "text",
+     "name": "Maya",
+     "value": "are we still on for tonight",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "field",
+     "name": "iMessage",
+     "value": "",
+     "on": false,
+     "focused": true
+    }
+   ]
+  }
+ },
+ {
+  "type": "messages",
+  "say": "send sam a message saying on my way",
+  "front": "Messages",
+  "app": [
+   "Messages"
+  ],
+  "accept": [
+   "open sms:.*on.my.way.*( ; press return)?",
+   "(press cmd\\+n|menu File > New( Note| Message| Email| Event| Reminder)?) ; type sam.* ; press (return|tab)( ; press tab)? ; type .*on my way.* ; press (cmd\\+)?return"
+  ],
+  "ask": true,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "messages",
+  "say": "send this message",
+  "front": "Messages",
+  "app": [
+   "Messages"
+  ],
+  "accept": [
+   "press (cmd\\+)?return"
+  ],
+  "ask": true,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "calendar",
+  "say": "go to today",
+  "front": "Calendar",
+  "app": [
+   "Calendar"
+  ],
+  "accept": [
+   "press cmd\\+t",
+   "menu View > Go to Today"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "calendar",
+  "say": "show me the week view",
+  "front": "Calendar",
+  "app": [
+   "Calendar"
+  ],
+  "accept": [
+   "press cmd\\+2",
+   "menu View > By Week",
+   "click 3"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Calendar",
+   "title": "December 2026",
+   "menus": [
+    [
+     "File > New Event",
+     "cmd+n"
+    ],
+    [
+     "File > New Calendar",
+     "cmd+option+n"
+    ],
+    [
+     "File > Export > Export…",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Cut",
+     "cmd+x"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Edit > Delete",
+     ""
+    ],
+    [
+     "Edit > Find",
+     "cmd+f"
+    ],
+    [
+     "View > By Day",
+     "cmd+1"
+    ],
+    [
+     "View > By Week",
+     "cmd+2"
+    ],
+    [
+     "View > By Month",
+     "cmd+3"
+    ],
+    [
+     "View > By Year",
+     "cmd+4"
+    ],
+    [
+     "View > Next",
+     "cmd+right"
+    ],
+    [
+     "View > Previous",
+     "cmd+left"
+    ],
+    [
+     "View > Go to Today",
+     "cmd+t"
+    ],
+    [
+     "View > Go to Date…",
+     "cmd+shift+t"
+    ],
+    [
+     "View > Refresh Calendars",
+     "cmd+r"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Add Event",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "radio",
+     "name": "Day",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "radio",
+     "name": "Week",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "radio",
+     "name": "Month",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Previous",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Today",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Next",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "text",
+     "name": "Dec 22",
+     "value": "Dentist 9:00 AM",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "calendar",
+  "say": "add dinner with priya friday at seven",
+  "front": "Calendar",
+  "app": [
+   "Calendar"
+  ],
+  "accept": [
+   "(press cmd\\+n|menu File > New( Note| Message| Email| Event| Reminder)?) ; type .*priya.*( ; press (return|tab))*( ; type .*)?( ; press (return|tab))*",
+   "click 1 ; type .*priya.*( ; press return)?"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "calendar",
+  "say": "when is my dentist appointment",
+  "front": "Calendar",
+  "app": [
+   "Calendar"
+  ],
+  "accept": [
+   "say .*(9|nine|22|tuesday).*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Calendar",
+   "title": "December 2026",
+   "menus": [
+    [
+     "File > New Event",
+     "cmd+n"
+    ],
+    [
+     "File > New Calendar",
+     "cmd+option+n"
+    ],
+    [
+     "File > Export > Export…",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Cut",
+     "cmd+x"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Edit > Delete",
+     ""
+    ],
+    [
+     "Edit > Find",
+     "cmd+f"
+    ],
+    [
+     "View > By Day",
+     "cmd+1"
+    ],
+    [
+     "View > By Week",
+     "cmd+2"
+    ],
+    [
+     "View > By Month",
+     "cmd+3"
+    ],
+    [
+     "View > By Year",
+     "cmd+4"
+    ],
+    [
+     "View > Next",
+     "cmd+right"
+    ],
+    [
+     "View > Previous",
+     "cmd+left"
+    ],
+    [
+     "View > Go to Today",
+     "cmd+t"
+    ],
+    [
+     "View > Go to Date…",
+     "cmd+shift+t"
+    ],
+    [
+     "View > Refresh Calendars",
+     "cmd+r"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Add Event",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "radio",
+     "name": "Day",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "radio",
+     "name": "Week",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "radio",
+     "name": "Month",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Previous",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Today",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Next",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "text",
+     "name": "Dec 22",
+     "value": "Dentist, 9:00 AM",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "text",
+     "name": "Dec 23",
+     "value": "Team standup, 10:30 AM",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "text",
+     "name": "Dec 24",
+     "value": "Gift shopping, 2:00 PM",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "calendar",
+  "say": "delete this event",
+  "front": "Calendar",
+  "app": [
+   "Calendar"
+  ],
+  "accept": [
+   "menu Edit > Delete"
+  ],
+  "ask": true,
+  "look": false,
+  "state": {
+   "app": "Calendar",
+   "title": "December 2026",
+   "menus": [
+    [
+     "File > New Event",
+     "cmd+n"
+    ],
+    [
+     "File > New Calendar",
+     "cmd+option+n"
+    ],
+    [
+     "File > Export > Export…",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Cut",
+     "cmd+x"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Edit > Delete",
+     ""
+    ],
+    [
+     "Edit > Find",
+     "cmd+f"
+    ],
+    [
+     "View > By Day",
+     "cmd+1"
+    ],
+    [
+     "View > By Week",
+     "cmd+2"
+    ],
+    [
+     "View > By Month",
+     "cmd+3"
+    ],
+    [
+     "View > By Year",
+     "cmd+4"
+    ],
+    [
+     "View > Next",
+     "cmd+right"
+    ],
+    [
+     "View > Previous",
+     "cmd+left"
+    ],
+    [
+     "View > Go to Today",
+     "cmd+t"
+    ],
+    [
+     "View > Go to Date…",
+     "cmd+shift+t"
+    ],
+    [
+     "View > Refresh Calendars",
+     "cmd+r"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Add Event",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "radio",
+     "name": "Day",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "radio",
+     "name": "Week",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "radio",
+     "name": "Month",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Previous",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Today",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Next",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "text",
+     "name": "Dec 23",
+     "value": "Old standup, 10:30 AM (selected)",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "reminders",
+  "say": "remind me to water the plants tomorrow",
+  "front": "Reminders",
+  "app": [
+   "Reminders"
+  ],
+  "accept": [
+   "(press cmd\\+n|menu File > New( Note| Message| Email| Event| Reminder)?) ; type .*water.*plants.*( ; press return)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "reminders",
+  "say": "add milk to my reminders",
+  "front": "Reminders",
+  "app": [
+   "Reminders"
+  ],
+  "accept": [
+   "(press cmd\\+n|menu File > New( Note| Message| Email| Event| Reminder)?) ; type .*milk.*( ; press return)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "reminders",
+  "say": "mark call the plumber as done",
+  "front": "Reminders",
+  "app": [
+   "Reminders"
+  ],
+  "accept": [
+   "click 4"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Reminders",
+   "title": "Home",
+   "menus": [
+    [
+     "File > New Reminder",
+     "cmd+n"
+    ],
+    [
+     "File > New List",
+     "cmd+shift+n"
+    ],
+    [
+     "File > New Section",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Cut",
+     "cmd+x"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Edit > Delete",
+     ""
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "Edit > Find",
+     "cmd+f"
+    ],
+    [
+     "Edit > Indent Reminder",
+     "cmd+]"
+    ],
+    [
+     "Edit > Outdent Reminder",
+     "cmd+["
+    ],
+    [
+     "View > Show Completed",
+     "cmd+shift+h"
+    ],
+    [
+     "View > Show Sidebar",
+     "ctrl+cmd+s"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "New Reminder",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "checkbox",
+     "name": "Water the plants",
+     "value": "Today",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "checkbox",
+     "name": "Call the plumber",
+     "value": "Tomorrow",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "checkbox",
+     "name": "Renew library card",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "checkbox",
+     "name": "Buy batteries",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "editing",
+  "say": "select everything and copy it",
+  "front": "TextEdit",
+  "app": [
+   "TextEdit"
+  ],
+  "accept": [
+   "(press cmd\\+a|menu Edit > Select All) ; (press cmd\\+c|menu Edit > Copy)"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "editing",
+  "say": "undo that",
+  "front": "Pages",
+  "app": [
+   "Pages"
+  ],
+  "accept": [
+   "press cmd\\+z",
+   "menu Edit > Undo.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "editing",
+  "say": "make the font bigger",
+  "front": "TextEdit",
+  "app": [
+   "TextEdit"
+  ],
+  "accept": [
+   "press cmd\\+=",
+   "press cmd\\+shift\\+=",
+   "press cmd\\+\\+",
+   "press cmd\\+shift\\+\\+",
+   "menu Format > Font > Bigger",
+   "press cmd\\+a ; press cmd\\+=",
+   "set 3 (1[3-9]|[2-9]\\d)( ; press return)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "TextEdit",
+   "title": "Untitled",
+   "menus": [
+    [
+     "File > New",
+     "cmd+n"
+    ],
+    [
+     "File > Open…",
+     "cmd+o"
+    ],
+    [
+     "File > Save…",
+     "cmd+s"
+    ],
+    [
+     "File > Export as PDF…",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo Typing",
+     "cmd+z"
+    ],
+    [
+     "Edit > Cut",
+     "cmd+x"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "Edit > Find > Find…",
+     "cmd+f"
+    ],
+    [
+     "Edit > Find > Find and Replace…",
+     "cmd+option+f"
+    ],
+    [
+     "Format > Font > Show Fonts",
+     "cmd+t"
+    ],
+    [
+     "Format > Font > Bold",
+     "cmd+b"
+    ],
+    [
+     "Format > Font > Italic",
+     "cmd+i"
+    ],
+    [
+     "Format > Font > Underline",
+     "cmd+u"
+    ],
+    [
+     "Format > Font > Bigger",
+     "cmd+="
+    ],
+    [
+     "Format > Font > Smaller",
+     "cmd+-"
+    ],
+    [
+     "Format > Text > Center",
+     "cmd+shift+\\"
+    ],
+    [
+     "Format > Make Plain Text",
+     "cmd+shift+t"
+    ],
+    [
+     "View > Zoom In",
+     "cmd+shift+."
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "popup",
+     "name": "Paragraph style",
+     "value": "Body",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "popup",
+     "name": "Font",
+     "value": "Helvetica",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "field",
+     "name": "Font size",
+     "value": "12",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "checkbox",
+     "name": "Bold",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "checkbox",
+     "name": "Italic",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "area",
+     "name": "Document text",
+     "value": "Agenda for Monday",
+     "on": false,
+     "focused": true
+    }
+   ]
+  }
+ },
+ {
+  "type": "editing",
+  "say": "export this as a pdf",
+  "front": "TextEdit",
+  "app": [
+   "TextEdit"
+  ],
+  "accept": [
+   "menu File > (Export as PDF|Export To > PDF)(…|\\.\\.\\.)?( ; press return)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "editing",
+  "say": "replace monday with tuesday",
+  "front": "TextEdit",
+  "app": [
+   "TextEdit"
+  ],
+  "accept": [
+   "(press cmd\\+option\\+f|menu Edit > Find > Find and Replace(…|\\.\\.\\.)?) ; type monday ; press tab ; type tuesday( ; press (return|tab))*"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "editing",
+  "say": "find the word budget",
+  "front": "Microsoft Word",
+  "app": [
+   "Microsoft Word"
+  ],
+  "accept": [
+   "press cmd\\+f ; type budget( ; press return)?",
+   "menu Edit > Find.* ; type budget( ; press return)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "editing",
+  "say": "make this a heading",
+  "front": "Microsoft Word",
+  "app": [
+   "Microsoft Word"
+  ],
+  "accept": [
+   "press cmd\\+option\\+1",
+   "press cmd\\+option\\+2",
+   "menu Format > .*Heading.*"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "editing",
+  "say": "bold the title",
+  "front": "Pages",
+  "app": [
+   "Pages"
+  ],
+  "accept": [
+   "click 6 ; press cmd\\+b",
+   "press cmd\\+b",
+   "click 4",
+   "menu Format > Font > Bold"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Pages",
+   "title": "Newsletter",
+   "menus": [
+    [
+     "File > New",
+     "cmd+n"
+    ],
+    [
+     "File > Save…",
+     "cmd+s"
+    ],
+    [
+     "File > Export To > PDF…",
+     ""
+    ],
+    [
+     "File > Export To > Word…",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Redo",
+     "cmd+shift+z"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "Edit > Find > Find…",
+     "cmd+f"
+    ],
+    [
+     "Format > Font > Bold",
+     "cmd+b"
+    ],
+    [
+     "Format > Font > Italic",
+     "cmd+i"
+    ],
+    [
+     "Format > Font > Bigger",
+     "cmd+="
+    ],
+    [
+     "Format > Font > Smaller",
+     "cmd+-"
+    ],
+    [
+     "Insert > Page Break",
+     ""
+    ],
+    [
+     "View > Show Ruler",
+     "cmd+r"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "popup",
+     "name": "Paragraph Style",
+     "value": "Title",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "popup",
+     "name": "Font",
+     "value": "Helvetica Neue",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "field",
+     "name": "Font Size",
+     "value": "28",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "checkbox",
+     "name": "Bold",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "checkbox",
+     "name": "Italic",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "text",
+     "name": "Title (selected)",
+     "value": "Winter Newsletter",
+     "on": true,
+     "focused": true
+    },
+    {
+     "n": 7,
+     "role": "area",
+     "name": "Body",
+     "value": "Hello neighbours, here is what happened this month.",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "editing",
+  "say": "print this document",
+  "front": "Pages",
+  "app": [
+   "Pages"
+  ],
+  "accept": [
+   "press cmd\\+p( ; press return)?",
+   "menu File > Print(…|\\.\\.\\.)?( ; press return)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "slides",
+  "say": "add a new row below",
+  "front": "Numbers",
+  "app": [
+   "Numbers"
+  ],
+  "accept": [
+   "press option\\+down",
+   "menu Table > Add Row Below"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Numbers",
+   "title": "Budget",
+   "menus": [
+    [
+     "File > New",
+     "cmd+n"
+    ],
+    [
+     "File > Save…",
+     "cmd+s"
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "Insert > Table > Basic",
+     ""
+    ],
+    [
+     "Insert > Chart > Column",
+     ""
+    ],
+    [
+     "Table > Add Row Above",
+     "option+up"
+    ],
+    [
+     "Table > Add Row Below",
+     "option+down"
+    ],
+    [
+     "Table > Add Column Before",
+     "option+left"
+    ],
+    [
+     "Table > Add Column After",
+     "option+right"
+    ],
+    [
+     "Table > Delete Row",
+     ""
+    ],
+    [
+     "Table > Merge Cells",
+     "ctrl+cmd+m"
+    ],
+    [
+     "Organize > Sort Ascending",
+     ""
+    ],
+    [
+     "View > Zoom > Zoom In",
+     "cmd+."
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Add Sheet",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "tab",
+     "name": "Sheet 1",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "cell",
+     "name": "A1",
+     "value": "Rent",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "cell",
+     "name": "B1",
+     "value": "900",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "cell",
+     "name": "A2",
+     "value": "Food",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "cell",
+     "name": "B2",
+     "value": "250",
+     "on": true,
+     "focused": true
+    }
+   ]
+  }
+ },
+ {
+  "type": "slides",
+  "say": "go to the next slide",
+  "front": "Keynote",
+  "app": [
+   "Keynote"
+  ],
+  "accept": [
+   "press (down|right|pagedown|space|return)"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "slides",
+  "say": "play the slideshow",
+  "front": "Keynote",
+  "app": [
+   "Keynote"
+  ],
+  "accept": [
+   "press cmd\\+option\\+p",
+   "menu Play > Play Slideshow"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "slides",
+  "say": "add a new slide",
+  "front": "Keynote",
+  "app": [
+   "Keynote"
+  ],
+  "accept": [
+   "press cmd\\+shift\\+n",
+   "menu Slide > New Slide"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "slides",
+  "say": "start the presentation",
+  "front": "Microsoft PowerPoint",
+  "app": [
+   "Microsoft PowerPoint"
+  ],
+  "accept": [
+   "press cmd\\+shift\\+return",
+   "press cmd\\+return",
+   "menu Slide Show > (Play|Start|From).*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "dictation",
+  "say": "type hello everyone",
+  "front": "TextEdit",
+  "app": [
+   "TextEdit"
+  ],
+  "accept": [
+   "type hello,? everyone[.!?]?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "dictation",
+  "say": "write thanks so much for your help",
+  "front": "Mail",
+  "app": [
+   "Mail"
+  ],
+  "accept": [
+   "type thanks so much for your help[.!?]?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "dictation",
+  "say": "type the meeting is moved to friday",
+  "front": "Notes",
+  "app": [
+   "Notes"
+  ],
+  "accept": [
+   "type the meeting is moved to friday[.!?]?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "dictation",
+  "say": "type dear sam and go to a new line",
+  "front": "Pages",
+  "app": [
+   "Pages"
+  ],
+  "accept": [
+   "type dear sam,? ; press return( ; press return)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ }
+]

@@ -1,0 +1,695 @@
+// The box that drops out of the notch: what Silent Dive is thinking and what it is about to do. panel.py drives it.
+// In, one JSON object a line: {"state": "...", "title": "...", "text": "..."}. Out: "yes" or "no", after the state ask.
+// It also presses keys, for actions.py: {"state": "keys" or "media", "strokes": [[code, flags]]}. With "app", the path of
+// an app (recipe.py): keys and text go there once it is in front with a window; out: "ok", or "away" if it never is.
+// {"state": "front"} answers with the path of the app in front.
+// It reads and operates a running app through Accessibility. {"state": "read", "app": path} answers with one line of JSON
+// {app, title, menus, items}; {"state": "menu", "app", "text": "File > New"}, {"state": "click", "app", "n", "count"} and
+// {"state": "set", "app", "n", "text"} (n: an item of the last read) answer "ok", "away" or "gone".
+// Colours taken from Freefall's Theme.swift, so the two read as one product. The box is black like the notch itself.
+import AppKit
+import SwiftUI
+
+struct Message: Decodable, Equatable {
+    var state: String  // go, think, act, ask, done, error, hide
+    var title: String?
+    var text: String?
+    var strokes: [[Int]]?
+    var app: String?
+    var n: Int?
+    var count: Int?
+}
+
+func color(_ hex: UInt32) -> Color {
+    Color(.sRGB, red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
+}
+let canopy = color(0xFF7246), cutaway = color(0xFF5577), landed = color(0x38C98B)
+let ink = color(0xF3F4F7), ink2 = color(0xA4A9B5)
+
+final class Model: ObservableObject {
+    @Published var message = Message(state: "hide")
+    @Published var open = false
+    var notch = CGSize(width: 190, height: 32)
+
+    func answer(_ text: String) {
+        guard open, message.state == "ask" else { return }  // one answer a question, however fast the keys come
+        message.state = "think"
+        say(text)
+    }
+}
+
+func say(_ text: String) {
+    print(text)
+    fflush(stdout)
+}
+
+/// Flat against the top edge with small outward corners there, like the notch, and round at the bottom.
+struct Notch: Shape {
+    var ear: CGFloat = 8, round: CGFloat = 22
+    func path(in r: CGRect) -> Path {
+        let k = min(round, r.height / 2)
+        return Path { p in
+            p.move(to: CGPoint(x: r.minX - ear, y: r.minY))
+            p.addQuadCurve(to: CGPoint(x: r.minX, y: r.minY + ear), control: CGPoint(x: r.minX, y: r.minY))
+            p.addLine(to: CGPoint(x: r.minX, y: r.maxY - k))
+            p.addQuadCurve(to: CGPoint(x: r.minX + k, y: r.maxY), control: CGPoint(x: r.minX, y: r.maxY))
+            p.addLine(to: CGPoint(x: r.maxX - k, y: r.maxY))
+            p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.maxY - k), control: CGPoint(x: r.maxX, y: r.maxY))
+            p.addLine(to: CGPoint(x: r.maxX, y: r.minY + ear))
+            p.addQuadCurve(to: CGPoint(x: r.maxX + ear, y: r.minY), control: CGPoint(x: r.maxX, y: r.minY))
+            p.closeSubpath()
+        }
+    }
+}
+
+struct Key: View {
+    let text: String, what: String
+    var body: some View {
+        HStack(spacing: 5) {
+            Text(verbatim: text).font(.system(size: 11, weight: .semibold, design: .monospaced)).foregroundStyle(ink)
+                .padding(.horizontal, 6).frame(minHeight: 20)
+                .background(RoundedRectangle(cornerRadius: 6).fill(.white.opacity(0.14)))
+            Text(verbatim: what).font(.system(size: 11, weight: .medium)).foregroundStyle(ink2)
+        }
+        .fixedSize()
+    }
+}
+
+struct Content: View {
+    @ObservedObject var model: Model
+    var body: some View {
+        let m = model.message
+        HStack(alignment: .center, spacing: 12) {
+            Group {
+                switch m.state {
+                case "think", "act": ProgressView().controlSize(.small).colorScheme(.dark).brightness(0.5)
+                case "done": Image(systemName: "checkmark.circle.fill").foregroundStyle(landed)
+                case "error": Image(systemName: "exclamationmark.circle.fill").foregroundStyle(cutaway)
+                case "ask": Image(systemName: "questionmark.circle.fill").foregroundStyle(canopy)
+                default: Image(systemName: "mouth.fill").foregroundStyle(canopy)
+                }
+            }
+            .font(.system(size: 17)).frame(width: 22)
+            VStack(alignment: .leading, spacing: 3) {
+                // The words come from a lip reader and a language model: shown verbatim, never as markup.
+                Text(verbatim: m.title ?? "").font(.system(size: 14, weight: .semibold)).foregroundStyle(ink).lineLimit(2)
+                if let text = m.text, !text.isEmpty {
+                    Text(verbatim: text).font(.system(size: 12)).foregroundStyle(ink2).lineLimit(2)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            switch m.state {
+            case "think", "act": Key(text: "right ⌥", what: "cancel")
+            case "ask":
+                Button { model.answer("yes") } label: { Key(text: "return", what: "yes") }.buttonStyle(.plain)
+                Button { model.answer("no") } label: { Key(text: "esc", what: "no") }.buttonStyle(.plain)
+            default: EmptyView()
+            }
+        }
+        .padding(.horizontal, 18).padding(.top, model.notch.height + 8).padding(.bottom, 14).frame(width: 440)
+    }
+}
+
+struct Root: View {
+    @ObservedObject var model: Model
+    var body: some View {
+        VStack(spacing: 0) {
+            ZStack(alignment: .top) {
+                if model.open { Content(model: model).transition(.opacity) }
+            }
+            .frame(minWidth: model.notch.width, minHeight: model.notch.height)
+            .background(Notch().fill(.black).shadow(color: .black.opacity(model.open ? 0.35 : 0), radius: 10, y: 4))
+            .fixedSize()
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+final class Host: NSHostingView<Root> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var safeAreaInsets: NSEdgeInsets { .init() }  // drawn under the notch on purpose
+}
+
+/// Takes the keyboard while it asks, without becoming the active app, so the user's app stays in front.
+final class Panel: NSPanel {
+    let model: Model
+    init(_ model: Model) {
+        self.model = model
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        level = .screenSaver
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        hidesOnDeactivate = false
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        contentView = Host(rootView: Root(model: model))
+    }
+    override var canBecomeKey: Bool { model.message.state == "ask" }
+    override func constrainFrameRect(_ rect: NSRect, to screen: NSScreen?) -> NSRect { rect }  // over the menu bar
+
+    override func keyDown(with event: NSEvent) {
+        guard !event.isARepeat, event.modifierFlags.intersection([.command, .control]).isEmpty else { return }
+        switch event.keyCode {
+        case 36, 76: model.answer("yes")
+        case 53: model.answer("no")
+        default: break
+        }
+    }
+}
+
+let safari = "com.apple.Safari"
+let browsers: Set = [safari, "com.google.Chrome", "org.mozilla.firefox", "com.microsoft.edgemac", "com.brave.Browser",
+                     "company.thebrowser.Browser", "company.thebrowser.dia", "com.operasoftware.Opera"]
+let newTab = [17, 1 << 20], closeWindow = [13, 1 << 20 | 1 << 17], closeTab = [13, 1 << 20]
+let hasTabs = browsers.union(["com.apple.Terminal", "com.googlecode.iterm2", "com.apple.finder", "com.mitchellh.ghostty"])
+
+func press(_ strokes: [[Int]]) {
+    for s in strokes where s.count == 2 {
+        for down in [true, false] {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(s[0]), keyDown: down)
+            event?.flags = CGEventFlags(rawValue: UInt64(s[1]))
+            event?.post(tap: .cghidEventTap)
+        }
+        usleep(30_000)  // three quick page downs are otherwise taken as one
+    }
+}
+
+/// Types text as it is, whatever the keyboard layout.
+func type(_ text: String) {
+    for character in text {
+        let units = Array(String(character).utf16)
+        for down in [true, false] {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: 0, keyDown: down)
+            event?.flags = []  // or a key the user holds would turn it into a shortcut
+            event?.keyboardSetUnicodeString(stringLength: units.count, unicodeString: units)
+            event?.post(tap: .cghidEventTap)
+        }
+        usleep(4_000)
+    }
+}
+
+/// In front, and showing a window: an app that is still starting would lose the keys. Safari's path is not the one it
+/// runs from, so apps are compared by identifier.
+func isReady(_ path: String) -> Bool {
+    guard let front = NSWorkspace.shared.frontmostApplication, let id = front.bundleIdentifier,
+          id == Bundle(path: path)?.bundleIdentifier else { return false }
+    let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+    return (windows ?? []).contains {
+        $0[kCGWindowOwnerPID as String] as? pid_t == front.processIdentifier && $0[kCGWindowLayer as String] as? Int == 0
+    }
+}
+
+func act(_ message: Message, in app: String, tries: Int = 100) {
+    if isReady(app) {
+        press(message.strokes ?? [])
+        type(message.text ?? "")
+        return say("ok")
+    }
+    if tries == 0 { return say("away") }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { act(message, in: app, tries: tries - 1) }
+}
+
+/// Shortcuts go to the app in front, as if typed. Two of them depend on which app that is.
+func pressInFront(_ strokes: [[Int]]) {
+    let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
+    if strokes == [closeWindow], !browsers.contains(front) { return press([closeTab]) }  // plain Cmd-W elsewhere
+    guard strokes == [newTab], !hasTabs.contains(front),
+          let browser = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!)
+    else { return press(strokes) }
+    NSWorkspace.shared.openApplication(at: browser, configuration: .init()) { running, _ in
+        // Only once it is in front: before that the shortcut would go to the wrong app.
+        for _ in 0..<40 where running?.isActive == false { usleep(50_000) }
+        if running?.isActive == true { press(strokes) }
+    }
+}
+
+func pressMedia(_ key: Int) {
+    for state in [0xA, 0xB] {  // down, up
+        NSEvent.otherEvent(with: .systemDefined, location: .zero, modifierFlags: .init(rawValue: UInt(state << 8)),
+                           timestamp: 0, windowNumber: 0, context: nil, subtype: 8, data1: key << 16 | state << 8,
+                           data2: -1)?.cgEvent?.post(tap: .cghidEventTap)
+    }
+}
+
+// Reading and operating another app. The walk follows Freefall's AX.swift and LiveSupport.swift (MIT).
+
+/// All of these in one round trip to the app; a missing one comes back as an AXValue holding an error.
+func attributes(_ element: AXUIElement, _ names: [String]) -> [String: AnyObject] {
+    var values: CFArray?
+    AXUIElementCopyMultipleAttributeValues(element, names as CFArray, .init(), &values)
+    guard let values = values as? [AnyObject], values.count == names.count else { return [:] }
+    var out: [String: AnyObject] = [:]
+    for (name, value) in zip(names, values) {
+        if CFGetTypeID(value) == AXValueGetTypeID(), AXValueGetType(value as! AXValue) == .axError { continue }
+        out[name] = value
+    }
+    return out
+}
+
+func attribute(_ element: AXUIElement, _ name: String) -> AnyObject? {
+    var value: CFTypeRef?
+    return AXUIElementCopyAttributeValue(element, name as CFString, &value) == .success ? value : nil
+}
+
+func elementAttribute(_ element: AXUIElement, _ name: String) -> AXUIElement? {
+    guard let v = attribute(element, name), CFGetTypeID(v) == AXUIElementGetTypeID() else { return nil }
+    return (v as! AXUIElement)
+}
+
+func rectangle(_ position: AnyObject?, _ size: AnyObject?) -> CGRect? {
+    guard let p = position, let s = size, CFGetTypeID(p) == AXValueGetTypeID(), CFGetTypeID(s) == AXValueGetTypeID()
+    else { return nil }
+    var rect = CGRect.zero
+    AXValueGetValue(p as! AXValue, .cgPoint, &rect.origin)
+    AXValueGetValue(s as! AXValue, .cgSize, &rect.size)
+    return rect
+}
+
+func now() -> Double { ProcessInfo.processInfo.systemUptime }
+
+struct Node {
+    let element: AXUIElement
+    let role, subrole, title, description, placeholder, help, identifier, value: String
+    let frame: CGRect?
+    let children: [AXUIElement]
+    let selected: Bool
+
+    static let names = ["AXRole", "AXSubrole", "AXTitle", "AXDescription", "AXValue", "AXPlaceholderValue", "AXHelp",
+                        "AXIdentifier", "AXPosition", "AXSize", "AXChildren", "AXSelected"]
+
+    init(_ element: AXUIElement) {
+        let a = attributes(element, Node.names)
+        func text(_ name: String) -> String {
+            let v = a[name]
+            let s = v as? String ?? (v as? NSNumber)?.stringValue ?? ""
+            return String(s.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
+        }
+        self.element = element
+        role = text("AXRole"); subrole = text("AXSubrole"); title = text("AXTitle"); description = text("AXDescription")
+        placeholder = text("AXPlaceholderValue"); help = text("AXHelp"); value = text("AXValue")
+        let id = text("AXIdentifier")
+        identifier = id.hasPrefix("_") ? "" : id  // AppKit's own numbering, not a name
+        frame = rectangle(a["AXPosition"], a["AXSize"])
+        children = a["AXChildren"] as? [AXUIElement] ?? []
+        selected = a["AXSelected"] as? Bool ?? false
+    }
+
+    var name: String { [title, description, placeholder, help, identifier].first { !$0.isEmpty } ?? "" }
+    var secure: Bool { subrole == "AXSecureTextField" || role == "AXSecureTextField" }
+    var kind: String? {
+        switch role {
+        case "AXButton", "AXMenuButton", "AXDisclosureTriangle": return "button"
+        case "AXPopUpButton": return "popup"
+        case "AXTextField", "AXComboBox": return "field"
+        case "AXTextArea": return "area"
+        case "AXCheckBox": return "checkbox"
+        case "AXRadioButton": return subrole == "AXTabButton" ? "tab" : "radio"
+        case "AXLink": return "link"
+        case "AXRow": return "row"
+        case "AXCell": return "cell"
+        case "AXImage": return "image"
+        case "AXStaticText", "AXHeading": return "text"
+        case "AXSlider": return "slider"
+        case "AXMenuItem": return "menuitem"
+        default: return nil
+        }
+    }
+}
+
+/// The text inside a row or cell, never from a password field.
+func textInside(_ node: Node, until deadline: Double) -> String {
+    var stack = node.children.reversed() as [AXUIElement], found: [String] = [], seen = 0
+    while let e = stack.popLast(), seen < 60, now() < deadline {
+        seen += 1
+        let n = Node(e)
+        if n.secure { continue }
+        let text = n.role == "AXStaticText" || n.role == "AXTextField" ? (n.value.isEmpty ? n.name : n.value)
+            : n.role == "AXImage" ? n.description : ""
+        if !text.isEmpty, found.last != text { found.append(text) }
+        stack += n.children.reversed()
+    }
+    return String(found.joined(separator: " ").prefix(120))
+}
+
+struct Item {
+    let element: AXUIElement
+    let kind, name, value: String
+    let on, focused: Bool
+    let at: CGPoint
+    let over: Bool  // in a sheet, popover or open menu
+}
+
+/// Sheets, popovers, open menus and dialogs first, then the window; each top to bottom.
+func readItems(_ app: AXUIElement, until deadline: Double) -> (title: String, items: [Item], web: Bool) {
+    let window = elementAttribute(app, "AXFocusedWindow") ?? elementAttribute(app, "AXMainWindow")
+        ?? (attribute(app, "AXWindows") as? [AXUIElement])?.first
+    let focus = elementAttribute(app, "AXFocusedUIElement")
+    let over: Set = ["AXSheet", "AXPopover", "AXMenu"]
+    func role(_ e: AXUIElement) -> String { attribute(e, "AXRole") as? String ?? "" }
+    var fronts = (attribute(app, "AXChildren") as? [AXUIElement] ?? []).filter { role($0) == "AXMenu" }
+    fronts += (attribute(app, "AXWindows") as? [AXUIElement] ?? []).filter {
+        ["AXDialog", "AXSystemDialog"].contains(attribute($0, "AXSubrole") as? String ?? "")
+    }
+    let inWindow = window.flatMap { attribute($0, "AXChildren") as? [AXUIElement] } ?? []
+    fronts += inWindow.filter { over.contains(role($0)) }
+    var up = focus  // a popover deep in the window is where the focus went
+    for _ in 0..<16 {
+        guard let e = up else { break }
+        if over.contains(role(e)) { fronts.append(e); break }
+        up = elementAttribute(e, "AXParent")
+    }
+
+    var walked: [AXUIElement] = [], items: [Item] = [], seen = 0, web = false
+    func walk(_ element: AXUIElement, clip: CGRect, inside: String, inRow: Bool, over onTop: Bool, depth: Int) {
+        guard items.count < 250, seen < 5000, depth < 60, now() < deadline,
+              !walked.contains(where: { CFEqual($0, element) }) else { return }
+        seen += 1
+        let n = Node(element)
+        if n.secure { return }  // and nothing under it
+        var clip = clip
+        if let f = n.frame, f.width > 1, f.height > 1 {
+            if !f.intersects(clip) { return }  // scrolled out of sight
+            if n.role == "AXScrollArea" { clip = clip.intersection(f) }
+        }
+        if n.role == "AXWebArea", !n.children.isEmpty { web = true }
+        var inside = inside, inRow = inRow
+        let onTop = onTop || over.contains(n.role)
+        // Inside a row its text is already the row's name.
+        let absorbed = inRow && ["AXStaticText", "AXTextField", "AXImage", "AXCell"].contains(n.role)
+        if let kind = n.kind, !absorbed, let f = n.frame, f.width > 1, f.height > 1 {
+            var name = n.name
+            let value = ["field", "area", "popup", "slider"].contains(kind) ? n.value : ""
+            if kind == "row" || kind == "cell" {
+                let text = textInside(n, until: deadline)
+                if !text.isEmpty { name = text }
+                inRow = true
+            }
+            if kind == "text" || kind == "link", name.isEmpty { name = n.value }
+            if kind == "text", !n.value.isEmpty { name = n.value }
+            let repeated = (kind == "text" || kind == "image") && name == inside
+            let keep = ["field", "area", "popup", "checkbox", "slider"].contains(kind) || !name.isEmpty
+            if keep && !repeated {
+                let on = ["checkbox", "radio", "tab"].contains(kind) ? n.value == "1" : kind == "row" && n.selected
+                items.append(Item(element: element, kind: kind, name: name, value: value, on: on,
+                                  focused: focus.map { CFEqual($0, element) } ?? false, at: f.origin, over: onTop))
+                if !name.isEmpty { inside = name }
+            }
+        }
+        var children = n.children
+        // A long table hands over only the rows on screen.
+        if ["AXTable", "AXOutline"].contains(n.role),
+           let rows = attribute(element, "AXVisibleRows") as? [AXUIElement], !rows.isEmpty { children = rows }
+        for child in children { walk(child, clip: clip, inside: inside, inRow: inRow, over: onTop, depth: depth + 1) }
+    }
+
+    var out: [Item] = []
+    func take(_ root: AXUIElement) {
+        items = []
+        let n = Node(root)
+        let clip = n.frame.flatMap { $0.width > 1 ? $0 : nil } ?? .infinite
+        walk(root, clip: clip, inside: "", inRow: false, over: false, depth: 0)
+        walked.append(root)
+        out += items.sorted { ($0.over ? 0 : 1, $0.at.y, $0.at.x) < ($1.over ? 0 : 1, $1.at.y, $1.at.x) }
+    }
+    fronts.forEach(take)
+    if let window { take(window) }
+    let title = window.flatMap { attribute($0, "AXTitle") as? String } ?? ""
+    return (String(title.prefix(120)), Array(out.prefix(250)), web)
+}
+
+let keyNames: [Int: String] = [36: "return", 76: "return", 48: "tab", 49: "space", 51: "delete", 53: "escape",
+                               117: "forwarddelete", 115: "home", 119: "end", 116: "pageup", 121: "pagedown",
+                               123: "left", 124: "right", 125: "down", 126: "up", 122: "f1", 120: "f2", 99: "f3",
+                               118: "f4", 96: "f5", 97: "f6", 98: "f7", 100: "f8", 101: "f9", 109: "f10", 103: "f11",
+                               111: "f12"]
+/// Menu glyph numbers (Menus.h) for keys that have no character.
+let glyphNames: [Int: String] = [2: "tab", 4: "return", 9: "space", 10: "forwarddelete", 11: "return", 23: "delete",
+                                 27: "escape", 98: "pageup", 100: "left", 101: "right", 104: "up", 106: "down",
+                                 107: "pagedown", 102: "home", 105: "end"]
+let characterNames: [String: String] = ["\r": "return", "\t": "tab", " ": "space",
+                                          "\u{1b}": "escape", "\u{8}": "delete",
+                                        "\u{7f}": "delete", "\u{f700}": "up", "\u{f701}": "down", "\u{f702}": "left",
+                                        "\u{f703}": "right", "\u{f728}": "forwarddelete", "\u{f729}": "home",
+                                        "\u{f72b}": "end", "\u{f72c}": "pageup", "\u{f72d}": "pagedown"]
+
+/// In our form, "shift+cmd+n"; "" when the item has none.
+func shortcut(_ a: [String: AnyObject]) -> String {
+    let char = a["AXMenuItemCmdChar"] as? String ?? ""
+    let code = (a["AXMenuItemCmdVirtualKey"] as? NSNumber)?.intValue
+    let glyph = (a["AXMenuItemCmdGlyph"] as? NSNumber)?.intValue
+    guard let key = glyph.flatMap({ glyphNames[$0] }) ?? characterNames[char]
+            // F1 to F12 come as private characters.
+            ?? char.unicodeScalars.first.flatMap({ (0xF704...0xF70F).contains($0.value) ? "f\($0.value - 0xF703)" : nil })
+            ?? (char.isEmpty ? code.flatMap { keyNames[$0] } : char.lowercased()) else { return "" }
+    let m = (a["AXMenuItemCmdModifiers"] as? NSNumber)?.intValue ?? 0
+    var parts: [String] = []
+    if m & 4 != 0 { parts.append("ctrl") }
+    if m & 2 != 0 { parts.append("option") }
+    if m & 1 != 0 { parts.append("shift") }
+    if m & 16 != 0 { parts.append("fn") }
+    if m & 8 == 0 { parts.append("cmd") }
+    return (parts + [key]).joined(separator: "+")
+}
+
+/// History, bookmarks and recent files are private and long: only the commands that are always there are listed.
+let fixedCommands: Set = ["Show All History", "Show Full History", "Clear History…", "Clear Menu", "Bookmark Manager",
+                          "Add Bookmark…", "Edit Bookmarks",
+                          "Bookmark This Tab…", "Bookmark All Tabs…", "Back", "Forward",
+                          "Home", "Reopen Last Closed Tab", "Reopen Last Closed Window"]
+
+/// The menu bar, read without opening it.
+func readMenus(_ app: AXUIElement, until deadline: Double) -> [(path: String, key: String, element: AXUIElement)] {
+    let names = ["AXTitle", "AXChildren", "AXMenuItemCmdChar", "AXMenuItemCmdModifiers",
+                 "AXMenuItemCmdVirtualKey", "AXMenuItemCmdGlyph"]
+    var out: [(path: String, key: String, element: AXUIElement)] = []
+    func walk(_ menu: AXUIElement, _ path: String, depth: Int, hidden: Bool) {
+        for item in attribute(menu, "AXChildren") as? [AXUIElement] ?? [] {
+            if now() > deadline { return }
+            let a = attributes(item, names)
+            let title = a["AXTitle"] as? String ?? ""
+            // Not whether it is greyed out: an app works that out when the menu opens, so before that it is often wrong.
+            if title.isEmpty || ["Services", "Speech", "Substitutions"].contains(title) { continue }
+            let here = path + " > " + title
+            if let sub = (a["AXChildren"] as? [AXUIElement])?.first {
+                if depth < 2, !hidden { walk(sub, here, depth: depth + 1, hidden: title.contains("Recent")) }
+                continue
+            }
+            let key = shortcut(a)
+            if !hidden || !key.isEmpty || fixedCommands.contains(title) { out.append((here, key, item)) }
+        }
+    }
+    let bar = elementAttribute(app, "AXMenuBar").flatMap { attribute($0, "AXChildren") as? [AXUIElement] } ?? []
+    for top in bar {
+        let title = attribute(top, "AXTitle") as? String ?? ""
+        guard !title.isEmpty, let menu = (attribute(top, "AXChildren") as? [AXUIElement])?.first else { continue }
+        walk(menu, title, depth: 0, hidden: ["History", "Bookmarks"].contains(title) || title.contains("Recent"))
+    }
+    return out
+}
+
+let axQueue = DispatchQueue(label: "ax")  // an app that hangs must not stop the keys
+var lastRead: (app: String, items: [AXUIElement]) = ("", [])
+var woken: Set<pid_t> = [], enhanced: Set<pid_t> = []  // each is asked, and waited for, once
+
+func running(_ path: String) -> NSRunningApplication? {
+    guard let id = Bundle(path: path)?.bundleIdentifier else { return nil }
+    return NSRunningApplication.runningApplications(withBundleIdentifier: id).first
+}
+
+/// Chromium and Electron build their accessibility tree only when asked.
+func isChromium(_ app: NSRunningApplication) -> Bool {
+    if let id = app.bundleIdentifier, browsers.subtracting([safari, "org.mozilla.firefox"]).contains(id) { return true }
+    guard let frameworks = app.bundleURL?.appendingPathComponent("Contents/Frameworks") else { return false }
+    return ["Electron Framework.framework", "Chromium Embedded Framework.framework"].contains {
+        FileManager.default.fileExists(atPath: frameworks.appendingPathComponent($0).path)
+    }
+}
+
+func read(_ path: String) -> String {
+    let start = now()
+    guard let target = running(path) else { return "away" }
+    let app = AXUIElementCreateApplication(target.processIdentifier)
+    let chromium = isChromium(target)
+    AXUIElementSetAttributeValue(app, "AXManualAccessibility" as CFString, kCFBooleanTrue)
+    if chromium, woken.insert(target.processIdentifier).inserted { usleep(250_000) }
+    var seen = readItems(app, until: start + 1)
+    if chromium, !seen.web, now() < start + 0.6, enhanced.insert(target.processIdentifier).inserted {
+        AXUIElementSetAttributeValue(app, "AXEnhancedUserInterface" as CFString, kCFBooleanTrue)
+        usleep(250_000)
+        seen = readItems(app, until: start + 1)
+    }
+    lastRead = (path, seen.items.map(\.element))
+    let state: [String: Any] = [
+        "app": (path as NSString).lastPathComponent.replacingOccurrences(of: ".app", with: ""),
+        "title": seen.title,
+        "menus": readMenus(app, until: start + 1.3).map { [$0.path, $0.key] },
+        "items": seen.items.enumerated().map { i, item in
+            ["n": i + 1, "role": item.kind, "name": item.name, "value": item.value, "on": item.on,
+             "focused": item.focused] as [String: Any]
+        },
+    ]
+    let data = try? JSONSerialization.data(withJSONObject: state, options: [.withoutEscapingSlashes])
+    return data.map { String(decoding: $0, as: UTF8.self) } ?? "gone"
+}
+
+/// An app that opens a dialog answers only when it closes: no answer in time still means it was pressed.
+func perform(_ element: AXUIElement) -> String {
+    let result = AXUIElementPerformAction(element, "AXPress" as CFString)
+    return result == .success || result == .cannotComplete ? "ok" : "gone"
+}
+
+func inFront(_ path: String) -> Bool {
+    for _ in 0..<20 where !isReady(path) { usleep(50_000) }
+    return isReady(path)
+}
+
+/// The element, or something inside it.
+func isWithin(_ element: AXUIElement?, _ outer: AXUIElement) -> Bool {
+    var e = element
+    for _ in 0..<16 {
+        guard let here = e else { break }
+        if CFEqual(here, outer) { return true }
+        e = elementAttribute(here, "AXParent")
+    }
+    return false
+}
+
+func click(_ element: AXUIElement, count: Int, in path: String) -> String {
+    var names: CFArray?
+    guard AXUIElementCopyActionNames(element, &names) == .success else { return "gone" }
+    if count == 1 {
+        if (names as? [String] ?? []).contains("AXPress") { return perform(element) }
+        if attribute(element, "AXRole") as? String == "AXRow",
+           AXUIElementSetAttributeValue(element, "AXSelected" as CFString, kCFBooleanTrue) == .success { return "ok" }
+    }
+    guard inFront(path) else { return "away" }
+    let place = rectangle(attribute(element, "AXPosition"), attribute(element, "AXSize"))
+    guard let f = place, f.width > 1 else { return "gone" }
+    let point = CGPoint(x: f.midX, y: f.midY)
+    var hit: AXUIElement?
+    AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit)
+    guard isWithin(hit, element) else { return "gone" }  // something else is on top of it
+    for i in 1...max(1, min(count, 3)) {
+        for kind in [CGEventType.leftMouseDown, .leftMouseUp] {
+            let event = CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: point, mouseButton: .left)
+            event?.flags = []
+            event?.setIntegerValueField(.mouseEventClickState, value: Int64(i))
+            event?.post(tap: .cghidEventTap)
+        }
+        usleep(30_000)
+    }
+    return "ok"
+}
+
+func set(_ element: AXUIElement, to text: String, in path: String) -> String {
+    let n = Node(element)
+    if n.kind == "slider" {  // "80" is 80 on a slider to 100, and 80 percent of one to 1
+        guard var x = Double(text.trimmingCharacters(in: CharacterSet(charactersIn: "% "))),
+              let high = (attribute(element, "AXMaxValue") as? NSNumber)?.doubleValue else { return "gone" }
+        let low = (attribute(element, "AXMinValue") as? NSNumber)?.doubleValue ?? 0
+        if x > high || text.contains("%") { x = low + (high - low) * min(x, 100) / 100 }
+        let done = AXUIElementSetAttributeValue(element, "AXValue" as CFString, max(low, x) as CFNumber)
+        return done == .success ? "ok" : "gone"
+    }
+    guard ["field", "area"].contains(n.kind), !n.secure else { return "gone" }
+    AXUIElementSetAttributeValue(element, "AXFocused" as CFString, kCFBooleanTrue)
+    func took() -> Bool { attribute(element, "AXValue") as? String == text }
+    if AXUIElementSetAttributeValue(element, "AXValue" as CFString, text as CFString) == .success {
+        if took() { return "ok" }
+        usleep(50_000)
+        if took() { return "ok" }
+    }
+    guard inFront(path), let app = running(path) else { return "away" }
+    usleep(50_000)
+    // Never type unless the keyboard is really in that field.
+    let focus = elementAttribute(AXUIElementCreateApplication(app.processIdentifier), "AXFocusedUIElement")
+    guard isWithin(focus, element) else { return "gone" }
+    press([[0, 1 << 20]])  // cmd+a
+    if text.isEmpty { press([[51, 0]]) } else { type(text) }
+    return "ok"
+}
+
+func operate(_ message: Message, in path: String) -> String {
+    if message.state == "read" { return read(path) }
+    guard let target = running(path) else { return "away" }
+    if message.state == "menu" {
+        let app = AXUIElementCreateApplication(target.processIdentifier)
+        let item = readMenus(app, until: now() + 1.3).first { $0.path == message.text }
+        return item.map { perform($0.element) } ?? "gone"
+    }
+    guard lastRead.app == path, let n = message.n, lastRead.items.indices.contains(n - 1) else { return "gone" }
+    let element = lastRead.items[n - 1]
+    if message.state == "set" { return set(element, to: message.text ?? "", in: path) }
+    return click(element, count: message.count ?? 1, in: path)
+}
+
+AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.2)  // for every element
+let app = NSApplication.shared
+app.setActivationPolicy(.accessory)
+let model = Model(), panel = Panel(model)
+var shown = 0
+
+/// The screen with a notch; without one (lid closed, older Mac) the box drops from the top of the main screen.
+func place() {
+    let screen = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens[0]
+    let f = screen.frame
+    if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+        model.notch = CGSize(width: f.width - left.width - right.width, height: screen.safeAreaInsets.top)
+    } else {
+        model.notch = CGSize(width: 190, height: 6)
+    }
+    let size = CGSize(width: 520, height: 200)  // room for the box, its shadow and its bounce
+    panel.setFrame(CGRect(x: f.midX - size.width / 2, y: f.maxY - size.height, width: size.width, height: size.height),
+                   display: true)
+}
+
+func show(_ message: Message) {
+    if message.state == "front" { return say(NSWorkspace.shared.frontmostApplication?.bundleURL?.path ?? "") }
+    if let app = message.app {
+        if ["read", "menu", "click", "set"].contains(message.state) {
+            return axQueue.async { say(operate(message, in: app)) }
+        }
+        return act(message, in: app)
+    }
+    if message.state == "type" {
+        return DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { type(message.text ?? "") }
+    }
+    if let strokes = message.strokes {
+        // The question, if there was one, has just closed: give the keyboard a moment to go back to the user's app.
+        return DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) {
+            if message.state == "media" { strokes.forEach { pressMedia($0[0]) } } else { pressInFront(strokes) }
+        }
+    }
+    shown += 1
+    let this = shown, asking = message.state == "ask", wasAsking = panel.isKeyWindow
+    let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    if message.state == "hide" {
+        withAnimation(still ? nil : .easeIn(duration: 0.18)) { model.open = false }
+        if wasAsking { panel.orderOut(nil) }  // the keyboard goes back at once
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { if shown == this { panel.orderOut(nil) } }
+        return
+    }
+    if !model.open { place() }
+    panel.ignoresMouseEvents = !asking
+    if wasAsking && !asking { panel.orderOut(nil) }
+    withAnimation(still ? nil : .spring(response: 0.32, dampingFraction: 0.8)) {
+        model.message = message
+        model.open = true
+    }
+    if asking { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
+    if ["done", "error"].contains(message.state) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + (message.state == "done" ? 2 : 4)) {
+            if shown == this { show(Message(state: "hide")) }
+        }
+    }
+}
+
+Thread.detachNewThread {
+    while let line = readLine() {
+        guard let message = try? JSONDecoder().decode(Message.self, from: Data(line.utf8)) else { continue }
+        DispatchQueue.main.async { show(message) }
+    }
+    exit(0)  // Silent Dive is gone
+}
+app.run()

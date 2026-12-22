@@ -33,4 +33,11 @@ hf Amanvir/lm_en_subword/resolve/main/model.json lm.json
 hf Amanvir/lm_en_subword/resolve/main/model.pth lm.pth
 drive 1r1kx7l9sWnDOCnaFHIGvOtzuhFyFA88_ auto_avsr.pth
 drive 1LzFOTYu45zCLOHGVLQt7pMGjw6jmmo9Y usr2_huge.pth
+
+# Freefall's native client, built outside its source tree so vendor/freefall stays clean.
+if command -v swift >/dev/null; then
+  swift build -c release --product freefall-client --package-path vendor/freefall/app --scratch-path "$PWD/vendor/freefall-build"
+else
+  echo "freefall-client: swift not found, skipped (install with: xcode-select --install)" >&2
+fi
 exit $failed
