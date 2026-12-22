@@ -210,8 +210,8 @@ def app(monkeypatch, notes):
     monkeypatch.setattr(live, "decider", lambda *_: lambda take, think: log.request)
     monkeypatch.setattr(live, "decode", lambda video: TAKE[:2])
 
-    def run(*args, request="tell sam hello"):
-        log.request = request
+    def run(*args, request="tell sam hello", chosen=None):
+        log.request, log.chosen = request, chosen or {}
         log.held = iter([True, False, True])  # pressed, let go, pressed again: then film ends the session
         monkeypatch.setattr(sys, "argv", ["live", "--participant", "p1", *args])
         live.main()
@@ -279,3 +279,126 @@ def test_a_wrong_choice_fails_before_the_models_load(app, monkeypatch, chosen):
     monkeypatch.setattr(live, "load_reader", lambda p: pytest.fail("loaded the models"))
     with pytest.raises(SystemExit, match="BRAIN|OPENROUTER_API_KEY"):
         app()
+
+
+def test_no_planner_runs_a_known_command_without_a_model_or_freefall(app):
+    log = app("--act", "--no-planner", request="open a new tab")
+    assert log.pressed == [("keys", actions.strokes("cmd+t"))]
+    assert log.modes == [] and "planner" not in log.closed and "freefall" not in log.closed  # neither was started
+    assert log.shown[-1][0] == "done"
+
+
+def test_no_planner_refuses_what_needs_a_model(app, capsys):
+    log = app("--act", "--no-planner", request="tell sam hello")
+    assert log.pressed == [] and log.modes == [] and log.freefall.done == []
+    assert log.shown[-1] == ("error", "That needs the planner. Start again without --no-planner.")
+    assert "No planner" in capsys.readouterr().out
+
+
+def test_no_planner_chat_raises_so_guessing_goes_on_without_a_model():
+    from silent_dive import intent
+
+    assert intent.guesses(["open the file"], ["go back"], live.NoPlanner.chat) == []
+    assert intent.resolve(["go back"], False, lambda: ["open the file"], live.NoPlanner.chat) is None
+
+
+def test_a_tap_while_the_app_is_read_cancels_before_a_known_command_runs(monkeypatch, notes):
+    pressed = []
+    monkeypatch.setattr(live.recipe, "installed", lambda: {"safari": Path("/Applications/Safari.app")})
+    state = {"cancelled": False}
+
+    def read(*_, **k):
+        state["cancelled"] = True  # the user tapped right Option during the read, which then comes back empty
+        return {}
+
+    panel = NS(ask=lambda *a, **k: True, front=lambda: Path("/Applications/Safari.app"), press=lambda *k: pressed.append(k), read=read)
+    with ThreadPoolExecutor(1) as pool:
+        do = live.doer(panel, Freefall(), None, True, lambda: state["cancelled"], pool, notes, False)
+        assert do("close this tab", lambda words: None) == ("cancelled", "")
+    assert pressed == []
+
+
+def test_no_planner_does_not_read_freely_when_unsure(monkeypatch):
+    monkeypatch.setattr(live, "mouth", lambda *a: np.zeros(2))
+    monkeypatch.setattr(live, "readings", lambda *a: pytest.fail("free reading is wasted without a planner"))
+    monkeypatch.setattr(live, "closest", lambda *a, **k: (["go back"], False))
+    take = (np.zeros(2), [100.0, 101.0], None)
+    assert live.decider(None, None, live.NoPlanner.chat)(take, lambda *_: None) is None
+    monkeypatch.setattr(live, "closest", lambda *a, **k: (["go back"], True))
+    assert live.decider(None, None, live.NoPlanner.chat)(take, lambda *_: None) == "go back"
+
+
+def test_no_planner_in_dry_run_starts_nothing_and_refuses(app):
+    log = app("--no-planner", request="tell sam hello")
+    assert log.modes == [] and log.pressed == [] and log.shown[-1][0] == "error"
+
+
+# --free-text without a planner: typing and searches from the user's own free reading, confirmed first
+
+def free_decider(monkeypatch, texts, sure=False):
+    monkeypatch.setattr(live, "mouth", lambda *a: np.zeros(2))
+    monkeypatch.setattr(live, "closest", lambda *a, **k: (["go back"], sure))
+    monkeypatch.setattr(live, "readings", lambda *a: texts if texts is not None else pytest.fail("no free reading"))
+    decide = live.decider(None, None, live.NoPlanner.chat, free_text=True)
+    return decide((np.zeros(2), [100.0, 101.0], None), lambda *_: None)
+
+
+def test_free_text_takes_the_best_reading_that_types_or_searches(monkeypatch):
+    assert free_decider(monkeypatch, ["tip hello world", "type hello world", "search for cats"]) == "type hello world"
+    assert free_decider(monkeypatch, ["search youtube for cats"]) == "search youtube for cats"
+    assert free_decider(monkeypatch, ["open github", "go back now", "next tab"]) is None  # commands are not free text
+    assert free_decider(monkeypatch, ["a", "b", "c", "type four"]) is None  # only the first three readings count
+
+
+def test_a_sure_command_never_reads_freely(monkeypatch):
+    assert free_decider(monkeypatch, None, sure=True) == "go back"
+
+
+def test_free_text_is_off_by_default(monkeypatch):
+    monkeypatch.setattr(live, "mouth", lambda *a: np.zeros(2))
+    monkeypatch.setattr(live, "closest", lambda *a, **k: (["go back"], False))
+    monkeypatch.setattr(live, "readings", lambda *a: pytest.fail("free reading is off without --free-text"))
+    assert live.decider(None, None, live.NoPlanner.chat)((np.zeros(2), [100.0, 101.0], None), lambda *_: None) is None
+
+
+@pytest.mark.parametrize("request_,kind,shown", [
+    ("type hello world", "type", "Type “hello world”?"),
+    ("search youtube for cats", "open", "Search youtube for cats?"),
+])
+@pytest.mark.parametrize("yes", [True, False])
+def test_no_planner_shows_the_words_and_runs_only_on_yes(monkeypatch, notes, request_, kind, shown, yes):
+    asks, done = [], []
+    monkeypatch.setattr(live.actions, "open_it", lambda target: done.append(("open", target)))
+    panel = NS(ask=lambda title, cancelled: asks.append(title) or yes, press=lambda *a: done.append(a),
+               front=lambda: pytest.fail("no need to read the app"), read=lambda *_, **k: {})
+    with ThreadPoolExecutor(1) as pool:
+        do = live.doer(panel, Freefall(), None, True, lambda: False, pool, notes, False)
+        status, _ = do(request_, lambda words: None)
+    assert asks == [shown]
+    if yes:
+        assert status == "done" and len(done) == 1
+        assert done[0] == ("type", "hello world") if kind == "type" else done[0][1].startswith("https://www.youtube.com/")
+    else:
+        assert (status, done) == ("cancelled", [])
+
+
+def test_no_planner_dry_run_only_says_what_it_would_type(notes):
+    panel = NS(ask=lambda *a, **k: pytest.fail("a dry run asks nothing"), press=lambda *a: pytest.fail("pressed"))
+    with ThreadPoolExecutor(1) as pool:
+        do = live.doer(panel, Freefall(), None, False, lambda: False, pool, notes, False)
+        assert do("type hello", lambda words: None) == ("done", "Would do: Typed hello")
+
+
+def test_from_words():
+    assert actions.from_words(actions.find("type hello"))
+    assert actions.from_words(actions.find("search for cats"))
+    assert actions.from_words(actions.find("search youtube for cats"))
+    assert actions.from_words(actions.find("translate hello to spanish"))
+    assert not actions.from_words(actions.find("open github"))
+    assert not actions.from_words(actions.find("pause music"))
+    assert not actions.from_words(None)
+
+
+def test_no_planner_ignores_env(app, capsys):
+    log = app("--act", "--no-planner", request="open a new tab", chosen={"SILENT_DIVE_BRAIN": "openrouter"})
+    assert log.modes == [] and "Thinking:" not in capsys.readouterr().out

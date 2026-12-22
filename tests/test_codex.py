@@ -2,13 +2,13 @@
 
 import json
 import os
-import sys
 import threading
 import urllib.request
 
 import pytest
 
 from silent_dive import codex
+from test_act import interpreter
 
 FAKE = r'''
 import json, os, sys
@@ -85,7 +85,7 @@ for line in sys.stdin:
 @pytest.fixture
 def fake(tmp_path, monkeypatch):
     script = tmp_path / "codex"
-    script.write_text(f"#!{sys.executable}\n{FAKE}")
+    script.write_text(f"#!{interpreter(tmp_path)}\n{FAKE}")
     script.chmod(0o755)
     monkeypatch.setenv("FREEFALL_CODEX_BIN", str(script))
     monkeypatch.setenv("OPENAI_API_KEY", "not-a-key")

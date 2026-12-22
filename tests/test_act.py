@@ -47,10 +47,19 @@ class FakeBrain:
         self.closed = True
 
 
+def interpreter(folder) -> str:
+    """This Python, by a path a #! line can hold: macOS cannot start a #! path with a space in it (a checkout in
+    "AI Projects", say), so the stand-in runs from a link in pytest's own folder. The stand-in needs only the stdlib."""
+    link = folder / "python"
+    if not link.exists():
+        link.symlink_to(sys.executable)
+    return str(link)
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     path = tmp_path / "freefall-client"
-    path.write_text(STAND_IN.format(python=sys.executable))
+    path.write_text(STAND_IN.format(python=interpreter(tmp_path)))
     path.chmod(0o755)
     monkeypatch.setattr(act, "CLIENT", path)
     monkeypatch.setattr(act, "Brain", FakeBrain)

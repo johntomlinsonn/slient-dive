@@ -1,6 +1,5 @@
 import json
 import os
-import sys
 import threading
 import time
 import urllib.error
@@ -10,6 +9,7 @@ import pytest
 
 from silent_dive import bridge, claude_code
 from silent_dive.claude_code import ClaudeCode
+from test_act import interpreter
 
 # Speaks the stream-json protocol. The message text picks what goes wrong.
 FAKE = """#!{python}
@@ -39,7 +39,7 @@ say(type="result", subtype="success", is_error=False, result="  re: " + text + "
 def log(tmp_path, monkeypatch):
     path = tmp_path / "log"
     fake = tmp_path / "claude"
-    fake.write_text(FAKE.format(python=sys.executable, log=str(path)))
+    fake.write_text(FAKE.format(python=interpreter(tmp_path), log=str(path)))
     fake.chmod(0o755)
     monkeypatch.setenv("PATH", f"{tmp_path}:{os.environ['PATH']}")
     monkeypatch.setenv("ANTHROPIC_API_KEY", "made-up")

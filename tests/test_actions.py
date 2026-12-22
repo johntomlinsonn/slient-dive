@@ -159,3 +159,44 @@ def test_the_lip_reader_chooses_from_the_same_list_as_before():
 ])
 def test_words_to_write_down_are_not_commands(request_, asks):
     assert actions.needs_yes(request_) is asks
+
+
+# The opt-in set (live.py --more-commands)
+
+def test_default_list_is_unchanged_and_more_only_adds():
+    base, more = actions.vocabulary(), actions.vocabulary(more=True)
+    assert more[: len(base)] == base and len(more) > len(base) and len(more) == len(set(more))
+
+
+def test_extra_ways_lead_somewhere_once_and_are_not_decoys():
+    ways = [say for group in (actions.EXTRA_KEYS, actions.EXTRA_MEDIA) for says in group.values() for say in says]
+    assert len(ways) == len(set(ways))
+    old = {say for group in (actions.KEYS, actions.MEDIA_KEYS, actions.MORE_KEYS) for says in group.values() for say in says}
+    assert not set(ways) & old
+    extra = actions._extra()
+    assert not set(extra) & (set(ALLOWED) | actions.TRICKS)  # decoys stay decoys
+    assert all(len(say.split()) > 1 or say == "unmute" for say in extra)  # one word is too short to read from lips
+    for say, action in extra.items():
+        assert actions.find(say) == action
+        if action.kind == "keys":
+            assert actions.strokes(action.value)
+        if action.kind == "media":
+            assert action.value in actions.MEDIA
+
+
+def test_pause_music_is_the_play_pause_key():
+    for say in ("pause music", "pause the music", "pause the video", "resume music"):
+        assert actions.find(say) == actions.Action("media", "play", actions.find(say).said)
+    pressed = []
+    actions.do(actions.find("pause music"), lambda kind, keys: pressed.append((kind, keys)))
+    assert pressed == [("media", [[actions.MEDIA["play"], 0]])]
+
+
+def test_extra_set_never_does_anything_risky():
+    """A risky word may only open a place or show a window: the Trash folder, the Force Quit window. Never empty,
+    send, delete or quit."""
+    for say, action in actions._extra().items():
+        assert action.kind in ("keys", "media", "open", "say")
+        assert action.value not in (actions.QUIT, "cmd+delete", "cmd+shift+delete", "return")
+        if actions.RISKY.search(say):
+            assert (action.kind, action.value) in {("open", str(actions.PLACES["trash"])), ("keys", "cmd+option+escape")}, say
