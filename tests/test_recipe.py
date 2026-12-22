@@ -117,6 +117,9 @@ GOOGLE = "https://www.google.com/search?q=x"
     ("open", "x-apple.x", "open wifi", "Notes", [], True),
     ("open", GOOGLE, "search for the budget", "Notes", [("Edit > Find", "cmd+f")], False),
     ("open", GOOGLE, "search google for x", "Notes", [("Edit > Find", "cmd+f")], True),
+    ("media", "play", "press play", "QuickTime Player", [("View > Play", "space")], False),
+    ("media", "play", "pause", "Safari", [], True),
+    ("media", "play", "pause the music", "QuickTime Player", [("View > Play", "space")], True),
     ("open", GOOGLE, "search for x", "Safari", [("Edit > Find", "cmd+f")], True),
 ])
 def test_a_common_shortcut_fits_unless_the_app_lists_another_way(kind, value, request_, app, menus, fitting):
@@ -292,11 +295,55 @@ def test_paragraphs_are_kept_where_people_write_and_never_press_return_elsewhere
 
 def test_it_waits_for_a_page_before_typing_into_it(work, monkeypatch):
     monkeypatch.setattr(recipe, "PAGE", 0)
-    monkeypatch.setattr(Panel, "front", lambda self: APPS["notes"], raising=False)
+    monkeypatch.setattr(Panel, "front", lambda self: Path("/A/Safari.app"), raising=False)
     got, log, _, prompts, _ = work(reply("Notes", "open https://docs.google.com/document/create", "type hi"),
-                                   reply("Notes", "type hi"))
+                                   reply("Safari", "type hi"))
     assert got.status == "done" and "Done so far: open https://docs" in prompts[1]
-    assert log == [("open", "https://docs.google.com/document/create"), ("act", "Notes", "hi")]
+    assert log == [("open", "https://docs.google.com/document/create"), ("act", "Safari", "hi")]
+
+
+DOC = "open https://docs.google.com/document/create"
+
+
+@pytest.mark.parametrize("front, replies, status, typed", [
+    ("Safari", [reply("Notes", DOC, again=True), reply("Safari", "type hi")], "done", True),  # it asked to see the page
+    ("Safari", [reply("Notes", DOC, "type hi"), *[reply("Safari", DOC, "type hi")] * 2], "look", False),  # not one new document after another
+    ("Notes", [reply("Notes", DOC, "type hi")] * 2, "failed", False),  # no browser came: not into the app from before
+])
+def test_after_a_page_opens(work, monkeypatch, front, replies, status, typed):
+    monkeypatch.setattr(recipe, "PAGE", 0)
+    monkeypatch.setattr(Panel, "front", lambda self: Path(f"/A/{front}.app") if front == "Safari" else APPS["notes"], raising=False)
+    got, log, *_ = work(*replies)
+    assert got.status == status and sum(step[0] == "open" for step in log) == 1 and (("act", front, "hi") in log) == typed
+
+
+def test_a_yes_is_asked_for_what_is_really_done(work, monkeypatch):
+    monkeypatch.setattr(recipe, "PAGE", 0)
+    monkeypatch.setattr(Panel, "front", lambda self: Path("/A/Safari.app"), raising=False)
+    got, log, asked, *_ = work(reply("Notes", DOC, "type hi", "press return"), reply("Safari", "type other", "press return"), yes=False)
+    assert got.status == "cancelled" and len(asked) == 1 and [step[0] for step in log] == ["open"]
+
+
+def test_an_app_that_is_not_installed_does_not_crash(work):
+    got, log, *_ = work(reply("Canvas", again=True), NEW)
+    assert got.status == "done" and log == [CMD_N]
+
+
+@pytest.mark.parametrize("app, step, focus, asks", [
+    ("Notes", "type a\nb", "Note", False), ("Slack", "type a\nb", "Message", True),
+    ("Cursor", "type a\nb", "main.py", False), ("Cursor", "type a\nb", "Terminal 1, zsh", True), ("Cursor", "type a\nb", "", True),
+    ("Cursor", "type ab", "", False)])
+def test_line_breaks_ask_where_they_could_run_or_send_something(app, step, focus, asks):
+    state = {**screen(item(1, "area", focus, focused=True), item(2, "tab", "Terminal 1, zsh")), "app": app}
+    do = (tuple(step.split(" ", 1)),)
+    assert bool(recipe.final(do, state, app)) is asks
+    if app == "Cursor" and "\n" in step:
+        assert recipe.final((("click", "2"), *do), state, app) and recipe.final((("press", "ctrl+`"), *do), state, app)
+
+
+@pytest.mark.parametrize("raw", ["set 6 hi\nthere", "say a\nb", "open https://google.com/\nx"])
+def test_a_line_break_is_only_for_typing(raw):
+    assert plan(raw).look
 
 
 def test_only_a_request_to_write_something_gets_the_hint_for_it():
@@ -345,6 +392,16 @@ def test_only_the_users_own_html_pages_open(monkeypatch, tmp_path):
     assert recipe._step("open index.html", STATE) == ("open", newest) and recipe.shown(("open", newest)) == "opened index.html"
     assert recipe._step(f"open {old}", STATE) == ("open", old.resolve().as_uri())
     assert recipe._step(f"open {newest}", STATE) == ("open", newest)
+    downloaded, script, link = tmp_path / "Downloads/index.html", tmp_path / "run.command", tmp_path / "link.html"
+    downloaded.parent.mkdir()
+    downloaded.write_text("hi")
+    script.write_text("hi")
+    link.symlink_to(script)
+    found.append(downloaded)
+    assert recipe._step("open index.html", STATE) == ("open", newest)
+    for bad in (downloaded, link):
+        with pytest.raises(ValueError):
+            recipe._step(f"open {bad}", STATE)
     found.clear()
     for bad in (tmp_path / "notes.txt", "missing.html", 'a" || b.html', "https://evil.example/index.html"):
         with pytest.raises((ValueError, KeyError)):

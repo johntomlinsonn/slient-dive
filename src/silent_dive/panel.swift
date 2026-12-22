@@ -193,7 +193,9 @@ func type(_ text: String) {
 
 /// The text in one piece: code editors add closing tags and brackets to what is typed. The clipboard is the user's, so it
 /// gets back what was on it, unless they copied something in the meantime.
+var giveBack: (() -> Void)?
 func paste(_ text: String, on board: NSPasteboard = .general, then done: @escaping () -> Void) {
+    giveBack?()  // from a paste just before
     let kept = (board.pasteboardItems ?? []).map { old in
         let item = NSPasteboardItem()
         for kind in old.types { if let data = old.data(forType: kind) { item.setData(data, forType: kind) } }
@@ -205,14 +207,16 @@ func paste(_ text: String, on board: NSPasteboard = .general, then done: @escapi
     board.prepareForNewContents(with: .currentHostOnly)  // not to the user's phone
     board.writeObjects([ours])
     let count = board.changeCount
-    press([[9, 1 << 20]])  // cmd+v
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {  // the app reads the clipboard in its own time
-        if board.changeCount == count {
-            board.clearContents()
-            if !kept.isEmpty { board.writeObjects(kept) }
-        }
-        done()
+    giveBack = {
+        giveBack = nil
+        guard board.changeCount == count else { return }
+        board.clearContents()
+        if !kept.isEmpty { board.writeObjects(kept) }
     }
+    press([[9, 1 << 20]])  // cmd+v
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.7, execute: done)
+    // A busy app reads the clipboard late, and would get the old one.
+    DispatchQueue.main.asyncAfter(deadline: .now() + 2) { if board.changeCount == count { giveBack?() } }
 }
 
 /// In front, and showing a window: an app that is still starting would lose the keys. Safari's path is not the one it
@@ -717,6 +721,7 @@ Thread.detachNewThread {
         guard let message = try? JSONDecoder().decode(Message.self, from: Data(line.utf8)) else { continue }
         DispatchQueue.main.async { show(message) }
     }
+    DispatchQueue.main.sync { giveBack?() }
     exit(0)  // Silent Dive is gone
 }
 app.run()

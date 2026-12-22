@@ -127,8 +127,8 @@ class Eyes:
         self.front = ""  # the app and its window, empty until they are read
 
     def open(self) -> None:
+        self.front = ""  # what was in front for the last request may not be now
         if not self.last or self.last.done():
-            self.front = ""
             self.last = self.pool.submit(self._read)
 
     def _read(self) -> None:

@@ -215,6 +215,8 @@ def test_spotify_searches_in_its_app_and_plain_play_is_not_a_search(monkeypatch)
     monkeypatch.setattr(actions, "installed", lambda: {"spotify": Path("/A/Spotify.app")})
     assert actions.find("play the song hello on spotify").value == "spotify:search:hello"
     assert actions.from_words(actions.find("search spotify for daft punk"))
+    assert actions.find("play album of the year on spotify").value == "spotify:search:album%20of%20the%20year"
+    assert actions.find("search up cats and send it to mom") is None and actions.find("search for salt and pepper")
     assert actions.find("play the song on spotify") is None and actions.find("play music on spotify") is None
     monkeypatch.setattr(actions, "installed", dict)
     assert actions.find("search spotify for daft punk").value == "https://open.spotify.com/search/daft%20punk"

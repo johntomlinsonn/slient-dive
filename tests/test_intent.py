@@ -54,6 +54,11 @@ def test_reading_is_passed_as_data_and_fenced_reply_is_read():
     assert guesses([""], [], never) == []
 
 
+def test_a_known_command_may_be_much_longer_than_a_short_reading():
+    chat = lambda *_: '["turn off the sound", "turn off all of the sound"]'  # noqa: E731
+    assert guesses(["sound"], ["turn off the sound"], chat) == ["turn off the sound"]
+
+
 def test_the_log_says_why_there_was_no_guess(capsys):
     assert guesses(["open the pile"], [], lambda s, u: "Sure! Here you go") == []
     assert "No guess: ValueError" in capsys.readouterr().out

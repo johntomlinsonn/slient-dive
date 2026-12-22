@@ -398,7 +398,7 @@ def _search(text: str) -> Action | None:
             if site == "spotify":
                 if text.startswith("play ") and re.fullmatch(ANY_MUSIC, words):  # nothing to look for: its Play button
                     return None
-                words = re.sub(r"^(?:the )?(?:song|track|album) (?=.)", "", words)
+                words = re.sub(r"^the (?:song|track|album) (?!of |and |for )(?=.)", "", words)
                 if "spotify" in installed():
                     return Action("open", SPOTIFY + quote(words), f"Searched spotify for {words}")
             encode = quote if site == "spotify" else quote_plus  # its words are in the path, where + stays a plus
@@ -450,6 +450,8 @@ def find(request: str) -> Action | None:
     if action := _search(text) or _loose().get(_bare(text)):
         return action
     if m := re.fullmatch(r"(?:search for|search up|search the web for|google|look up) (.+)", text):
+        if re.search(r"\b(and|then) (then|send|press|hit|submit|save|open|click|go to)\b", m[1]):  # more to do
+            return None
         return Action("open", "https://www.google.com/search?q=" + quote_plus(m[1]), f"Searched for {m[1]}")
     return None
 

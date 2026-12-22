@@ -157,7 +157,7 @@ class Codex:
                 for _ in range(2):  # now and then it ends a turn without a word
                     if reply := await self._turn(system, parts):
                         return reply
-                raise RuntimeError("Codex gave an empty answer twice")
+                return ""  # each caller has its own way on without an answer
         except TimeoutError:
             raise RuntimeError(f"Codex did not answer in {TIMEOUT} s") from None
 

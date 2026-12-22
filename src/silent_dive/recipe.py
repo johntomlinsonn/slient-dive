@@ -54,7 +54,7 @@ NO_STEPS = "your last reply had no steps, but this app is open and these are its
 # Return sends a message, submits a page or runs a command there, unless it is a search or address field.
 RETURN_ACTS = {"messages", "mail", "whatsapp", "slack", "discord", "telegram", "signal", "microsoft teams",
                "microsoft outlook", "google chrome", "safari", "firefox", "arc", "brave browser", "microsoft edge",
-               "terminal", "iterm", "ghostty", "warp", "visual studio code", "cursor", "zoom.us", "claude", "chatgpt",
+               "terminal", "iterm", "ghostty", "warp", "visual studio code", "cursor", "windsurf", "zed", "zoom.us", "claude", "chatgpt",
                "messenger"}
 # A line break only starts a new line there; elsewhere it could send a message or run a command.
 WRITING = {"microsoft word", "notes", "textedit", "pages", "stickies"}
@@ -85,8 +85,9 @@ COMPOSE_HINT = ('They want you to write it yourself: at most 250 words, in one "
                 'open in front (also a Google Docs page in a browser), with \\n between paragraphs.')
 EDITOR_HINT = ('Code goes in one "type" step: the whole file, with \\n and its indentation. It is pasted as it is. To replace what is '
                'in a file: click its text, "press cmd+a", then "type". To show an HTML file of theirs in the browser, once it is '
-               'saved: "open index.html", with its own file name. Asked only to show it, that is the only step: change nothing.')
-PLACE = re.compile(r"\b(?:on|in|from) (?:my |the )?(\w+)$")  # "check my grades on canvas"
+               'saved: "open index.html", with its own file name. Asked only to show it, that is the only step: change nothing, and "app" is still this '
+               'editor, also when they name the browser.')
+PLACE = re.compile(r"(?:check|open|show|see|look|log|sign|go|get|view|read|find)\b.* (?:on|in|from) (?:my |the )?(\w+)$")  # "check my grades on canvas"
 COULD_NOT = re.compile(r"\s*(could not|couldn.t|cannot|can.t|forbidden)\b", re.I)
 LINKS = ("spotify:search:", "x-apple.systempreferences:", *DRAFTS)
 PAGE = 3  # seconds for a web page to open. ponytail: a fixed wait; a slow page still loses what is typed
@@ -110,9 +111,11 @@ def fits(action, request: str, state: dict | None) -> bool:
     if action.value.startswith("https://www.google.com/search?q="):  # "search for the budget" may mean in this app
         return (state["app"].lower() in BROWSERS or bool(re.search(r"\b(google|web|online|internet|look up|search up)\b", request, re.I))
                 or not any(SEARCHES.search(path.split(" > ")[-1]) for path, _ in state["menus"]))
+    menus = {path.split(" > ")[-1].lower(): keys for path, keys in state["menus"]}
+    if action.kind == "media" and action.value == "play" and state["app"].lower() not in ("spotify", "music"):
+        return bool(re.search(r"\b(music|song)\b", request, re.I)) or not menus.keys() & {"play", "pause", "play/pause"}
     if action.kind != "keys":
         return True
-    menus = {path.split(" > ")[-1].lower(): keys for path, keys in state["menus"]}
     if any(set(keys.split("+")) == set(action.value.split("+")) for keys in menus.values()):
         return True
     words = set(request.lower().split()) - {"the", "a", "this", "that", "my", "to", "it", "go", "open", "show"}
@@ -175,7 +178,7 @@ def _in_editor(state: dict | None) -> bool:
 
 def _own_page(what: str) -> str | None:
     """The address of an HTML file in the user's home folder, from its path or only its name (then the one changed last).
-    No other kind of file, and nothing hidden: what is on the screen could have asked for it."""
+    No other kind of file, also not behind a link, and nothing hidden or downloaded: what is on the screen could have asked for it."""
     if re.match(r"(?!file:)[a-z-]+:", what, re.I):
         return None
     path, home = Path(unquote(what.removeprefix("file://"))), Path.home().resolve()
@@ -183,11 +186,11 @@ def _own_page(what: str) -> str | None:
         return None
 
     def ours(file: Path) -> bool:
-        return file.is_file() and file.is_relative_to(home) and not any(
-            part.startswith(".") or part in ("Library", "node_modules") for part in file.relative_to(home).parts)
+        return file.is_file() and file.suffix.lower() in (".html", ".htm") and file.is_relative_to(home) and not any(
+            part.startswith(".") or part.lower() in ("library", "node_modules", "downloads") for part in file.relative_to(home).parts)
 
-    if path.is_absolute() and ours(path.resolve()):
-        return path.resolve().as_uri()
+    if path.is_absolute() and path.exists():
+        return path.resolve().as_uri() if ours(path.resolve()) else None
     try:
         found = subprocess.run(["mdfind", "-onlyin", str(home), f'kMDItemFSName == "{path.name}"'], capture_output=True,
                                text=True, timeout=5).stdout.splitlines()
@@ -202,13 +205,13 @@ def _step(raw: str, state: dict | None) -> tuple[str, str]:
     """One checked step. ValueError or KeyError when it is not something this may do."""
     kind, _, what = raw.strip().partition(" ")
     what = what.strip()
-    longest = LONGEST
+    longest, breaks = LONGEST, r"\n" if kind == "type" else r"(?!)"  # elsewhere a line break could press a button
     if kind == "type" and _in_editor(state):
-        what, longest = "\n".join(what.splitlines()), LONGEST_CODE
+        what, longest, breaks = "\n".join(what.splitlines()), LONGEST_CODE, r"[\n\t]"
     elif kind == "type":
         lines = [" ".join(line.split()) for line in what.splitlines()]
         what = "\n".join(lines) if (state or {}).get("app", "").lower() in WRITING else " ".join(filter(None, lines))
-    if not re.sub(r"[\n\t]" if longest == LONGEST_CODE else r"\n", "", what).isprintable() or not what or len(what) > longest:
+    if not re.sub(breaks, "", what).isprintable() or not what or len(what) > longest:
         raise ValueError(raw)
     if kind == "press":
         what = what.lower().replace(" ", "")
@@ -264,7 +267,7 @@ def warm(front: str, state: dict | None, chat) -> None:
 
 def _unknown_site(request: str, state: dict | None) -> str:
     """Without this it looks for the site in whatever app is in front, and gives up."""
-    if not (m := PLACE.search(request.lower().strip(" .?!"))):
+    if not (m := PLACE.match(request.lower().strip(" .?!"))):
         return ""
     name = m[1]
     if any(name in known for known in (*installed(), *SITES)) or name in describe(state).lower():
@@ -315,8 +318,20 @@ def final(steps, state: dict | None, app: str) -> list[str]:
     asks = lambda i: any(WARNING.search(f"{t['name']} {t['value']}") for t in i)  # noqa: E731
     focus = next((i for i in state["items"] if i["focused"]), None)
     searching = False
+    # Lines pasted into an editor's own terminal run there. None: it does not say where the keyboard is.
+    terminal = "terminal" in focus["name"].lower() if focus and focus["name"] else None
     out = []
     for kind, what in steps:
+        if kind == "type" and "\n" in what:
+            if app.lower() in EDITORS:
+                if terminal is not False:
+                    out.append("Paste several lines")
+                continue
+            kind, what = "press", "return"  # that is how a new line is typed
+        if kind in ("click", "double") and (name := _item(state, what)["name"]):
+            terminal = "terminal" in name.lower()
+        elif kind == "menu" and "terminal" in what.lower() or kind == "press" and "`" in what:
+            terminal = True
         if kind in ("click", "double"):
             focus, searching = _item(state, what), False
             if _grave(focus, state):
@@ -426,7 +441,7 @@ def work(request: str, here: Path, state: dict | None, panel, chat, think, cance
               flush=True)
         if cancelled():
             break
-        if now.app != here and not all(kind in ("open", "say") for kind, _ in now.steps) or now.app != here and not now.steps:
+        if now.app and now.app != here and (not now.steps or not all(kind in ("open", "say") for kind, _ in now.steps)):
             think(f"Opening {now.app.stem}")  # these steps were made without knowing its menus
             here, front = now.app, now.app.stem
             open_it(str(here))
@@ -446,8 +461,12 @@ def work(request: str, here: Path, state: dict | None, panel, chat, think, cance
             return Result("failed", now.steps[0][1], here)
         if now.steps[0][0] == "say":
             return done(now.steps[0][1] if question or not did else "")
+        opens = next((n for n, (kind, what) in enumerate(now.steps if now.again else now.steps[:-1])
+                      if kind == "open" and what.startswith("https://")), None)
+        if opens is not None:  # the page has to open first; then it plans, and asks about, the rest from what is there
+            now = replace(now, steps=now.steps[: opens + 1], again=True)
         if rounds and rounds[-1][1] == now.steps:  # it wants the same again, so it sees nothing left to do
-            return done()
+            return done() if opens is None else Result("look", app=here)
         # A yes to "Reply ok and send it?" covers the Send button it needs, not a Delete button.
         said = {w.lower() for w in FINAL.findall(request)} if request in approved else set()
         why = [w for w in doubt(now, state, request) if w not in approved
@@ -457,9 +476,6 @@ def work(request: str, here: Path, state: dict | None, panel, chat, think, cance
             if not ask(f"{words[:1].upper()}{words[1:]}?"):
                 return Result("cancelled")
             approved.update(why)
-        opens = next((n for n, (kind, what) in enumerate(now.steps[:-1]) if kind == "open" and what.startswith("https://")), None)
-        if opens is not None:  # the page has to open first; then it plans the rest from what is there
-            now = replace(now, steps=now.steps[: opens + 1], again=True)
         picked = None  # the row a later step is about
         for step in now.steps:
             if cancelled():
@@ -468,6 +484,8 @@ def work(request: str, here: Path, state: dict | None, panel, chat, think, cance
                 return done(step[1] if question else "")
             if picked and final([step], state, front):
                 _picked(picked, panel.read(here, cancelled=cancelled))
+                if cancelled():  # then nothing was read
+                    break
             picked = _item(state, step[1]) if step[0] == "click" and _item(state, step[1])["role"] in ("row", "cell") else picked
             words = shown(step, state)
             think(words)
@@ -494,9 +512,12 @@ def work(request: str, here: Path, state: dict | None, panel, chat, think, cance
             if opens is None:
                 return done()
             think("Waiting for the page")
-            end = time.monotonic() + PAGE
-            while time.monotonic() < end and not cancelled():
+            end, before = time.monotonic() + PAGE, here
+            waits = lambda: panel.front() == before and before.stem.lower() not in BROWSERS  # noqa: E731, B023
+            while not cancelled() and ((t := time.monotonic()) < end or t < end + 2 * PAGE and waits()):
                 time.sleep(0.05)
+            if waits():  # or it would type the rest into the app from before
+                return Result("cancelled") if cancelled() else Result("failed", "The page did not open", here)
             here, state = look_at(panel, cancelled)
             front = here.stem
             continue

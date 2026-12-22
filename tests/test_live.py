@@ -127,7 +127,9 @@ def test_reading_ahead_does_not_pile_up_and_its_errors_stay_inside(monkeypatch, 
     monkeypatch.setattr(live.recipe, "look_at", look_at)
     eyes = live.Eyes("panel", None)
     eyes.open()
+    eyes.front = "Terminal: zsh"
     eyes.open()
+    assert eyes.front == ""  # another app may be in front by now
     going.set()
     assert eyes.last.result(5) is None and reads == ["panel"]
     eyes.open()
