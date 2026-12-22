@@ -76,7 +76,7 @@ Every experiment has a loop file in `plan/loops/`: its pass limit is written dow
 |---|---|---|
 | `step-3-pair-cv.md` | Do Chaplin and Auto-AVSR together beat Chaplin alone on unseen phrases? | **Passed**: p1 58.6% → 66.0%, p2 67.0% → 78.5% of words right |
 | `step-3-pooled-tuning.md` | Does tuning on both people beat tuning on one, by 3+ points? | **Failed**: +0.8 points on average |
-| `step-3-pooled-pair.md` | Is one pooled pair at most 3 points worse than each person's own pair? | See the loop file (run on 2026-12-22) |
+| `step-3-pooled-pair.md` | Is one pooled pair at most 3 points worse than each person's own pair? | **Failed**: p1 -3.1, p2 -4.7 points; keep one pair per person |
 | `step-4-not-sure.md` | Does a new "not sure" rule do better? | **Failed** checks 1 and 2 |
 | `step-5-live-rule.md` (branch `live-rule`) | How does the live "sure" rule behave on the 568-command list? | Planned; limits not confirmed |
 
