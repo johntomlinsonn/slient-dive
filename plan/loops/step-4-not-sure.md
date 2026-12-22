@@ -44,6 +44,8 @@ If 1 or 2 fails, the result is "no better rule on this data". That is a result, 
 | # | What changed | Result | Evidence | Next |
 |---|---|---|---|---|
 | 0 | Limits agreed: right commands refused at most 2.0 points above today's rule for each person; false accepts across 70 negatives down by at least 10.0 points on average and not up for either person | Agreed by Ahan and Jack (told to Claude by Ahan, 2026-12-21), before any run | this commit holds the limits | Build, test and review the script, then run it |
+| 1 | First run of `not_sure.py` by the build step, before tests and review (a look, nothing changed after it). Apple M5 Pro 24 GB, CPU, 0.6 s, readings from `pooled.py` arm A | **Check 1 FAIL**: judged minus today, right refused +4.9 (p1) and -2.3 (p2), limit +2.0. **Check 2 FAIL**: false-accept drop +7.1 on average (p1 +10.0, p2 +4.3), limit +10.0, neither person rose. Check 3 PASS, 20 splits | `runs/not-sure-results.md` (not committed: `runs/` is git-ignored) | Tests and review, then an official run, which repeats this deterministic result |
+| 2 | Official run after 170 tests passed and a review found no bug that changes the outcome: `uv run python -m silent_dive.not_sure --out not-sure-official.md`, code committed first | see Result | `runs/not-sure-official.md` | Report |
 
 ## Result
 
