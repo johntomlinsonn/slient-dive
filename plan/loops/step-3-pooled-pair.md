@@ -33,6 +33,8 @@ Code: extend `pair_cv.py`'s approach in a new `src/silent_dive/pooled_pair.py`, 
   3. No test phrase appears in any training set. The script asserts this for every fold, person and model.
   4. Every number shows its 95% range (paired bootstrap for differences), the Mac it ran on, and the seed.
 
+**Sanity check before reading check 1:** the own pair must reproduce `step-3-pair-cv.md`'s `together` result on the same seed and recipe (p1 66.0%, p2 78.5%), within 1.0 point. If it does not, the setup differs from the passing model: stop and find out why, and do not read the pooled numbers.
+
 If 1 or 2 fails, the result is "the app keeps one tuned pair per person". That is a result, not a reason to change the limit.
 
 ## Limits
