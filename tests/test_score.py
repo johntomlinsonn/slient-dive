@@ -1,10 +1,11 @@
 import numpy as np
 import pytest
+import torch
 
 from silent_dive import score
 from silent_dive.clip import list_clips, save_clip
 from silent_dive.phrases import FOLDS, OFF_LIST
-from silent_dive.rank import LipRanker, pick_threshold
+from silent_dive.rank import LipRanker, pick_threshold, score_commands
 from silent_dive.ranker import NOT_SURE
 
 
@@ -82,3 +83,24 @@ def test_tuning_never_trains_on_a_test_phrase(tmp_path, monkeypatch):
     monkeypatch.setattr(tune, "READINGS", tmp_path / "out")
     clips = list_clips(tmp_path)
     assert len(tune.cross_validate("t", None, {}, clips, ("aloud", "mouthed"), Readers())) == len(clips) == 31
+
+
+@pytest.mark.parametrize("reading, sure", [("open map", True), ("", False)])
+def test_still_lips_are_never_a_command(reading, sure):
+    class Model:
+        def encode(self, crops):
+            return crops
+
+        def greedy(self, enc):
+            return reading
+
+        def log_probs(self, enc, texts):
+            scores = torch.tensor([{"open maps": -16.0, "go back": -20.0}.get(t, -13.0) for t in texts])
+            return scores, scores
+
+    class C:
+        def mouth(self):
+            return None
+
+    ranker = LipRanker(Model(), threshold=-8.0, commands=["go back", "open maps"])
+    assert ranker.rank(C()) == ([("open maps", -16.0), ("go back", -20.0)] if sure else NOT_SURE)

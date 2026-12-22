@@ -22,12 +22,13 @@ LOSE = 0.05  # share of right answers the threshold may refuse on the clips it i
 
 @torch.no_grad()
 def score_commands(model, crops: np.ndarray, commands: list[str]) -> tuple[list[tuple[str, float]], float]:
-    """(commands with scores, best first; score of the free reading)."""
+    """(commands with scores, best first; score of the free reading, infinite when the lips say nothing)."""
     enc = model.encode(crops)
     free = model.greedy(enc)
     decoder, ctc = model.log_probs(enc, [*commands, free or "a"])
     s = ((decoder + ctc) / 2).nan_to_num(neginf=-1e4).clamp(min=-1e4).tolist()
-    return sorted(zip(commands, s), key=lambda x: -x[1]), s[-1]
+    # Still lips read as nothing. Any stand-in text scores badly there, which would make a command look sure.
+    return sorted(zip(commands, s), key=lambda x: -x[1]), s[-1] if free else float("inf")
 
 
 def pick_threshold(right: list[float]) -> float:
