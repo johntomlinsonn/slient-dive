@@ -29,7 +29,7 @@ Already tuned before the second model was added? Run `uv run python -m silent_di
 
 ## Let it control your Mac
 
-Needs a tuned participant (below), [oMLX](https://github.com/jundot/omlx) and the model `lmstudio-community/Qwen3.8-27B-MLX-4bit` in LM Studio's model folder (16 GB of memory while it runs). Lips, planning and clicking all stay on this Mac.
+Needs a tuned participant (below), [oMLX](https://github.com/jundot/omlx) and the model `lmstudio-community/Qwen3.8-27B-MLX-4bit` in LM Studio's model folder (16 GB of memory while it runs). If `underlotus/Qwen3.8-27B-heretic-ara-oQ4e-mtp` is there too, it uses that: the same model, writing twice as fast. Lips, planning and clicking all stay on this Mac.
 
 1. In System Settings > Privacy & Security, turn on Terminal under Screen & System Audio Recording and Accessibility, then quit and reopen Terminal. macOS asks for the camera the first time you start it: allow it.
 2. Try it as a dry run, which only prints what it would do:
@@ -45,13 +45,28 @@ Hold **right Option** in any app, mouth a request, and let go. A box drops out o
 
 It knows over 500 commands: every installed app, common websites, shortcuts, volume and brightness (`src/silent_dive/actions.py` lists them). One it is sure of runs in under a second, in the app in front, with no AI involved. So bring the app you want to control to the front first: "close this tab" closes a tab there.
 
-When none fits, a local AI turns the reading into a real request and names the app and its shortcuts: "find a photo of my dog" opens Photos, presses Command-F and types "dog", in 2 to 5 seconds. It does this from the words alone (`src/silent_dive/recipe.py`), and types only once that app is in front.
+When none fits, a local AI turns the reading into a real request and works out the steps (`src/silent_dive/recipe.py`). It does not look at a picture: it gets the app's own menus, shortcuts, buttons and fields, so it can use an app it has never seen. It presses, types, looks at what changed, and goes on until it is done: about 3 seconds for a simple request, 5 when it has to look in between. It reads the app while you are still speaking. The first request in an app takes a few seconds more.
 
-If a request takes looking ("open the second message"), Freefall works in that app's window with your real mouse, at 4 to 8 seconds a step. The AI then checks on screen that it is really done.
+What worked is remembered in `runs/learned.json` (on this Mac, git-ignored; it holds the words you asked it to type). The same request then needs no AI. Cancel, and it forgets it.
 
-**Tap right Option to cancel**, at any moment, or hold it to say something else instead. Clicks and typing do not ask first. Only a request to send, delete, pay, call or quit an app does: Return for yes, Esc for no. A message or email is left as a draft for you to send. This goes by the words of the request, so watch the box, and close your password manager first: when no app fits, it sees the whole screen.
+Some apps list nothing (Spotify's window, games). There Freefall looks at the window and uses your real mouse, at 4 to 8 seconds a step.
+
+**Tap right Option to cancel**, at any moment, or hold it to say something else instead. Clicks and typing do not ask first. Sending, posting, deleting, paying, calling, logging out and quitting do, each one separately: Return for yes, Esc for no. It goes by the names of buttons and menus, the words of your request and the AI's own opinion, and a button with an odd name can slip through. So watch the box, and close your password manager first.
 
 The camera and its light stay on while the program runs, so filming starts at once. Pictures are only read while you hold the key.
+
+### How good is it?
+
+`tests/tasks/` holds 260 requests of many kinds, with the answers that count as right. This scores the AI on them without touching any app:
+
+```bash
+uv run python -m silent_dive.tasks --menus
+```
+```bash
+uv run python -m silent_dive.tasks --wrong
+```
+
+SCORES
 
 ## Find out how well it reads you
 

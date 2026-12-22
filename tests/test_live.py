@@ -88,7 +88,7 @@ def test_the_quickest_way_and_only_what_cannot_be_undone_asks(monkeypatch, notes
     asks, done, freefall = [], [], Freefall()
     monkeypatch.setattr(live.recipe, "plan", lambda *_, **k: steps)
     monkeypatch.setattr(live.recipe, "open_it", lambda what: done.append("steps"))
-    panel = NS(ask=lambda title, cancelled: asks.append(title) or yes, front=lambda: "Notes",
+    panel = NS(ask=lambda title, cancelled: asks.append(title) or yes, front=lambda: Path("/A/Notes.app"),
                press=lambda *_: done.append("key"), read=lambda *_, **k: {},
                act=lambda *_, **k: done.append("steps"))
     with ThreadPoolExecutor(1) as pool:
@@ -107,7 +107,7 @@ def test_cancel_while_working_frees_the_user_and_forgets_what_was_learned(monkey
     notes.keep("make a new note", "Notes", ["press cmd+n"])
     going, freefall = threading.Event(), Freefall()
     monkeypatch.setattr(live.recipe, "work", lambda *_: going.wait(5) and Result("done"))
-    panel = NS(front=lambda: "Notes", read=lambda *_, **k: {})
+    panel = NS(front=lambda: Path("/A/Notes.app"), read=lambda *_, **k: {})
     with ThreadPoolExecutor(1) as pool:
         do = live.doer(panel, freefall, None, True, lambda: True, pool, notes)
         assert do("make a new note", lambda words: None) == ("cancelled", "")
@@ -179,7 +179,7 @@ def app(monkeypatch, notes):
                 provider="p", env={}, chat=lambda *_: "", held=lambda: next(log.held), presses=0, ready=lambda: None,
                 read=lambda *_, **k: {},
                 ask=lambda *a, **k: True, show=lambda state, title, text: log.shown.append((state, title)),
-                press=lambda *keys: log.pressed.append(keys), front=lambda: "Notes")
+                press=lambda *keys: log.pressed.append(keys), front=lambda: Path("/A/Notes.app"))
 
         def __exit__(self, *_):
             log.closed.append(self.name)

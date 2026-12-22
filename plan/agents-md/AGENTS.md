@@ -42,6 +42,8 @@ Add one line each, with the source. Fix or remove lines that turn out to be wron
 - Freefall lists buttons by name for the planner only with `--target-app`, which also sends that app's window alone and refuses to leave the app. The app needs an open window. (`server/session.py`, 2026-12-21)
 - Freefall's client takes a hand on the mouse as "the user takes over" and stops, even right after the user clicked its own confirmation. `live.py` turns both off (`--confirmations off --interrupt-on-input no`); shell text such as `sudo` is still refused. (Jack's session and `tests/test_act.py`, which runs the real gate, 2026-12-21)
 - Freefall refuses drive mode to outside clients unless `FREEFALL_DRIVE_ALLOWED=1`. (`server/session.py`, commit `67d3757`)
+- A Mac app's menus and controls read through Accessibility (0.1 to 0.6 s) beat a screenshot for planning: exact names, no missed clicks. Some apps list nothing (Spotify's window), so keep the screenshot way. (28 apps, 2026-12-21)
+- `kill` on a Python run that started an oMLX server leaves the server alive with its 16 GB: stop that process too. (seen 2026-12-21)
 - Small local planners are not good enough for requests of several steps: Qwen2.5-VL-7B and Qwen3-VL-8B repeated themselves and missed buttons. Qwen3.8 27B did 8 of 8 sensibly in 2 to 8 s. (one drawn screen, M5 Pro, 2026-12-21)
 - A window started from a background process gets no keyboard focus, except a non-activating `NSPanel`: it takes the keys while the user's app stays in front. (`panel.swift`, 2026-12-21)
 - A lip reader picking from 530 commands beats a local AI guessing from its free reading: 37 of 50 right against 20 to 24 of 60. Use the AI only when no command fits. (`intent.py`, p1 held out, 2026-12-21)

@@ -108,6 +108,10 @@ Brackets are 95% ranges, so gaps of a few points mean little.
   failed "make a new note", "find a photo of my dog" and "draft a message"). Freefall is only for what takes looking: it gets
   one app's window, and a judge that sees it. Tried in dry runs and with real keys in a test window.
 
+- Later that evening `recipe.py` was rewritten (branch `computer-use`): the AI gets the front app's own menus, buttons and
+  fields as text, works in rounds, and looks again after each. Every risky step asks on its own. Scored on
+  `tests/tasks/` (`silent_dive.tasks`) and clicked for real only in a throwaway practice app. Not yet used by lips.
+
 ## Differences we know about
 
 1. **p2 has no helper model.** p2 was tuned before commit 94f911e, which added it.

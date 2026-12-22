@@ -584,6 +584,14 @@ func click(_ element: AXUIElement, count: Int, in path: String) -> String {
 
 func set(_ element: AXUIElement, to text: String, in path: String) -> String {
     let n = Node(element)
+    if n.kind == "slider" {  // "80" is 80 on a slider to 100, and 80 percent of one to 1
+        guard var x = Double(text.trimmingCharacters(in: CharacterSet(charactersIn: "% "))),
+              let high = (attribute(element, "AXMaxValue") as? NSNumber)?.doubleValue else { return "gone" }
+        let low = (attribute(element, "AXMinValue") as? NSNumber)?.doubleValue ?? 0
+        if x > high || text.contains("%") { x = low + (high - low) * min(x, 100) / 100 }
+        let done = AXUIElementSetAttributeValue(element, "AXValue" as CFString, max(low, x) as CFNumber)
+        return done == .success ? "ok" : "gone"
+    }
     guard ["field", "area"].contains(n.kind), !n.secure else { return "gone" }
     AXUIElementSetAttributeValue(element, "AXFocused" as CFString, kCFBooleanTrue)
     func took() -> Bool { attribute(element, "AXValue") as? String == text }

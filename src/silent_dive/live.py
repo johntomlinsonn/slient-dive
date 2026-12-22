@@ -107,7 +107,8 @@ class Eyes:
 
     def _read(self) -> None:
         try:
-            recipe.warm(*recipe.look_at(self.panel), self.chat)
+            here, state = recipe.look_at(self.panel)
+            recipe.warm(here.stem, state, self.chat)
         except (OSError, RuntimeError, ValueError) as e:  # it only saves time
             print(f"Not read in advance: {e}", flush=True)
 
@@ -120,7 +121,7 @@ def doer(panel, freefall, chat, acting, cancelled, pool, learned):
         action = actions.find(request)
         if action and action.kind == "say":
             return "done", actions.do(action, panel.press)
-        front, state = recipe.look_at(panel, cancelled)
+        here, state = recipe.look_at(panel, cancelled)
         if action and recipe.fits(action, request, state):
             if acting and actions.needs_yes(request) and not ask(f"{request[:1].upper()}{request[1:]}?"):
                 return "cancelled", ""
@@ -128,16 +129,16 @@ def doer(panel, freefall, chat, acting, cancelled, pool, learned):
 
         think("Working out the steps")
         if acting:
-            job = pool.submit(recipe.work, request, front, state, panel, chat, think, cancelled, ask, learned)
+            job = pool.submit(recipe.work, request, here, state, panel, chat, think, cancelled, ask, learned)
         else:
-            job = pool.submit(recipe.plan, request, front, state, chat)
+            job = pool.submit(recipe.plan, request, here, state, chat)
         if not finished(job, cancelled):
-            learned.forget(request, front)  # not what they wanted
+            learned.forget(request, here.stem)  # not what they wanted
             return "cancelled", ""
         got = job.result()
         if not acting and not got.look:
             steps = ", then ".join(recipe.shown(step, state) for step in got.steps)
-            return "done", f"Would do: {got.app.stem if got.app else front}: {steps or 'open it and go on there'}"
+            return "done", f"Would do: {(got.app or here).stem}: {steps or 'open it and go on there'}"
         if acting and got.status != "look":
             return got.status, got.said
         if acting and actions.needs_yes(request) and not ask(f"{request[:1].upper()}{request[1:]}?"):
