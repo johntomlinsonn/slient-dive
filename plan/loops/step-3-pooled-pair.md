@@ -2,7 +2,7 @@
 
 - **Plan step:** 3 (tuning), preparing Part 2
 - **Owner:** Ahan, with Claude
-- **Status:** ready to run. Limit chosen by Ahan on 2026-12-21 and confirmed by Jack on 2026-12-22 (reported by Ahan), both before any run.
+- **Status:** running. Limit chosen by Ahan on 2026-12-21 and confirmed by Jack on 2026-12-22 (reported by Ahan), both before any run.
 
 ## Goal
 
@@ -54,6 +54,8 @@ If 1 or 2 fails, the result is "the app keeps one tuned pair per person". That i
 | # | What changed | Result | Evidence | Next |
 |---|---|---|---|---|
 | 0 | Limit chosen: pooled pair at most 3.0 points below own pair, per person; top 3 not lower | Chosen by Ahan, then confirmed by Jack (told to Claude by Ahan, 2026-12-22), before any run | commits `bd99365`, `98d0e8f` hold the limit | Write the script and smoke-run it |
+| 1 | Smoke run, `--reuse-own --smoke` (1 fold, 2 epochs, 4 phrases): proves the pipeline runs | Ran in 0.6 min; all checks produced, 6 of 6 training sets checked. Numbers mean nothing | `runs/smoke/pooled-pair-results.md` (git-ignored) | Full run |
+| 2 | Full run, `caffeinate -i uv run python -m silent_dive.pooled_pair --reuse-own`, seed 0, 8 epochs, Apple M5 Pro 24 GB, on power. Started 2026-12-22 00:08 | Running | log `runs/pooled-pair.log` (git-ignored) | Read the sanity check first, then checks 1 to 3 |
 
 ## Result
 
