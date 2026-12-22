@@ -2,7 +2,7 @@
 
 Hold a key, mouth a command without making a sound, and an AI agent does it on your Mac.
 
-**Status:** planning. No product code exists yet. This plan merges `jacks-plan` and `ahans-plan` (both in git history).
+**Status:** the MVP runs, and `silent_dive.live` acts on the Mac. What to improve next is in [Part 3](#part-3-improve-each-part-of-the-workflow). This plan merges `jacks-plan` and `ahans-plan` (both in git history).
 **Current goal:** an MVP that answers one question: *can an open lip-reading model understand our silent commands well enough to be useful?*
 
 **Honest limits we plan around:** a camera sees only visible movement; it does not measure speech muscles or read thoughts. Some sounds look the same on the lips (p, b, m), so some ambiguity is permanent. How subtle mouthing can be is something we measure, not promise.
@@ -126,11 +126,140 @@ Outline only. Write details once the MVP has real numbers.
 | 8. Fork Freefall | Add camera input beside its audio input, with the same hotkey and safety checks | Freefall's own tests still pass, and risky actions still ask |
 | 9. Ask when unsure | Numbered choices to press or say out loud | Unsure commands never run without a choice |
 | 10. Local planner | Compare local models on multi-step tasks, with cloud as a fallback | Success rate and time measured on a fixed task list |
-| 11. Learn from corrections | Save corrections and retune | A new model replaces the old one only if it scores better on held-back phrases |
+| 11. Learn from corrections (started, see [Part 3](#10-learning-from-use-started)) | Save corrections and retune | A new model replaces the old one only if it scores better on held-back phrases |
 | 12. First-run setup | Turn the recorder into onboarding | A new user finishes without help |
 | 13. Release | Install guide, privacy page, weight downloads, measured results in the README | Licence question below is settled |
 
 **Later ideas:** dictation, Windows support, webcam gaze tracking, always-on mode, and a second camera. For two cameras, combine each camera's scores instead of stitching the video together.
+
+---
+
+# Part 3: improve each part of the workflow
+
+From the audit of 2026-12-22. It used the held-out readings of both people (50 mouthed commands each, one evening) and three live sessions run as `p2` on Jack's Mac (144 key presses, 121 of them real requests, second lip reader missing). The logs do not hold what was really meant, so how a live request ended is a judgement: at most 66 of the 121 (55%) did what was asked.
+
+**Weakest part: reading free requests**, meaning anything that is not on the command list. 94 of the 116 live readings were not a sure command. Picking a known command already works well.
+
+## Order of work
+
+Best expected gain first. The order is a judgement, not a measurement.
+
+| # | Do | Why | Done when |
+|---|---|---|---|
+| 1 | Collect real requests: live sessions with `--save-takes`, then `browse review` | Free reading has only seen 60 short phrases per person, none over 5 words | About 50 reviewed takes per person (a starting guess) |
+| 2 | Tune on them, with the second lip reader for both people | `p1` gained 15.7 points going from half to all of their phrases. The second reader took `p2` from 67% to 78.5% | The new model beats the old one on held-back phrases, by a limit set before the run |
+| 3 | Make a test set of longer, real requests that is never trained on | Today's scores come from short commands, so they do not show the weakest part | One command prints words right and requests right for that set |
+| 4 | Decide better when unsure | At least 13 live requests did something else | Fewer wrong actions on saved takes, with no fewer right ones, for both people |
+| 5 | Fix Freefall's clicking, or drop it | 0 of 5 live runs worked | 8 of 10 fixed practice tasks work, or it is removed |
+| 6 | Make unsure requests faster | 6 to 7 s when the AI has to plan, against 0.5 s when sure | Half of the planned requests start acting within 4 s |
+
+The limits in rows 4 to 6 are proposals. Jack and Ahan confirm or change them **before** each run. Each row gets its own [loop](loops/README.md).
+
+## Every stage, and what we can do
+
+Classes: **weakest**, **hurting** (makes results worse), **needs ideas**, **small fix**, **holding up**. Gains are unknown unless a number is given.
+
+### 1. Key press and filming: small fix
+
+*Measured:* 17 of 144 key presses were under 0.5 s and refused; 5 more showed no words.
+
+- Count how many of the short ones were real one-word commands, then lower the limit or pad the clip if they can be read.
+- Ask the live camera for the size and frame rate of the training clips (1280x720, 30 a second). Today it takes the camera's default; whether that differs is not measured.
+- Say in the box why a take failed: too short, too dark, face too far away or turned.
+- Record in more conditions: daylight, dim light, glasses, laptop on the lap, another day.
+
+### 2. Face tracking and mouth crop: holding up
+
+*Measured:* about 4 ms a frame of the 33 ms available, on a public clip (M5 Pro). Not measured on the live camera.
+
+- Log the share of frames with a face in live takes; `--save-takes` now stores it.
+- Try head turns and distance on purpose, and warn before reading when they are too large.
+
+### 3. Lip reading, free requests: weakest
+
+*Measured on unseen phrases:* 66% of words right for `p1` and 78.5% for `p2` with both readers. With the main reader alone the whole phrase was exactly right in 15 of 50 and 16 of 50.
+
+- More and longer training phrases, from live takes first, then a recorded set of real requests with names of apps, sites and people.
+- A second and third sitting on other days, so tuning does not fit one evening.
+- Give the reader words it should expect: app names, open windows, contacts and recent requests, as a bias in the search. The biased score must not make up words that were not mouthed.
+- Try a stronger language model in the search, or let one re-rank the reader's best 10 readings instead of rewriting the first.
+- Try other tuning settings: more passes, more of the model, stronger changes to speed and crop. Same folds, limit set first.
+- Make many readings of each take (small shifts of crop and speed) and combine them.
+- Try newer open lip-reading models when their weights and licence allow it.
+- Not worth more time now: tuning on both people together (+0.8 points, and worse for the pair) and the small landmark model (32% right).
+
+### 4. Picking a known command: holding up
+
+*Measured on unseen phrases, whole decision:* 40 of 45 for `p1` and 42 of 45 for `p2`, leaving out 5 phrases that were made to look alike.
+
+- Set each person's "sure" limit on the full live list. It was set on 100 commands, and the live list has over 600: run [step-5-live-rule](loops/step-5-live-rule.md).
+- Add short forms ("pause", "close", "skip") as names of commands that exist, then check that misreads do not rise.
+- Rename or drop commands that look the same on the lips. Scroll, page and tab commands were mixed up most.
+- Put commands that fit the app in front first, and those used often.
+- Do not add more commands for now: a longer list is misread more often.
+
+### 5. Guessing when unsure: hurting
+
+*Measured:* phrases that are on no list still led to an action in 7 of 10 (`p1`) and 8 of 10 (`p2`).
+
+- Trust the command list's own first choice more. On saved takes it raised `p2` from 10 to 23 right of 39 and did nothing for `p1`, so test it on real requests first.
+- Tell the AI how sure the lip reader is of each command, the names on the screen, and that the last request was cancelled. Today it gets the best 5 commands without scores, the app in front and the last requests.
+- Do nothing, and say so, when the reading and the guess share almost no words.
+- Treat a repeat of a request within a minute as a sign that the last guess was wrong, and do not guess it again.
+- Decide together: show 2 or 3 choices when unsure, as this plan says, or keep acting at once, as the live program does now. Count both ways on the same takes.
+
+### 6. Running known commands: holding up
+
+*Measured:* about 0.5 s when sure, 2.5 s when not.
+
+- Check afterwards that it worked (tab closed, app opened) and say so when it did not.
+- Offer undo for the last action where the app has one.
+
+### 7. AI planning: holding up, but slow
+
+*Measured:* 49 of 60 unseen practice tasks right given the correct words; 6 to 7 s live.
+
+- Start planning on the likely reading while the second one finishes, and drop the plan if they differ. Nothing runs before the reading is final.
+- Send only the menus and controls that fit the request.
+- Compare the AI choices (local, Codex, Claude Code) on the same 60 tasks for right answers and time.
+- Turn each failed live request into a practice task, so the same fault is caught next time.
+- Try the fixes made after the live sessions (empty steps, retyping, pasting code) in a real session. They have only been tested by programs.
+
+### 8. Freefall, clicking by looking at the screen: hurting
+
+*Measured:* 0 of 5 live runs worked; 4 failed and 1 was cancelled.
+
+- Move the notch box out of its way while it clicks: it blocked at least one click.
+- Do not hold it inside one app when the request needs another.
+- Stop much sooner than today's 2 minutes, and say what it could not do.
+- If 10 fixed practice tasks still fail, remove it and say "I cannot do that in this app".
+
+### 9. Box, cancelling and safety: holding up
+
+*Measured:* 26 of 121 requests ended by cancelling, usually after a wrong reading, so cancelling works and is needed. Not measured: how often a risky button with an odd name slips through.
+
+- Leave a moment to cancel before an unsure request starts. Today it starts as soon as it is shown.
+- Build a list of risky buttons in common apps, and test that each one asks.
+- Let the user fix a wrong reading in the box. That is a correction to learn from.
+
+### 10. Learning from use: started
+
+*Built:* `live --save-takes`, `browse review`, and a tuning recipe that uses reviewed takes only if they help ([step-11-live-takes](loops/step-11-live-takes.md)). Not yet tried in a real session.
+
+- Make reviewing quicker: review right after a session, and offer the closest readings to pick from.
+- Keep corrections as text too, so a phrase that is often misread the same way can be repaired.
+- Suggest retuning after every 50 new takes, and keep the old model to go back to.
+- Delete takes after a time the owner sets.
+
+### 11. Our tests: needs ideas
+
+*Measured:* scores cover 50 short commands per person.
+
+- Test whole requests: was the right thing done, not only were the words right.
+- Log for every live request what was meant, what was done and how long it took, so a session gives a score.
+- Finish the 20 logged live attempts per person of Step 5.
+- Add people beyond the two of us, each with their own yes and on their own Mac.
+- Keep near-copies of a phrase on the same side of the split. Today only exact copies are.
 
 ---
 
@@ -166,6 +295,6 @@ Work goes on feature branches and pull requests; the other person reviews before
 # Open questions
 
 1. **Weight licences.** The code is open, but the weights were trained on research datasets. The LRS2 dataset is limited to non-commercial academic research, and Chaplin's model page lists no licence. Settle this before Step 13.
-2. **Speed on our Macs.** Nothing has been run yet. Step 2 answers it.
+2. **Speed on our Macs.** Answered: about 0.5 s for a sure command, 6 to 7 s when the AI has to plan (M5 Pro, 2026-12-22).
 3. **Other people.** Two people is a first check, not evidence that it works for anyone else.
 4. **Who is A and who is B.** See Who does what in the MVP.
