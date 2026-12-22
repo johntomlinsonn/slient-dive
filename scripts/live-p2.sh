@@ -4,6 +4,9 @@
 #   scripts/live-p2.sh             known commands only (shortcuts, apps, pages, volume), no planner model
 #   scripts/live-p2.sh --planner   full computer use: the planner types and moves the mouse (needs oMLX + Qwen, ~16 GB)
 #
+# Both use the opt-in command set too (--more-commands: pause music, desktops, settings, more sites and shortcuts).
+# Set FEWER=1 for the default list only.
+#
 # Hold right Option, mouth a request, let go. Tap right Option to cancel. Ctrl-C quits.
 # Only what cannot be undone (and quitting an app) asks first.
 set -euo pipefail
@@ -35,6 +38,7 @@ if (( planner )); then
 else
   args=(--act --no-planner)
 fi
+[[ ${FEWER:-0} == 1 ]] || args+=(--more-commands)
 
 echo "ACTING FOR REAL as $who: actions happen in the app in front of you."
 echo "Needs Terminal allowed under Accessibility (and Screen Recording for --planner) in System Settings > Privacy & Security."

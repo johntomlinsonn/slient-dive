@@ -145,6 +145,54 @@ PLACES = {
     "airdrop": Path("/System/Library/CoreServices/Finder.app/Contents/Applications/AirDrop.app"),
     "icloud drive": Path.home() / "Library/Mobile Documents/com~apple~CloudDocs",
 }
+# Opt-in (live.py --more-commands): more for the lip reader to choose from. A longer list misreads more, so this is
+# not the default until scoring on recorded clips shows what it costs. find() knows all of it either way.
+EXTRA_KEYS = {
+    "cmd+shift+5": ["open the screenshot tools", "show the screenshot tools"],
+    "cmd+,": ["open the app settings", "open this app's settings", "open preferences"],
+    "cmd+option+escape": ["open force quit", "show the force quit window"],
+    "cmd+b": ["make it bold", "make that bold"],
+    "cmd+i": ["make it italic", "make that italic"],
+    "cmd+u": ["underline that", "underline it"],
+    "cmd+d": ["add a bookmark", "bookmark it"],
+    "cmd+y": ["show my history", "open my history"],
+    "cmd+g": ["find the next one", "find next"],
+    "cmd+shift+g": ["find the previous one", "find previous"],
+    "cmd+left": ["go to the start of the line", "start of the line"],
+    "cmd+right": ["go to the end of the line", "end of the line"],
+    "option+left": ["go back a word", "move back a word"],
+    "option+right": ["go forward a word", "move forward a word"],
+    "cmd+shift+r": ["hard refresh", "hard reload the page"],
+    "cmd+option+i": ["open the developer tools", "open dev tools"],
+    "cmd+option+d": ["hide the dock", "show the dock"],
+    "cmd+option+m": ["minimize all windows", "minimize everything"],
+    "ctrl+down": ["show this app's windows", "show the app windows"],
+    "ctrl+right": ["go to the next desktop", "next desktop"],
+    "ctrl+left": ["go to the previous desktop", "previous desktop"],
+    "tab": ["press tab", "next field"],
+    "shift+tab": ["previous field", "go back a field"],
+    "cmd+shift+]": ["move to the next tab"],
+    "cmd+shift+[": ["move to the previous tab"],
+    "cmd+9": ["go to the final tab", "jump to the final tab"],
+}
+EXTRA_MEDIA = {  # play is one key: it pauses what plays and plays what is paused
+    "play": ["pause music", "pause the song", "pause the video", "play the video", "resume the music", "resume music",
+             "keep playing"],
+    "next": ["skip song", "skip to the next song", "next track"],
+    "previous": ["go back a song", "previous track", "play that song again"],
+    "louder": ["turn it up", "louder please"],
+    "quieter": ["turn it down", "quieter please"],
+    "mute": ["unmute the sound", "unmute", "be quiet"],
+    "brighter": ["make the screen brighter", "brighter screen"],
+    "dimmer": ["make the screen darker", "dim the screen"],
+}
+EXTRA_SITES = {
+    "spotify": "open.spotify.com", "notion": "notion.so", "figma": "figma.com", "discord": "discord.com/app",
+    "whatsapp": "web.whatsapp.com", "google translate": "translate.google.com", "google sheets": "sheets.google.com",
+    "google slides": "slides.google.com", "hacker news": "news.ycombinator.com", "stack overflow": "stackoverflow.com",
+    "pinterest": "pinterest.com", "outlook": "outlook.office.com", "apple music": "music.apple.com",
+    "the news": "news.google.com", "google photos": "photos.google.com",
+}
 LOOKUPS = {  # site -> the link its search words go on the end of
     "google": "https://www.google.com/search?q=",
     "youtube": "https://www.youtube.com/results?search_query=",
@@ -245,6 +293,29 @@ def _more() -> dict[str, Action]:
     return table | dict.fromkeys(battery, Action("say", "battery", ""))
 
 
+@functools.cache
+def _extra() -> dict[str, Action]:
+    """The opt-in set: new commands, plus what only find() knew, offered to the lip reader in a few longer ways each
+    (single words such as "wifi" are too short to read from lips)."""
+    known = _table() | _more()
+    table = {}
+    for name, url in EXTRA_SITES.items():
+        action = Action("open", f"https://{url}", f"Opened {name}")
+        table |= {say.format(name): action for say in ("go to {}", "open {}")}
+    for kind, group in (("keys", EXTRA_KEYS), ("media", EXTRA_MEDIA)):
+        for value, says in group.items():
+            table |= dict.fromkeys(says, Action(kind, value, says[0].capitalize()))
+    for names in SETTINGS.values():
+        table[f"open {names[0]} settings"] = known[f"open {names[0]} settings"]
+    for name in PLACES:
+        table[f"open {name}"] = known[f"open {name}"]
+    for says in MORE_KEYS.values():
+        table |= {say: known[say] for say in says[:3] if len(say.split()) > 1}
+    for say in ("how much battery is left", "what's my battery", "what day is it today"):
+        table[say] = known[say]
+    return {say: action for say, action in table.items() if say not in _table()}
+
+
 def _number(words: str) -> float | None:
     """"eighty", "one hundred and five" or "1,000" as a number; None for anything else."""
     words = re.sub(r"(?<=\d),(?=\d{3})", "", words.strip())
@@ -325,8 +396,9 @@ def _search(text: str) -> Action | None:
     return None
 
 
-def vocabulary() -> list[str]:
-    return [p for p in dict.fromkeys([*ALLOWED, *_table()]) if p not in TRICKS]
+def vocabulary(more: bool = False) -> list[str]:
+    """What the lip reader picks from. more: add the opt-in set (_extra)."""
+    return [p for p in dict.fromkeys([*ALLOWED, *_table(), *(_extra() if more else [])]) if p not in TRICKS]
 
 
 def find(request: str) -> Action | None:
@@ -340,7 +412,7 @@ def find(request: str) -> Action | None:
         return Action("say", "sum", answer)
     text = " ".join(re.sub(r"[^\w' .+&-]", " ", request.lower()).split()).rstrip(".")
     short = re.sub(r"^(?:open|launch|switch to|go to|bring up)(?: up)? (?:(?:the|my|a|an) )?(.+?)(?: app)?$", r"open \1", text)
-    for table in (_table(), _more()):  # in this order, so what was found before is found the same
+    for table in (_table(), _more(), _extra()):  # in this order, so what was found before is found the same
         if action := table.get(text) or table.get(short):
             return action
     if answer := _day(text.replace("’", "'")):

@@ -1,6 +1,6 @@
 """Hold right Option in any app, mouth a request, let go: it happens. Press the key again to cancel. Ctrl-C quits.
 
-    uv run python -m silent_dive.live --participant p1 [--act] [--replay VIDEO]
+    uv run python -m silent_dive.live --participant p1 [--act] [--more-commands] [--replay VIDEO]
 
 Without --act it only shows what it would do. --replay reads one saved video instead of the camera, never acting.
 """
@@ -203,6 +203,8 @@ def main() -> None:
     ap.add_argument("--replay", type=Path, metavar="VIDEO", help="read this video once instead of the camera")
     ap.add_argument("--no-planner", action="store_true",
                     help="no local model and no Freefall: only known commands run, anything else is refused")
+    ap.add_argument("--more-commands", action="store_true",
+                    help="let the lips pick from the opt-in set too (actions.EXTRA_*): more commands, more misreads")
     a = ap.parse_args()
     if not re.fullmatch(r"[\w-]+", a.participant):  # it names folders and files
         raise SystemExit("participant: letters, digits, - and _ only")
@@ -226,7 +228,7 @@ def main() -> None:
         if not a.no_planner:
             act.check_ready(mode)  # before the models, which take most of a minute to load
         ranker, helper = load_reader(a.participant)
-        ranker.commands = actions.vocabulary()
+        ranker.commands = actions.vocabulary(a.more_commands)
         # The key first: it fails at once without permission, and the models take most of a minute.
         with (TalkKey() if take is None else nullcontext() as key, Panel() as panel,
               (NoPlanner() if a.no_planner else Planner()) as planner,
