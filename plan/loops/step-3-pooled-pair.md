@@ -1,0 +1,56 @@
+# Loop: one pooled pair of models for both people
+
+- **Plan step:** 3 (tuning), preparing Part 2
+- **Owner:** Ahan, with Claude
+- **Status:** planned. Limit chosen by Ahan on 2026-12-21, before any run. **Waiting for Jack to confirm the limit.** Nothing runs until he does.
+
+## Goal
+
+Find out whether one pair of models (Chaplin and Auto-AVSR, read together as `pair.read_together`), tuned on both people's takes, reads each person's unseen phrases no more than 3.0 points worse than that person's own tuned pair, so the live app can use one model for both people.
+
+## Why
+
+`step-3-pooled-tuning.md` asked whether pooling makes Chaplin **better** (limit +3.0) and it did not: +0.8 on average (p1 -1.6, p2 +3.1). That run was not designed to show pooling is **not worse**, so it cannot be reused for that claim. `step-3-pair-cv.md` showed the own-person pair beats Chaplin alone (p1 66.0%, p2 78.5%), and the app reads with the pair, so the pair is what a pooled model has to match.
+
+## Method
+
+Same five phrase folds for both people (`phrase_fold`), as in `pooled.py` and `pair_cv.py`. For each fold `k`:
+
+1. **Own pair**, per person: Chaplin and Auto-AVSR each tuned on that person's takes of the other four folds. This repeats `pair_cv.py`'s `together` reading.
+2. **Pooled pair**, once per fold: Chaplin and Auto-AVSR each tuned on **both** people's takes of the other four folds.
+3. Read each person's mouthed takes of fold `k` with their own pair and with the pooled pair.
+
+A phrase is never on both sides: everything trained on folds other than `k` is tested only on fold `k`, for both people. Training clips: aloud and mouthed, the `tune.py` recipe, 8 epochs.
+
+Code: extend `pair_cv.py`'s approach in a new `src/silent_dive/pooled_pair.py`, reusing `pooled.split` and `pooled.check_split`.
+
+## Check
+
+- **Command:** `uv run python -m silent_dive.pooled_pair` (writes `runs/pooled-pair-results.md`)
+- **Passes when:** all of these hold, as written in the results file.
+  1. For **each** person, the pooled pair's words right is **no more than 3.0 points below** their own pair's, on the same clips.
+  2. For each person, the right command in the top 3 of the command list does not drop.
+  3. No test phrase appears in any training set. The script asserts this for every fold, person and model.
+  4. Every number shows its 95% range (paired bootstrap for differences), the Mac it ran on, and the seed.
+
+If 1 or 2 fails, the result is "the app keeps one tuned pair per person". That is a result, not a reason to change the limit.
+
+## Limits
+
+- **Files it may change:** new `src/silent_dive/pooled_pair.py` and `tests/test_pooled_pair.py` only. It imports from `pair.py`, `pair_cv.py`, `pooled.py`, `tune.py`, `score.py` and `clip.py` and does not edit them.
+- **Most attempts:** 3. Stop earlier if the same failure happens twice, and leave a message in [comms](../comms/README.md).
+- **Needs a person for:** Jack confirming the 3.0-point limit before the run; Jack's yes to using his takes (given for `step-3-pooled-tuning.md`, to be re-confirmed for this model). The pooled models contain both faces: they stay in `runs/`, are deleted after reading, and are never shared or published.
+- **The point estimate decides, not the range.** With one seed and 50 phrases per person, ranges will be wide; a pass says "no loss larger than 3 points was seen", not "no loss". Say so in the result.
+- **More data is mixed up with more training steps.** The pooled pair trains on about twice the clips for the same 8 epochs. Say so in the result.
+- **Run it with `caffeinate -i`, on power.** Expect well over an hour: two pairs per fold instead of one. Save readings per fold so `--resume` can continue after a crash.
+- **Smoke run first:** `--smoke` (1 fold, 2 epochs, a few clips) proves it runs; its numbers mean nothing.
+
+## Attempts
+
+| # | What changed | Result | Evidence | Next |
+|---|---|---|---|---|
+| 0 | Limit chosen: pooled pair at most 3.0 points below own pair, per person; top 3 not lower | Chosen by Ahan, before any code or run. Jack: not yet confirmed | this file | Jack confirms, then write the script and smoke-run it |
+
+## Result
+
+Not run yet.
