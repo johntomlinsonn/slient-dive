@@ -59,8 +59,8 @@ If 1 fails, the result is "no gain from the second model on this data". That is 
 | Together | **66.0%** (54.5 to 75.8) | **78.5%** (70.2 to 86.3) |
 
 - **Check 1 passes:** +9.4 points on average (95% range +4.3 to +14.9). p2's gain is +11.5 (+6.7 to +17.2). p1's is +7.3 (-1.6 to +17.3), so for p1 alone a gain of zero is not ruled out.
-- **Sanity checks held:** Chaplin alone equals pooled arm A (58.6% and 67.0%), and the p1 row reproduces the earlier 66.0% for the pair.
-- **Auto-AVSR alone beats Chaplin alone** for both people (+3.7 and +6.3). Chaplin is the main model in the app; that choice may be worth revisiting.
+- **Sanity checks held:** Chaplin alone equals pooled arm A (58.6% and 67.0%), and the p1 row reproduces the earlier 66.0% for the pair. The p1 half is a repeat on the same takes, folds and recipe as the earlier +7.3, which was published before the limit was agreed, so it is not independent confirmation. The new evidence is p2's +11.5.
+- **Auto-AVSR alone scored higher than Chaplin alone** for both people (p1 +3.7, range -6.4 to +14.3; p2 +6.3, range -1.1 to +13.1), but both ranges include zero (paired bootstrap on the saved readings). Chaplin is the main model in the app; whether to change it needs more data.
 - **Against the 75% goal:** p2's pair reading is 78.5%, but its range (70.2 to 86.3) crosses 75%. p1's is 66.0% and does not reach it. Per person, as the plan asks.
 - **Picking from the command list did not improve:** right first is 84% against 82% (p1) and 88% against 88% (p2); top 3 is unchanged. The gain is in free reading.
 - **Speed:** the pair took a median 1.3 to 1.4 s per clip against 0.7 to 0.8 s for Chaplin alone, measured while the GPU was often training. Not a clean figure for the time from key release.
