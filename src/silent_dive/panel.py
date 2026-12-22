@@ -1,5 +1,6 @@
 """The box in the notch (panel.swift): what is being thought and done, and a yes or no before anything that cannot be undone."""
 
+import base64
 import json
 import queue
 import shutil
@@ -106,6 +107,39 @@ class Panel:
     def set_text(self, app: Path, n: int, text: str, cancelled: Callable[[], bool] = lambda: False) -> None:
         """Replace the text of field n of the last read."""
         self._operate(app, "set", cancelled, n=n, text=text)
+
+    def shot(self, app: Path, cancelled: Callable[[], bool] = lambda: False) -> bytes:
+        """A JPEG of the app's front window only, b"" when cancelled. The pointing calls below are over this picture."""
+        answer = self._request(cancelled, state="shot", app=str(app))
+        if answer == "denied":
+            raise RuntimeError("macOS has not allowed Screen Recording. Allow it for your terminal in System Settings > "
+                               "Privacy & Security > Screen Recording, then start again")
+        if answer == "away":
+            raise RuntimeError(f"{app.stem} has no window on screen, so there is nothing to look at")
+        if answer == "late":
+            raise RuntimeError(f"The picture of {app.stem} took too long")
+        return base64.b64decode(answer)
+
+    def under(self, app: Path, x: int, y: int, cancelled: Callable[[], bool] = lambda: False) -> dict:
+        """{"role", "name"} of what is at x, y (0 to 1000 over the last shot), {} when unknown. Does nothing to the app."""
+        answer = self._operate(app, "under", cancelled, x=x, y=y)
+        return json.loads(answer) if answer else {}
+
+    def at(self, app: Path, x: int, y: int, count: int = 1, cancelled: Callable[[], bool] = lambda: False) -> None:
+        """Click that point of the last shot; count 2 is a double click."""
+        self._operate(app, "at", cancelled, x=x, y=y, count=count)
+
+    def drag(self, app: Path, x: int, y: int, x2: int, y2: int, cancelled: Callable[[], bool] = lambda: False) -> None:
+        self._operate(app, "drag", cancelled, x=x, y=y, x2=x2, y2=y2)
+
+    def scroll(self, app: Path, x: int, y: int, dy: int, cancelled: Callable[[], bool] = lambda: False) -> None:
+        """dy in pixels, above 0 is down."""
+        self._operate(app, "scroll", cancelled, x=x, y=y, dy=dy)
+
+    def missing(self, screen: bool = True) -> list[str]:
+        """The macOS permissions not given (Screen Recording only when screen). Only looks."""
+        found = json.loads(self._request(state="missing") or "[]")
+        return [name for name in found if screen or name != "Screen Recording"]
 
     def _operate(self, app: Path, state: str, cancelled: Callable[[], bool], **message) -> str:
         answer = self._request(cancelled, state=state, app=str(app), **message)

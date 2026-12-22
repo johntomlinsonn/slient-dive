@@ -2,9 +2,9 @@
 
     with ClaudeCode() as brain:
         brain.chat(system, user)      # -> the reply
-        brain.provider, brain.env     # for Freefall, through a bridge on loopback
 """
 
+import base64
 import hashlib
 import json
 import os
@@ -16,11 +16,9 @@ import tempfile
 import threading
 from pathlib import Path
 
-from .bridge import Bridge
-
 DEFAULT = "haiku"
 TIMEOUT = 45
-SPARES = 4  # one waiting process per system prompt: the planner, the helper, Freefall's planner and judge
+SPARES = 4  # one waiting process per system prompt: the planner with and without a picture, the helper
 # No tools, hooks, MCP servers, plugins, CLAUDE.md or memory, and nothing saved to disk.
 FLAGS = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--safe-mode",
          "--tools", "", "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence",
@@ -68,8 +66,6 @@ class ClaudeCode:
         self._live: set[subprocess.Popen] = set()
         self._closed = False
         self._cwd = tempfile.mkdtemp(prefix="sd-claude-")
-        self._bridge = Bridge("claude-code", self._ask)
-        self.provider, self.env = self._bridge.provider, self._bridge.env
 
     def _start(self, system: str) -> subprocess.Popen:
         """With the lock held."""
@@ -103,12 +99,15 @@ class ClaudeCode:
         self._live.discard(proc)
         _stop(proc)
 
-    def chat(self, system: str, user: str, max_tokens: int = 700) -> str:
+    def chat(self, system: str, user: str, max_tokens: int = 700, picture: bytes | None = None) -> str:
         if max_tokens == 1:  # only get ready
             with self._lock:
                 self._spare(system)
             return ""
-        return self._ask(system, [{"type": "text", "text": user}])
+        parts = [{"type": "text", "text": user}]
+        if picture:
+            parts.insert(0, {"type": "image", "url": "data:image/jpeg;base64," + base64.b64encode(picture).decode()})
+        return self._ask(system, parts)
 
     def _ask(self, system: str, parts: list) -> str:
         content = [_block(p) for p in parts]
@@ -172,7 +171,6 @@ class ClaudeCode:
             self._spares.clear()
             for proc in list(self._live):
                 _kill(proc)  # a thread reading it then sees the end, and closes the pipes
-        self._bridge.close()
         shutil.rmtree(self._cwd, ignore_errors=True)
 
     def __enter__(self):

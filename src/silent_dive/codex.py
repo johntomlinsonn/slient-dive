@@ -2,20 +2,19 @@
 
     with Codex() as brain:
         brain.chat(system, user)      # -> the reply
-        brain.provider, brain.env     # for Freefall, through a bridge on loopback
 
 Finding the CLI, locking it down and talking to it are Freefall's (vendor/freefall/.../providers/chatgpt.py). Its whole
 "chatgpt" provider is not used: it answers everything with commands, also when Freefall asks whether a task is done.
 """
 
 import asyncio
+import base64
 import shutil
 import sys
 import tempfile
 import threading
 
 from . import VENDOR
-from .bridge import Bridge
 
 # Freefall's module needs nothing outside the standard library. No bytecode: nothing is written into vendor/.
 _bytecode, sys.dont_write_bytecode = sys.dont_write_bytecode, True
@@ -31,6 +30,11 @@ LIMIT = "Your ChatGPT usage limit is reached. Try again later."
 # Leaves out what Codex adds by itself. It still reads the user's own ~/.codex/AGENTS.md; no setting stops that.
 CONFIG = {"web_search": "disabled", "include_environment_context": False, "include_permissions_instructions": False,
           "skills": {"include_instructions": False}}
+# Plain HTTPS to the same server: Codex opens a WebSocket for each new thread, which is slower (median 1.9 s against 1.5 s), and
+# when the server refuses it, Codex tries five times first. No notify: the user's own would run after every turn.
+LAUNCH = ["-c", "notify=[]", "-c", 'model_provider="chatgpt_https"', "-c",
+          'model_providers.chatgpt_https={name="ChatGPT over HTTPS",base_url="https://chatgpt.com/backend-api/codex",'
+          'wire_api="responses",requires_openai_auth=true,supports_websockets=false}']
 # A turn that only answers has these. Anything else is a tool.
 ITEMS = {"userMessage", "agentMessage", "reasoning", "plan", "contextCompaction"}
 
@@ -52,24 +56,23 @@ class Codex:
         if not path:
             raise RuntimeError(NOT_INSTALLED)
         self._dir = tempfile.mkdtemp(prefix="sd-codex-")  # an empty working folder
-        self._client, self._closed, self._lock, self._bridge = None, False, asyncio.Lock(), None
+        self._client, self._closed, self._lock = None, False, asyncio.Lock()
         self._loop = asyncio.new_event_loop()
         self._thread = threading.Thread(target=self._loop.run_forever, daemon=True)
         self._thread.start()
         try:
-            self._argv = chatgpt.launch_argv(path)
+            self._argv = chatgpt.launch_argv(path) + LAUNCH
             models = self._run(self._models())
         except BaseException:
             self.close()
             raise
         if not model:
-            model = next((m["model"] for m in models if not m.get("hidden")
-                          and "fast" in m.get("description", "").lower() and "legacy" not in m["description"].lower()), "")
+            # On the practice sessions the one made for computer use got 89 of 97 right, the fast one 70 to 77, equally fast.
+            model = next((m["model"] for word in ("computer use", "fast") for m in models if not m.get("hidden")
+                          and word in m.get("description", "").lower() and "legacy" not in m["description"].lower()), "")
         self.model = model
         efforts = next((m.get("supportedReasoningEfforts") for m in models if m["model"] == model), None)
         self._effort = efforts[0]["reasoningEffort"] if efforts else "low"  # listed from lowest to highest
-        self._bridge = Bridge("codex", lambda system, parts: self._run(self._chat(system, parts)))
-        self.provider, self.env = self._bridge.provider, self._bridge.env
 
     def _run(self, work):
         future = asyncio.run_coroutine_threadsafe(work, self._loop)
@@ -161,12 +164,15 @@ class Codex:
         except TimeoutError:
             raise RuntimeError(f"Codex did not answer in {TIMEOUT} s") from None
 
-    def chat(self, system: str, user: str, max_tokens: int = 700) -> str:
+    def chat(self, system: str, user: str, max_tokens: int = 700, picture: bytes | None = None) -> str:
         # Codex takes no length limit. 1 only means "get ready": nothing about the screen is sent.
         if max_tokens == 1:
             self._run(self._ready())
             return ""
-        return self._run(self._chat(system, [{"type": "text", "text": user}]))
+        parts = [{"type": "text", "text": user}]
+        if picture:
+            parts.insert(0, {"type": "image", "url": "data:image/jpeg;base64," + base64.b64encode(picture).decode()})
+        return self._run(self._chat(system, parts))
 
     async def _stop(self) -> None:
         async with self._lock:
@@ -178,8 +184,6 @@ class Codex:
     def close(self) -> None:
         if self._loop.is_closed():
             return
-        if self._bridge:
-            self._bridge.close()
         self._run(self._stop())
         self._loop.call_soon_threadsafe(self._loop.stop)
         self._thread.join()

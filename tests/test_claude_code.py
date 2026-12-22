@@ -2,14 +2,12 @@ import json
 import os
 import threading
 import time
-import urllib.error
-import urllib.request
 
 import pytest
+from fakes import interpreter
 
-from silent_dive import bridge, claude_code
+from silent_dive import claude_code
 from silent_dive.claude_code import ClaudeCode
-from test_act import interpreter
 
 # Speaks the stream-json protocol. The message text picks what goes wrong.
 FAKE = """#!{python}
@@ -113,34 +111,9 @@ def test_not_installed(monkeypatch, tmp_path):
         ClaudeCode()
 
 
-def test_bridge(log):
-    http = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    image = {"type": "image_url", "image_url": {"url": "data:image/png;base64,aGk="}}
-    messages = [{"role": "system", "content": "sys"},
-                {"role": "user", "content": [image, {"type": "text", "text": "what is this"}]}]
+def test_a_picture_goes_before_the_text(log):
     with ClaudeCode() as brain:
-        url, key = brain.env["FREEFALL_OPENAI_COMPATIBLE_BASE_URL"], brain.env["OPENAI_COMPATIBLE_API_KEY"]
-
-        def post(path="/chat/completions", key=key, **body):
-            request = urllib.request.Request(url + path, json.dumps(body).encode(), {"Authorization": f"Bearer {key}"})
-            with http.open(request, timeout=5) as response:
-                return response.read().decode()
-
-        assert json.loads(post(messages=messages))["choices"][0]["message"]["content"] == "re: what is this"
-        first, done = post(messages=messages, stream=True).strip().split("\n\n")
-        assert json.loads(first[6:])["choices"][0]["delta"]["content"] == "re: what is this" and done == "data: [DONE]"
-        sent = [e for e in log() if "content" in e][0]["content"]
-        assert sent[0]["source"] == {"type": "base64", "media_type": "image/png", "data": "aGk="}
-        web = [{"role": "user", "content": [{"type": "image_url", "image_url": {"url": "https://x.test/a.png"}}]}]
-        for status, wrong in ((401, {"key": "no", "messages": messages}), (404, {"path": "/models"}),
-                              (400, {"messages": web}), (502, {"messages": [{"role": "user", "content": "LIMIT"}]})):
-            with pytest.raises(urllib.error.HTTPError) as error:
-                post(**wrong)
-            assert error.value.code == status
-        bridge.MAX_BODY, size = 10, bridge.MAX_BODY
-        try:
-            with pytest.raises((urllib.error.URLError, ConnectionError)):
-                post(messages=messages)
-        finally:
-            bridge.MAX_BODY = size
-    assert not any(alive(e["pid"]) for e in log())
+        assert brain.chat("sys", "where", picture=b"hi") == "re: where"
+    content = next(e["content"] for e in log() if "content" in e)
+    assert content == [{"type": "image", "source": {"type": "base64", "media_type": "image/jpeg", "data": "aGk="}},
+                       {"type": "text", "text": "where"}]

@@ -137,3 +137,13 @@ def test_start_errors(server, monkeypatch):
     monkeypatch.setattr(openrouter, "URL", "http://example.com/api/v1")
     with pytest.raises(RuntimeError, match="https"):
         openrouter.OpenRouter(None, KEY)
+
+
+def test_a_picture_goes_before_the_text_and_is_not_kept(server):
+    brain = openrouter.OpenRouter(None, KEY)
+    assert brain.chat("sys", "where", picture=b"hi") == "hello"
+    body = server.seen[-1][3]
+    assert body["provider"]["data_collection"] == "deny"
+    assert body["messages"][1]["content"] == [
+        {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,aGk="}}, {"type": "text", "text": "where"}]
+    assert brain.chat("sys", "where", 1, picture=b"hi") == "" and server.seen[-1][3] is None

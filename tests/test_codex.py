@@ -3,12 +3,11 @@
 import json
 import os
 import threading
-import urllib.request
 
 import pytest
+from fakes import interpreter
 
 from silent_dive import codex
-from test_act import interpreter
 
 FAKE = r'''
 import json, os, sys
@@ -59,7 +58,7 @@ for line in sys.stdin:
         threads += 1
         send(id=rid, result={"thread": {"id": f"t{threads}"}})
     elif method == "turn/start":
-        thread, text = params["threadId"], params["input"][0]["text"]
+        thread, text = params["threadId"], params["input"][-1 if params["input"][0]["type"] == "image" else 0]["text"]
         send(id=rid, result={"turn": {"id": "u" + thread}})
         if mode == "tool":
             note("item/started", thread, item={"type": "commandExecution"})
@@ -112,7 +111,7 @@ def fake(tmp_path, monkeypatch):
 
 def test_locked_down_and_one_thread_per_request(fake):
     with codex.Codex() as brain:
-        assert (brain.model, brain.provider) == ("tiny", "openai-compatible:codex")
+        assert brain.model == "tiny"
         assert [brain.chat("be brief", "one"), brain.chat("be brief", "two")] == ["re one", "re two"]
     started = next(e for e in fake.log() if "argv" in e)
     argv = started["argv"]
@@ -128,19 +127,11 @@ def test_locked_down_and_one_thread_per_request(fake):
     fake.gone()
 
 
-def test_freefall_gets_plain_answers_and_its_pictures_go_along(fake):
-    picture = "data:image/png;base64,aGk="
-    messages = [{"role": "system", "content": "answer in JSON"},
-                {"role": "user", "content": [{"type": "text", "text": "done?"},
-                                             {"type": "image_url", "image_url": {"url": picture}}]}]
+def test_a_picture_goes_along(fake):
     with codex.Codex() as brain:
-        request = urllib.request.Request(brain.env["FREEFALL_OPENAI_COMPATIBLE_BASE_URL"] + "/chat/completions",
-                                         json.dumps({"messages": messages}).encode(),
-                                         {"Authorization": f"Bearer {brain.env['OPENAI_COMPATIBLE_API_KEY']}"})
-        with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(request, timeout=5) as response:
-            assert json.load(response)["choices"][0]["message"]["content"] == "re done?"
-    assert fake.got("thread/start")[0]["params"]["baseInstructions"] == "answer in JSON"
-    assert fake.got("turn/start")[0]["params"]["input"][1] == {"type": "image", "url": picture}
+        assert brain.chat("s", "done?", picture=b"hi") == "re done?"
+    assert any(part == {"type": "image", "url": "data:image/jpeg;base64,aGk="}
+               for part in fake.got("turn/start")[0]["params"]["input"])
     fake.gone()
 
 
@@ -193,3 +184,13 @@ def test_not_installed(monkeypatch):
     monkeypatch.setenv("FREEFALL_CODEX_BIN", "/nowhere/codex")
     with pytest.raises(RuntimeError, match="not installed"):
         codex.Codex()
+
+
+def test_a_picture_goes_before_the_text(fake):
+    with codex.Codex() as brain:
+        assert brain.chat("s", "where", picture=b"hi") == "re where"
+        brain.chat("s", "s", 1, picture=b"hi")
+    (turn,) = fake.got("turn/start")
+    assert turn["params"]["input"] == [{"type": "image", "url": "data:image/jpeg;base64,aGk="},
+                                       {"type": "text", "text": "where", "text_elements": []}]
+

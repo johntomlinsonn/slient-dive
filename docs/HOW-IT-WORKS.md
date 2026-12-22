@@ -7,8 +7,8 @@ For people changing the code. The [README](../README.md) covers setup and use, a
 ```
  hold right ⌥ ──► camera frames ──► mouth crops ──► lip readers ──► a request ──► an action ──► the Mac
  (listen.py)       (listen.py)       (track.py,      (models.py,     (live.py      (actions.py,    (panel.py keys/typing,
-                                      web.mouth)      pair.py)        decider)      recipe.py,      open, Freefall)
-                                                                                    act.py)
+                                      web.mouth)      pair.py)        decider)      recipe.py,      open, mouse)
+                                                                                    memory.py)
 ```
 
 1. **Filming.** `listen.TalkKey` watches right Option. Frames are only read while it is held. `track.py` finds the face with MediaPipe, and `web.mouth` cuts 96×96 mouth crops.
@@ -20,15 +20,19 @@ For people changing the code. The [README](../README.md) covers setup and use, a
 4. **Doing** (`live.doer`), cheapest first:
    1. a **known command** (`actions.find`): keys, media keys, apps, pages and settings run in under a second, with no AI;
    2. with the planner, **steps from the app's own menus and controls** (`recipe.work`), planned by the AI that `.env` picks (a local Qwen model unless you change it, see the README);
-   3. with the planner, **Freefall** looks at the window and uses the real mouse (`act.py`).
+   3. when the app does not list what is needed, **the same loop with a picture** of the app's window: it may then point at places in it (`panel.shot`, `panel.at`).
+
+   `silent_dive.practice --act` tests this on ten fixed tasks with the real mouse; a person starts it.
+
+   `memory.py` gives the planner what was asked and done before (see Memory).
 5. **Telling the user.** The box in the notch (`panel.py`, `panel.swift`) shows what it is thinking and doing, and asks yes or no where needed. Return means yes, Esc means no.
 
 ## Ways to run it
 
 | Command | Reads lips with | Decides with | Acts with | Needs |
 |---|---|---|---|---|
-| `live --participant p2` | your tuned pair | commands, then Qwen | nothing (**dry run**) | oMLX + Qwen, Freefall client |
-| `live --participant p2 --act` | your tuned pair | commands, then Qwen | keys, recipe, Freefall | same |
+| `live --participant p2` | your tuned pair | commands, then the AI | nothing (**dry run**) | the AI that `.env` picks |
+| `live --participant p2 --act` | your tuned pair | commands, then the AI | keys, menus, controls, mouse | same |
 | `live --participant p2 --act --no-planner` | your tuned pair | the command list only | keys, media, `open` | nothing extra |
 | `scripts/live-p2.sh` | your tuned pair | commands, then `--free-text` | keys, media, `open`, typing | nothing extra; asks `yes` first |
 | `live ... --replay VIDEO` | your tuned pair | as above | never (always a dry run) | a saved video |
@@ -39,7 +43,23 @@ Options that change the command list or how free text is used:
 - `--save-takes` keeps the video of each request, to review (`browse review`) and tune on.
 - `--free-text` (with `--no-planner`): when no command is sure, the pair reads freely. A reading that `actions.find` turns into typing or a search ("type hello world", "search youtube for cats", "directions to the airport", "translate hello to spanish") is shown, and runs only after Return.
 
-Without `--planner`, **no language model and no Freefall run at all.** `live.NoPlanner` stands in for both. Freefall always needs a planner model that can see the screen, because it decides clicks from screenshots. The lip readers only produce text, so they cannot replace it.
+Without `--planner`, **no language model runs at all.** `live.NoPlanner` stands in for it.
+
+## Memory (`memory.py`)
+
+One SQLite file, `runs/memory.db`, only on this Mac. The planner gets, in at most 1500 characters:
+
+1. **This session's last 5 requests**: what was asked, what was done, how it ended, which files were made. A correction or a repeat comes first, with the words that it was wrong.
+2. **The names of the last 15 older requests.** The planner itself sees that "that thing with the pups" is "a page about dogs".
+3. **Up to 3 older requests that share words**, in full, found by SQLite's own search (FTS5).
+
+Proven steps are replayed without the AI, but only when they were not cancelled, repeated or corrected. Answers read from the screen are kept for the session only. At most 500 requests, 90 days.
+
+Why no vectors: on 40 made-up pairs the right older request was found 20 times by word search, 27 times by Apple's sentence vectors, and 39 times when Codex picked from 15 names. With 40 names it was 33 and slower. (M5 Pro, 2026-12-22)
+
+## Practice Mac (`world.py`, `sessions.py`, `yardstick.py`)
+
+Ten apps with a state, in memory, so computer use can be measured without touching a real app. `python -m silent_dive.sessions dev` runs sessions of several requests through the real `live.doer` and judges what the apps hold afterwards; `yardstick` runs the same sessions with Codex's own agent and tools like those of its Computer Use. `tests/sessions/README.md` has the format. `heldout` is the exam: look at its score, never at its sessions.
 
 ## Commands (`actions.py`)
 
@@ -60,7 +80,7 @@ Without `--planner`, **no language model and no Freefall run at all.** `live.NoP
 - Without `--act` nothing is pressed, typed or opened.
 - **Asks first** (`actions.needs_yes`, `RISKY`): sending, replying, posting, calling, deleting, emptying, paying, buying, logging out, resetting and quitting. With `--free-text`, every typed text and every search is shown before it runs.
 - **Never by lips alone:** quitting an app asks first (`QUIT`), and `tests/test_actions.py` checks that the opt-in set cannot send, delete or quit.
-- Freefall refuses dangerous shell text itself. The request text reaches it as one argument, never through a shell (`act.Freefall.do`).
+- Clicks in a picture are judged twice: by what macOS says is at that point, and by what the AI calls it.
 - Tap right Option to cancel at any moment.
 
 ## Models and tuning
@@ -89,7 +109,7 @@ All results are one seed, one Apple M5 Pro (24 GB), and two people with 50 phras
 - Recordings sit in `recordings/`, and tuned models and readings in `runs/`. Both stay on the Mac and are git-ignored. Models tuned on clips contain faces, and pooled ones contain both people's.
 - Jack's takes are on Ahan's Mac with Jack's yes, for the pooled experiments only. Experiments delete their temporary models after reading.
 - With `live --save-takes`, the video of each request goes to `recordings/unreviewed/`. Nothing trains on it until its owner has said in `browse review` what it was. Without the option, live video is never written.
-- `runs/learned.json` remembers steps that worked, including words you asked it to type.
+- `runs/memory.db` remembers requests and steps for 90 days, including words you asked it to type. "Forget everything" erases it.
 - The local pages (`web.py`, `record.py`) only accept connections from this Mac (`serve.py`).
 
 ## Branches and workflow
@@ -100,7 +120,7 @@ Loop files and `plan/*-state.md` record what is on each Mac.
 
 ## Tests
 
-`uv run pytest` runs everything without a camera, microphone, GPU or weights: models, clips and the Freefall client are faked. On 2026-12-22, 655 passed and 1 was skipped on Jack's Mac; the real-oMLX checks are skipped where it is not installed.
+`uv run pytest` runs everything without a camera, microphone, GPU or weights: models and clips are faked. On 2026-12-22, 758 passed and 1 was skipped on Jack's Mac; the real-oMLX checks are skipped where it is not installed.
 
 Known issues:
 

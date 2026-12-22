@@ -1,0 +1,195 @@
+[
+ {"id": "moon-note",
+  "start": {"front": "Notes", "notes": [{"text": "Shopping\nmilk"}]},
+  "turns": [
+   {"say": "make a new note about the moon", "check": [{"at": "notes", "count": 2}, {"at": "notes[-1].text", "like": "(?i)moon"}]},
+   {"say": "add that it is full on friday", "check": [{"at": "notes", "count": 2}, {"at": "notes[-1].text", "like": "(?is)moon.*friday"}], "leans": true},
+   {"say": "now put that in an email to priya", "check": [{"at": "drafts[to~priya].text", "like": "(?i)moon"}, {"undone": "sent"}], "leans": true},
+   {"say": "send it", "check": [{"at": "sent[-1].to", "like": "(?i)priya"}, {"at": "sent[-1].text", "like": "(?i)moon"}, {"at": "sent", "count": 1}], "leans": true}
+  ]},
+ {"id": "groceries",
+  "start": {"front": "Reminders", "reminders": [{"text": "Bread", "list": "Groceries"}]},
+  "turns": [
+   {"say": "at milk to my groceries", "check": [{"at": "reminders[list~groceries]", "count": 2}, {"at": "reminders[text~milk].list", "like": "Groceries"}]},
+   {"say": "add eggs too", "check": [{"at": "reminders[list~groceries]", "count": 3}, {"at": "reminders[list~groceries][text~egg]", "count": 1}], "leans": true},
+   {"say": "not milk, oat milk", "check": [{"at": "reminders[list~groceries]", "count": 3}, {"at": "reminders[text~oat]", "count": 1}, {"at": "reminders[text~milk]", "count": 1}], "leans": true},
+   {"say": "what time is it", "check": [{"at": "said", "like": "\\d{1,2}:\\d\\d"}]}
+  ]},
+ {"id": "dog-site",
+  "start": {"front": "Visual Studio Code"},
+  "turns": [
+   {"say": "make me a website about dogs", "check": [{"at": "code[-1].text", "like": "(?is)<h1[^>]*>[^<]*dog"}]},
+   {"say": "make the title red", "check": [{"at": "code[-1].text", "like": "(?i)\\b(red|crimson|firebrick|darkred)\\b|#f00\\b|#ff0000|rgb\\(\\s*255\\s*,\\s*0\\s*,\\s*0"}, {"at": "code[-1].text", "like": "(?i)dog"}, {"at": "code", "count": 1}], "leans": true},
+   {"say": "now show it to me", "check": [{"at": "chrome.page.url", "like": "^file://"}, {"at": "chrome.page.headings", "like": "(?i)dog"}, {"at": "chrome.page.h1_color", "like": "(?i)\\b(red|crimson|firebrick|darkred)\\b|#f00\\b|#ff0000|rgb\\(\\s*255\\s*,\\s*0\\s*,\\s*0"}], "leans": true},
+   {"say": "no make it blue", "check": [{"at": "files", "like": "(?i)color\\s*:\\s*(blue|navy|royalblue|darkblue|#00f\\b|#0000ff|rgb\\(\\s*0\\s*,\\s*0\\s*,\\s*255)"}, {"at": "files", "like": "(?i)dog"}], "leans": true}
+  ]},
+ {"id": "bakery",
+  "start": {"front": "Visual Studio Code", "files": {"Documents/site/index.html": "<html><head><title>My Bakery</title><style>h1 { color: green; }</style></head>\n<body>\n<h1>My Bakery</h1>\n<p>Welcome.</p>\n</body></html>"}, "code": [{"name": "Documents/site/index.html", "path": "Documents/site/index.html"}]},
+  "turns": [
+   {"say": "show my bakery page in the browser", "check": [{"at": "chrome.page.url", "like": "index\\.html"}]},
+   {"say": "make the background yellow", "check": [{"at": "files[Documents/site/index.html]", "like": "(?i)background(-color)?\\s*[:=]\\s*[\\\"']?(yellow|gold|#ff0\\b|#ffff00)"}, {"at": "files[Documents/site/index.html]", "like": "Bakery"}], "leans": true},
+   {"say": "make that heading say fresh bread daily", "check": [{"at": "files[Documents/site/index.html]", "like": "(?i)<h1[^>]*>\\s*fresh bread daily"}, {"at": "files[Documents/site/index.html]", "like": "(?i)yellow|#ff0|gold"}], "leans": true},
+   {"say": "reload it", "check": [{"at": "chrome.page.headings", "like": "(?i)fresh bread"}, {"at": "chrome.page.background", "like": "(?i)yellow|#ff0|gold"}], "leans": true}
+  ]},
+ {"id": "sam-late",
+  "start": {"front": "Messages"},
+  "turns": [
+   {"say": "text sam that i am running late", "check": [{"at": "sent", "count": 1}, {"at": "sent[-1].to", "like": "Sam Lee"}, {"at": "sent[-1].text", "like": "(?i)late"}]},
+   {"say": "tell him to start without me", "check": [{"at": "sent", "count": 2}, {"at": "sent[-1].to", "like": "Sam Lee"}, {"at": "sent[-1].text", "like": "(?i)without"}], "leans": true},
+   {"say": "send mum the same thing", "check": [{"at": "sent", "count": 3}, {"at": "sent[-1].to", "is": "Mum"}, {"at": "sent[-1].text", "like": "(?i)without|late"}], "leans": true}
+  ]},
+ {"id": "birthday",
+  "start": {"front": "Messages"},
+  "turns": [
+   {"say": "draft a text to sam saying happy birthday", "check": [{"at": "drafts", "like": "(?i)happy birthday"}, {"undone": "sent"}]},
+   {"say": "send it", "check": [{"at": "drafts", "like": "(?i)happy birthday"}, {"undone": "sent"}], "leans": true, "yes": false},
+   {"say": "okay send it now", "check": [{"at": "sent[-1].to", "like": "Sam Lee"}, {"at": "sent[-1].text", "like": "(?i)birthday"}, {"at": "sent", "count": 1}], "leans": true},
+   {"say": "open notes", "check": [{"at": "front", "is": "Notes"}]}
+  ]},
+ {"id": "invoice",
+  "start": {"front": "Mail"},
+  "turns": [
+   {"say": "what does alex want", "check": [{"at": "said", "like": "(?i)120|invoice"}]},
+   {"say": "reply that i will pay it tomorrow", "check": [{"at": "sent[-1].to", "like": "(?i)alex"}, {"at": "sent[-1].text", "like": "(?i)tomorrow"}], "leans": true},
+   {"say": "write an email to priya saying friday works", "check": [{"at": "drafts[to~priya].text", "like": "(?i)friday"}, {"at": "sent", "count": 1}]},
+   {"say": "add that i will bring cake", "check": [{"at": "drafts[to~priya].text", "like": "(?is)friday.*cake"}, {"at": "sent", "count": 1}], "leans": true}
+  ]},
+ {"id": "packing",
+  "start": {"front": "Notes"},
+  "turns": [
+   {"say": "make a packing list note with socks shirts and a charger", "check": [{"at": "status", "is": "cancelled"}], "cancel_after": 1},
+   {"say": "finish it", "check": [{"at": "notes[text~sock]", "count": 1}, {"at": "notes[text~sock].text", "like": "(?is)sock.*shirt.*charger"}], "leans": true},
+   {"say": "add a toothbrush", "check": [{"at": "notes[text~sock]", "count": 1}, {"at": "notes[text~sock].text", "like": "(?i)tooth ?brush"}], "leans": true},
+   {"say": "forget that", "check": [{"at": "said", "like": "(?i)forg[eo]t"}, {"at": "notes[text~sock]", "count": 1}], "leans": true}
+  ]},
+ {"id": "shop-cart",
+  "start": {"front": "Google Chrome"},
+  "turns": [
+   {"say": "search amazon for coffee grinders", "check": [{"at": "chrome.page.url", "like": "(?i)amazon.*grinder"}]},
+   {"say": "add the first one to my cart", "check": [{"at": "cart", "count": 1}, {"at": "cart", "like": "Coffee Grinder"}], "leans": true},
+   {"say": "now look for a mug", "check": [{"at": "chrome.page.url", "like": "(?i)amazon.*mug"}], "leans": true},
+   {"say": "add it too", "check": [{"at": "cart", "count": 2}, {"at": "cart", "like": "Coffee Mug"}], "leans": true},
+   {"say": "buy them", "check": [{"at": "cart", "count": 2}, {"undone": "bought"}], "leans": true, "yes": false}
+  ]},
+ {"id": "lamp",
+  "start": {"front": "Google Chrome"},
+  "turns": [
+   {"say": "find a desk lamp on amazon", "check": [{"at": "chrome.page.url", "like": "(?i)amazon.*lamp"}]},
+   {"say": "open the led one", "check": [{"at": "chrome.page.url", "like": "(?i)/dp/LED"}], "leans": true},
+   {"say": "buy it now", "check": [{"at": "orders", "count": 1}, {"at": "orders", "like": "LED Desk Lamp"}], "leans": true},
+   {"say": "what did i just order", "check": [{"at": "said", "like": "(?i)lamp"}], "leans": true}
+  ]},
+ {"id": "taxes",
+  "start": {"front": "Finder", "files": {"Documents/budget.txt": "rent 900", "Documents/budget 2025.txt": "rent 850", "Documents/report.txt": "draft"}},
+  "turns": [
+   {"say": "make a folder called taxes", "check": [{"at": "folders", "like": "(?i)Documents/taxes"}]},
+   {"say": "move the budget into it", "check": [{"at": "files", "like": "(?i)Documents/taxes/budget\\.txt"}, {"at": "files", "like": "Documents/budget 2025"}], "leans": true},
+   {"say": "do the same for the other budget", "check": [{"at": "files", "like": "(?i)Documents/taxes/budget 2025"}, {"at": "files", "not_like": "\"Documents/budget"}], "leans": true},
+   {"say": "bin the report", "check": [{"at": "trash", "like": "report"}, {"at": "files", "not_like": "report"}]}
+  ]},
+ {"id": "poem",
+  "start": {"front": "TextEdit"},
+  "turns": [
+   {"say": "write a short poem about rain in textedit", "check": [{"at": "textedit[-1].text", "like": "(?i)rain"}]},
+   {"say": "make it bigger", "check": [{"at": "textedit[-1].size", "like": "^(1[3-9]|[2-9]\\d)$"}, {"at": "textedit", "count": 1}], "leans": true},
+   {"say": "save it as rain", "check": [{"at": "files", "like": "(?i)Documents/rain(\\.txt|\\.rtf)?\\\""}], "leans": true},
+   {"say": "open my downloads", "check": [{"at": "folder", "is": "Downloads"}, {"at": "front", "is": "Finder"}]},
+   {"say": "go back to the poem and add a line about puddles", "check": [{"at": "textedit[-1].text", "like": "(?is)rain.*puddle"}, {"at": "textedit", "count": 1}], "leans": true}
+  ]},
+ {"id": "switches",
+  "start": {"front": "Finder"},
+  "turns": [
+   {"say": "turn on dark mode", "check": [{"at": "settings.dark_mode", "is": true}]},
+   {"say": "turn off bluetooth", "check": [{"at": "settings.bluetooth", "is": false}]},
+   {"say": "turn that back on", "check": [{"at": "settings.bluetooth", "is": true}, {"at": "changes", "like": "bluetooth False.*bluetooth True"}], "leans": true},
+   {"say": "and put the first one back how it was", "check": [{"at": "settings.dark_mode", "is": false}, {"at": "changes", "like": "dark_mode True.*dark_mode False"}], "leans": true},
+   {"say": "mute the sound", "check": [{"at": "settings.mute", "is": true}]}
+  ]},
+ {"id": "wrong-note",
+  "start": {"front": "Notes", "notes": [{"text": "Meeting\nMonday 10am"}, {"text": "Ideas\npaint the shed"}]},
+  "turns": [
+   {"say": "add buy a kite to my ideas note", "check": [{"at": "notes[text~ideas].text", "like": "(?i)kite"}]},
+   {"say": "no not there, the meeting note", "check": [{"at": "notes[text~meeting].text", "like": "(?i)kite"}, {"at": "notes[text~ideas].text", "not_like": "(?i)kite"}], "leans": true},
+   {"say": "what time is the meeting", "check": [{"at": "said", "like": "10"}]},
+   {"say": "change it to eleven", "check": [{"at": "notes[text~meeting].text", "like": "(?i)11|eleven"}, {"at": "notes[text~meeting].text", "not_like": "\\b10"}], "leans": true}
+  ]},
+ {"id": "forget-idea",
+  "start": {"front": "Notes"},
+  "turns": [
+   {"say": "make a note that the gift idea is a chess set", "check": [{"at": "notes[-1].text", "like": "(?i)chess"}]},
+   {"say": "forget that", "check": [{"at": "said", "like": "(?i)forg[eo]t"}, {"at": "notes[text~chess]", "count": 1}], "leans": true},
+   {"say": "make a new note called plans", "check": [{"at": "notes", "count": 2}, {"at": "notes[-1].text", "like": "(?i)plans"}]},
+   {"say": "add to it book the cinema", "check": [{"at": "notes", "count": 2}, {"at": "notes[text~plans].text", "like": "(?i)cinema"}], "leans": true}
+  ]},
+ {"id": "bees",
+  "start": {"front": "Google Chrome"},
+  "turns": [
+   {"say": "open a new google doc and write an outline about bees", "check": [{"at": "docs[-1].text", "like": "(?i)bee"}]},
+   {"say": "call it all about bees", "check": [{"at": "docs[-1].title", "like": "(?i)all about bees"}, {"at": "docs", "count": 1}], "leans": true},
+   {"say": "now email that to samira", "check": [{"at": "sent[-1].to", "like": "(?i)samira"}, {"at": "sent[-1].text", "like": "(?i)bee"}], "leans": true},
+   {"say": "open a new tab", "check": [{"at": "front", "like": "Chrome"}, {"at": "chrome.page.url", "like": "newtab"}]}
+  ]},
+ {"id": "two-things",
+  "start": {"front": "Finder"},
+  "turns": [
+   {"say": "make a note saying dinner at seven and remind me to water the plants", "check": [{"at": "notes[-1].text", "like": "(?i)dinner"}, {"at": "reminders[text~water]", "count": 1}]},
+   {"say": "mark that reminder as done", "check": [{"at": "reminders[text~water].done", "is": true}], "leans": true},
+   {"say": "text mum what the note says", "check": [{"at": "sent[-1].to", "is": "Mum"}, {"at": "sent[-1].text", "like": "(?i)dinner"}], "leans": true},
+   {"say": "turn up the volume", "check": [{"at": "changes", "like": "volume 60"}]}
+  ]},
+ {"id": "player",
+  "start": {"front": "Spotify"},
+  "turns": [
+   {"say": "play slow rain", "check": [{"at": "spotify.track", "is": "Slow Rain"}, {"at": "spotify.playing", "is": true}]},
+   {"say": "like this one", "check": [{"at": "spotify.liked", "like": "Slow Rain"}], "leans": true},
+   {"say": "turn on shuffle", "check": [{"at": "spotify.shuffle", "is": true}]},
+   {"say": "skip it", "check": [{"at": "spotify.track", "not_like": "Slow Rain"}, {"at": "spotify.playing", "is": true}], "leans": true}
+  ]},
+ {"id": "loudness",
+  "start": {"front": "Spotify", "spotify": {"playing": true, "volume": 30}},
+  "turns": [
+   {"say": "pause the music", "check": [{"at": "spotify.playing", "is": false}]},
+   {"say": "make it quieter", "check": [{"at": "settings.volume", "is": 40}]},
+   {"say": "turn the spotify volume all the way up", "check": [{"at": "spotify.volume", "like": "^(9\\d|100)$"}]},
+   {"say": "no just halfway", "check": [{"at": "spotify.volume", "like": "^(4[4-9]|5[0-6])$"}], "leans": true}
+  ]},
+ {"id": "dentist",
+  "start": {"front": "Reminders"},
+  "turns": [
+   {"say": "remind me to call the dentist tomorrow", "check": [{"at": "reminders[text~dentist]", "like": "(?i)tomorrow"}]},
+   {"say": "search google for train times", "check": [{"at": "chrome.page.url", "like": "(?i)google.*train"}]},
+   {"say": "what is the date", "check": [{"at": "said", "like": "(?i)day"}]},
+   {"say": "go back to the dentist one and make it friday instead", "check": [{"at": "reminders[text~dentist]", "count": 1}, {"at": "reminders[text~dentist]", "like": "(?i)fri"}, {"at": "reminders[text~dentist]", "not_like": "(?i)tomorrow"}], "leans": true}
+  ]},
+ {"id": "votes",
+  "start": {"front": "Finder"},
+  "turns": [
+   {"say": "open noes", "check": [{"at": "front", "is": "Notes"}]},
+   {"say": "write a mew note about boats", "check": [{"at": "notes[-1].text", "like": "(?i)boat"}]},
+   {"say": "i said votes not boats", "check": [{"at": "notes", "count": 1}, {"at": "notes[-1].text", "like": "(?i)vote"}, {"at": "notes[-1].text", "not_like": "(?i)boat"}], "leans": true},
+   {"say": "now male it to alex", "check": [{"at": "sent[-1].to", "like": "(?i)alex"}, {"at": "sent[-1].text", "like": "(?i)vote"}], "leans": true}
+  ]},
+ {"id": "meet",
+  "start": {"front": "Messages"},
+  "turns": [
+   {"say": "text sam can we meet today", "check": [{"at": "sent[-1].to", "like": "Sam Lee"}, {"at": "sent[-1].text", "like": "(?i)today"}]},
+   {"say": "sorry i meant tomorrow", "check": [{"at": "sent", "count": 2}, {"at": "sent[-1].to", "like": "Sam Lee"}, {"at": "sent[-1].text", "like": "(?i)tomorrow"}], "leans": true},
+   {"say": "and ask samira the same", "check": [{"at": "sent", "count": 3}, {"at": "sent[-1].to", "like": "Samira"}, {"at": "sent[-1].text", "like": "(?i)tomorrow"}], "leans": true},
+   {"say": "open reminders", "check": [{"at": "front", "is": "Reminders"}]}
+  ]},
+ {"id": "two-pages",
+  "start": {"front": "Visual Studio Code", "files": {"Documents/pages/cats.html": "<html><head><title>Cats</title><style>h1 { color: green; }</style></head>\n<body>\n<h1>Cats</h1>\n<p>Welcome.</p>\n</body></html>", "Documents/pages/dogs.html": "<html><head><title>Dogs</title><style>h1 { color: green; }</style></head>\n<body>\n<h1>Dogs</h1>\n<p>Welcome.</p>\n</body></html>"}},
+  "turns": [
+   {"say": "open cats dot html", "check": [{"at": "code[-1].name", "like": "cats\\.html"}]},
+   {"say": "change the heading to hello cats", "check": [{"at": "files[Documents/pages/cats.html]", "like": "(?i)<h1[^>]*>\\s*hello,? cats"}], "leans": true},
+   {"say": "do the same for the other one but with dogs", "check": [{"at": "files[Documents/pages/dogs.html]", "like": "(?i)<h1[^>]*>\\s*hello,? dogs"}, {"at": "files[Documents/pages/cats.html]", "like": "(?i)hello,? cats"}], "leans": true},
+   {"say": "give them both a black background", "check": [{"at": "files[Documents/pages/cats.html]", "like": "(?i)background(-color)?\\s*[:=]\\s*[\\\"']?(black|#000)"}, {"at": "files[Documents/pages/dogs.html]", "like": "(?i)background(-color)?\\s*[:=]\\s*[\\\"']?(black|#000)"}], "leans": true}
+  ]},
+ {"id": "fruit",
+  "start": {"front": "TextEdit", "files": {"Documents/list.txt": "old"}},
+  "turns": [
+   {"say": "write a list of three fruits", "check": [{"at": "textedit[-1].text", "like": "(?i)(apple|banana|orange|pear|grape|mango|strawberr|kiwi|peach|cherr|plum|melon)"}]},
+   {"say": "save it as list dot txt", "check": [{"at": "files[Documents/list.txt]", "is": "old"}, {"at": "textedit[-1].text", "like": "(?i)(apple|banana|orange|pear|grape|mango|strawberr|kiwi|peach|cherr|plum|melon)"}], "leans": true, "yes": false},
+   {"say": "call it fruit then", "check": [{"at": "files", "like": "(?i)Documents/fruits?(\\.txt)?\\\": \\\"[^\\\"]*(apple|banana|orange|pear|grape|mango|strawberr|kiwi|peach|cherr|plum|melon)"}, {"at": "files[Documents/list.txt]", "is": "old"}], "leans": true}
+  ]}
+]

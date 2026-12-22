@@ -2,9 +2,8 @@
 
     with open_brain() as brain:
         brain.chat(system, user)      # -> the reply
-        brain.provider, brain.env     # for Freefall, when it has to look at the screen
 
-Every brain has `model`, `provider`, `env`, `chat(system, user, max_tokens=700)` and `close()`, and works in a `with`.
+Every brain has `model`, `chat(system, user, max_tokens=700, picture=None)` and `close()`, and works in a `with`.
 `max_tokens=1` only gets the brain ready for the next request; its reply is not used.
 """
 

@@ -150,7 +150,7 @@ Best expected gain first. The order is a judgement, not a measurement.
 | 2 | Tune on them, with the second lip reader for both people | `p1` gained 15.7 points going from half to all of their phrases. The second reader took `p2` from 67% to 78.5% | The new model beats the old one on held-back phrases, by a limit set before the run |
 | 3 | Make a test set of longer, real requests that is never trained on | Today's scores come from short commands, so they do not show the weakest part | One command prints words right and requests right for that set |
 | 4 | Decide better when unsure | At least 13 live requests did something else | Fewer wrong actions on saved takes, with no fewer right ones, for both people |
-| 5 | Fix Freefall's clicking, or drop it | 0 of 5 live runs worked | 8 of 10 fixed practice tasks work, or it is removed |
+| 5 | ~~Fix Freefall's clicking, or drop it~~ **Dropped by Jack, 2026-12-22:** 1 of 10, twice. Our own clicking replaces it: 10 of 10 on the second run | 0 of 5 live runs worked | 8 of 10 fixed practice tasks work, or it is removed |
 | 6 | Make unsure requests faster | 6 to 7 s when the AI has to plan, against 0.5 s when sure | Half of the planned requests start acting within 4 s |
 
 The limits in rows 4 to 6 are proposals. Jack and Ahan confirm or change them **before** each run. Each row gets its own [loop](loops/README.md).

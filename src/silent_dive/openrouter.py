@@ -4,6 +4,7 @@
         brain.chat(system, user)
 """
 
+import base64
 import http.client
 import json
 import re
@@ -94,12 +95,15 @@ class OpenRouter:
         failure.status, failure.said = status, said.lower()
         raise failure
 
-    def chat(self, system: str, user: str, max_tokens: int = 700) -> str:
+    def chat(self, system: str, user: str, max_tokens: int = 700, picture: bytes | None = None) -> str:
         if max_tokens == 1:  # get ready: the connection only, nothing from the screen
             self._call("GET", "/key")
             return ""
         if self.model.startswith("anthropic/"):  # Anthropic caches only what is marked
             system = [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}]
+        if picture:
+            url = "data:image/jpeg;base64," + base64.b64encode(picture).decode()
+            user = [{"type": "image_url", "image_url": {"url": url}}, {"type": "text", "text": user}]
         messages = [{"role": "system", "content": system}, {"role": "user", "content": user}]
         while True:
             payload = {"model": self.model, "messages": messages, "max_tokens": max_tokens,

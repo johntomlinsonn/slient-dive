@@ -38,12 +38,18 @@ Needs a tuned participant (below). With the local AI, the default, it also needs
    uv run python -m silent_dive.live --participant p1 --act
    ```
 
-No oMLX or Qwen model, or Freefall's client? Add `--no-planner`: only the known commands run (shortcuts, apps, pages, volume), with our tuned reader and no AI, and anything else is refused. It is still a dry run without `--act`.
+No oMLX or Qwen model? Add `--no-planner`: only the known commands run (shortcuts, apps, pages, volume), with our tuned reader and no AI, and anything else is refused. It is still a dry run without `--act`.
 
-Two options add to that, still with no AI and no Freefall:
+Two options add to that, still with no AI:
 
 - `--more-commands` lets the lips pick from 155 more commands ("pause music", "go to the next desktop", "open wifi settings", "make it bold", more sites). It is opt-in because a longer list is misread more often.
 - `--free-text` reads your lips freely when no command fits. Mouth "type hello world", "search youtube for cats", "directions to the airport" or "translate hello to spanish": the box shows the words, and they run only after you press Return (Esc says no).
+
+For real, with Claude as the planner (it uses your Claude plan):
+
+```bash
+SILENT_DIVE_BRAIN=claude SILENT_DIVE_MODEL=sonnet uv run python -m silent_dive.live --participant p1 --act --more-commands
+```
 
 `scripts/live-p2.sh` runs all of this for real as `p2`, after you type `yes`. `FEWER=1` drops the extra commands, and `--planner` uses the full AI instead.
 
@@ -51,11 +57,15 @@ Hold **right Option** in any app, mouth a request, and let go. A box drops out o
 
 It knows over 500 commands: every installed app, common websites, shortcuts, volume and brightness (`src/silent_dive/actions.py` lists them). One it is sure of runs in under a second, in the app in front, with no AI involved. So bring the app you want to control to the front first: "close this tab" closes a tab there.
 
-When none fits, an AI turns the reading into a real request and works out the steps (`src/silent_dive/recipe.py`). It does not look at a picture: it gets the app's own menus, shortcuts, buttons and fields, so it can use an app it has never seen. It presses, types, looks at what changed, and goes on until it is done: about 3 seconds for a simple request, 5 when it has to look in between. It reads the app while you are still speaking. The first request in an app takes a few seconds more.
+When none fits, an AI turns the reading into a real request and works out the steps (`src/silent_dive/recipe.py`). It does not look at a picture first: it gets the app's own menus, shortcuts, buttons and fields, so it can use an app it has never seen. It presses, types, looks at what changed, and goes on until it is done: about 3 seconds for a simple request, 5 when it has to look in between. It reads the app while you are still speaking. The first request in an app takes a few seconds more.
 
-What worked is remembered in `runs/learned.json` (on this Mac, git-ignored; it holds the words you asked it to type). The same request then needs no AI. Cancel, and it forgets it.
+**It remembers.** Say "make a website about dogs", then "make the title red", then "no, blue": it knows what "it" is, what it made, and that red was wrong. It keeps your requests and the steps it took for 90 days in `runs/memory.db` (on this Mac, git-ignored, readable only by you; it holds words you asked it to type).
 
-Some apps list nothing (Spotify's window, games). There Freefall looks at the window and uses your real mouse, at 4 to 8 seconds a step.
+- Cancel, correct it ("no, ...", "I meant ...") or say it again, and it treats what it did as wrong and never repeats it.
+- Steps that stood are used again without the AI.
+- Mouth "forget that", "forget everything about dogs" or "forget everything" to erase it.
+
+Some apps list nothing (Spotify's window, games). There the same AI gets a picture of that app's window and clicks in it with your real mouse. macOS asks for Screen Recording for this.
 
 **Tap right Option to cancel**, at any moment, or hold it to say something else instead. Clicks and typing do not ask first. Sending, posting, deleting, paying, calling, logging out and quitting do, each one separately: Return for yes, Esc for no. It goes by the names of buttons and menus, the words of your request and the AI's own opinion, and a button with an odd name can slip through. So watch the box, and close your password manager first.
 
@@ -70,7 +80,7 @@ The camera and its light stay on while the program runs, so filming starts at on
 | `claude` | Claude Code, signed in | To Anthropic | Uses your plan and counts towards its limits |
 | `codex` | Codex, signed in | To OpenAI | Uses your plan and counts towards its limits |
 
-"Words and screen" means what you mouth and what the app in front shows: its text, and sometimes a picture of its window. They are sent only when a request needs the AI; the commands it knows by itself send nothing.
+"Words and screen" means what you mouth and what the app in front shows: its text (also the document that is open), sometimes a picture of its window, and your last requests with what was done. They are sent only when a request needs the AI; the commands it knows by itself send nothing.
 
 ```bash
 cp .env.example .env
@@ -83,7 +93,7 @@ On the same 20 made-up practice tasks (M5 Pro, 2026-12-22): local Qwen 18 right 
 
 Claude Code and Codex only think here: their tools are off, and each request is a new conversation that is not saved. Codex still reads your own `~/.codex/AGENTS.md`, if you have one.
 
-With OpenRouter, text goes only to hosts that say they do not train on it, which can rule out some free models. Pictures of a window are sent by Freefall without that rule: block such hosts for them in your account's [privacy settings](https://openrouter.ai/settings/privacy).
+With OpenRouter, text goes only to hosts that say they do not train on it, which can rule out some free models.
 
 ### How good is it?
 

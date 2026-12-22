@@ -4,7 +4,7 @@ from pathlib import Path
 
 import pytest
 
-from silent_dive.panel import Panel
+from silent_dive.panel import Gone, Panel
 
 # Stands in for the Swift program: gives this answer when asked.
 STAND_IN = """
@@ -17,6 +17,16 @@ for line in sys.stdin:
         if m.get("text") == "slow":
             time.sleep(0.3)
         print("gone" if m.get("n") == 9 else "away" if "Gone" in m["app"] else "ok", flush=True)
+    elif m["state"] == "shot":
+        print({{"Notes": "anBlZw==", "Locked": "denied", "Slow": "late"}}.get(m["app"][3:-4], "away"), flush=True)
+    elif m["state"] == "under":
+        print(json.dumps({{"role": "button", "name": "Send"}}) if m["x"] == 1 else "gone", flush=True)
+    elif m["state"] in ("at", "drag", "scroll"):
+        want = {{"at": {{"x": 1, "y": 2, "count": 2}}, "drag": {{"x": 1, "y": 2, "x2": 3, "y2": 4}},
+                "scroll": {{"x": 1, "y": 2, "dy": -300}}}}[m["state"]]
+        print("ok" if all(m[k] == v for k, v in want.items()) else "gone", flush=True)
+    elif m["state"] == "missing":
+        print('["Accessibility", "Screen Recording"]', flush=True)
     elif "app" in m:
         print("ok" if m["text"] == "hi" or m["paste"] and m["text"] == "a\\n\\tb" else "away", flush=True)
     if m["state"] == "front":
@@ -98,3 +108,31 @@ def test_a_late_answer_to_a_cancelled_request_is_not_used(panel):
     start = time.monotonic()
     p.menu(notes, "slow", cancelled=lambda: time.monotonic() - start > 0.05)
     assert p.read(notes)["app"] == "Notes"
+
+
+def test_a_picture_of_one_window(panel):
+    p = panel("")
+    assert p.shot(Path("/A/Notes.app")) == b"jpeg"
+    for name, words in [("Locked", "Screen Recording"), ("Mail", "Mail has no window"), ("Slow", "took too long")]:
+        with pytest.raises(RuntimeError, match=words):
+            p.shot(Path(f"/A/{name}.app"))
+    assert p.shot(Path("/A/Notes.app"), cancelled=lambda: True) == b""
+
+
+def test_pointing_at_the_picture(panel):
+    p = panel("")
+    notes = Path("/A/Notes.app")
+    assert p.under(notes, 1, 2) == {"role": "button", "name": "Send"}
+    p.at(notes, 1, 2, count=2)
+    p.drag(notes, 1, 2, 3, 4)
+    p.scroll(notes, 1, 2, -300)
+    with pytest.raises(Gone):
+        p.under(notes, 5, 5)
+    with pytest.raises(Gone):
+        p.at(notes, 5, 5)
+
+
+def test_missing_permissions(panel):
+    p = panel("")
+    assert p.missing() == ["Accessibility", "Screen Recording"]
+    assert p.missing(screen=False) == ["Accessibility"]

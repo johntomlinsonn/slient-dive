@@ -7,8 +7,13 @@
 // It reads and operates a running app through Accessibility. {"state": "read", "app": path} answers with one line of JSON
 // {app, title, menus, items}; {"state": "menu", "app", "text": "File > New"}, {"state": "click", "app", "n", "count"} and
 // {"state": "set", "app", "n", "text"} (n: an item of the last read) answer "ok", "away" or "gone".
+// {"state": "shot", "app"} answers with a JPEG of its front window in base64, or "denied", "away" or "late". Over that
+// picture, x and y on a 0-1000 grid: "under" answers {role, name}; "at" (x, y, count), "drag" (x, y, x2, y2) and "scroll"
+// (x, y, dy) answer "ok", "away" or "gone" (the window moved or closed, or something covers the point).
+// {"state": "missing"} answers with a JSON list of the macOS permissions not given. It never asks for one.
 // Colours taken from Freefall's Theme.swift, so the two read as one product. The box is black like the notch itself.
 import AppKit
+import ScreenCaptureKit
 import SwiftUI
 
 struct Message: Decodable, Equatable {
@@ -20,6 +25,7 @@ struct Message: Decodable, Equatable {
     var n: Int?
     var count: Int?
     var paste: Bool?
+    var x, y, x2, y2, dy: Int?
 }
 
 func color(_ hex: UInt32) -> Color {
@@ -311,14 +317,15 @@ struct Node {
 
     init(_ element: AXUIElement) {
         let a = attributes(element, Node.names)
-        func text(_ name: String) -> String {
+        func text(_ name: String, _ most: Int = 120) -> String {
             let v = a[name]
             let s = v as? String ?? (v as? NSNumber)?.stringValue ?? ""
-            return String(s.trimmingCharacters(in: .whitespacesAndNewlines).prefix(120))
+            return String(s.trimmingCharacters(in: .whitespacesAndNewlines).prefix(most))
         }
         self.element = element
         role = text("AXRole"); subrole = text("AXSubrole"); title = text("AXTitle"); description = text("AXDescription")
-        placeholder = text("AXPlaceholderValue"); help = text("AXHelp"); value = text("AXValue")
+        placeholder = text("AXPlaceholderValue"); help = text("AXHelp")
+        value = text("AXValue", role == "AXTextArea" ? 6000 : 120)  // all of the open document: changing it takes that
         let id = text("AXIdentifier")
         identifier = id.hasPrefix("_") ? "" : id  // AppKit's own numbering, not a name
         frame = rectangle(a["AXPosition"], a["AXSize"])
@@ -598,19 +605,25 @@ func click(_ element: AXUIElement, count: Int, in path: String) -> String {
     let place = rectangle(attribute(element, "AXPosition"), attribute(element, "AXSize"))
     guard let f = place, f.width > 1 else { return "gone" }
     let point = CGPoint(x: f.midX, y: f.midY)
-    var hit: AXUIElement?
-    AXUIElementCopyElementAtPosition(AXUIElementCreateSystemWide(), Float(point.x), Float(point.y), &hit)
-    guard isWithin(hit, element) else { return "gone" }  // something else is on top of it
+    guard let pid = running(path)?.processIdentifier, uncovered(point, pid),
+          isWithin(hitTest(pid, point), element) else { return "gone" }  // something else is on top of it
+    mouseClick(point, count: count)
+    return "ok"
+}
+
+func mouse(_ kind: CGEventType, _ point: CGPoint, click: Int = 1) {
+    let event = CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: point, mouseButton: .left)
+    event?.flags = []
+    event?.setIntegerValueField(.mouseEventClickState, value: Int64(click))
+    event?.post(tap: .cghidEventTap)
+}
+
+func mouseClick(_ point: CGPoint, count: Int) {
     for i in 1...max(1, min(count, 3)) {
-        for kind in [CGEventType.leftMouseDown, .leftMouseUp] {
-            let event = CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: point, mouseButton: .left)
-            event?.flags = []
-            event?.setIntegerValueField(.mouseEventClickState, value: Int64(i))
-            event?.post(tap: .cghidEventTap)
-        }
+        mouse(.leftMouseDown, point, click: i)
+        mouse(.leftMouseUp, point, click: i)
         usleep(30_000)
     }
-    return "ok"
 }
 
 func set(_ element: AXUIElement, to text: String, in path: String) -> String {
@@ -641,7 +654,171 @@ func set(_ element: AXUIElement, to text: String, in path: String) -> String {
     return "ok"
 }
 
+// Pictures of one window, and pointing at what is in them.
+
+struct OnScreen { let id: CGWindowID; let pid: pid_t; let frame: CGRect; let layer: Int; let alpha: Double }
+
+/// Front to back, all layers.
+func onScreen() -> [OnScreen] {
+    let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]]
+    return (rows ?? []).compactMap { w in
+        guard let id = w[kCGWindowNumber as String] as? CGWindowID, let pid = w[kCGWindowOwnerPID as String] as? pid_t,
+              let bounds = w[kCGWindowBounds as String] as? NSDictionary, let frame = CGRect(dictionaryRepresentation: bounds)
+        else { return nil }
+        return OnScreen(id: id, pid: pid, frame: frame, layer: w[kCGWindowLayer as String] as? Int ?? 0,
+                        alpha: (w[kCGWindowAlpha as String] as? NSNumber)?.doubleValue ?? 1)
+    }
+}
+
+/// Would a click there reach this app? macOS says which window it reaches: not a box that lets clicks through, nor the
+/// Dock's see-through window over the whole screen. Our own box is put away first when it is in the way.
+func uncovered(_ point: CGPoint, _ pid: pid_t) -> Bool {
+    let fromBelow = CGPoint(x: point.x, y: CGDisplayBounds(CGMainDisplayID()).height - point.y)
+    func top() -> pid_t? {
+        let id = NSWindow.windowNumber(at: fromBelow, belowWindowWithWindowNumber: 0)
+        return onScreen().first { Int($0.id) == id }?.pid
+    }
+    if top() == ProcessInfo.processInfo.processIdentifier {
+        DispatchQueue.main.sync { model.open = false; panel.orderOut(nil) }
+        usleep(100_000)
+    }
+    return top() == pid
+}
+
+func hitTest(_ pid: pid_t, _ point: CGPoint) -> AXUIElement? {
+    var hit: AXUIElement?
+    AXUIElementCopyElementAtPosition(AXUIElementCreateApplication(pid), Float(point.x), Float(point.y), &hit)
+    return hit
+}
+
+/// The window of the last picture, and the part of the screen the picture shows.
+var lastShot: (app: String, pid: pid_t, id: CGWindowID, frame: CGRect, area: CGRect)?
+
+/// The JPEG and the rectangle it shows: the window alone, or with what is open over it (a sheet, menu or popover of the
+/// same app). Single-window capture as in Freefall's Capture.swift (MIT).
+func capture(_ main: OnScreen, _ extras: [OnScreen]) async throws -> (jpeg: Data, area: CGRect)? {
+    let content = try await SCShareableContent.excludingDesktopWindows(true, onScreenWindowsOnly: true)
+    let ids = Set([main.id] + extras.map(\.id))
+    let windows = content.windows.filter { ids.contains($0.windowID) }
+    guard let window = windows.first(where: { $0.windowID == main.id }) else { return nil }
+    var area = main.frame
+    let filter: SCContentFilter
+    let config = SCStreamConfiguration()
+    if windows.count == 1 {
+        filter = SCContentFilter(desktopIndependentWindow: window)
+        config.ignoreShadowsSingleWindow = true  // or the picture is not the window's frame
+    } else {
+        let middle = CGPoint(x: main.frame.midX, y: main.frame.midY)
+        guard let display = content.displays.first(where: { $0.frame.contains(middle) }) else { return nil }
+        area = extras.reduce(area) { $0.union($1.frame) }.intersection(display.frame)
+        filter = SCContentFilter(display: display, including: windows)
+        config.sourceRect = area.offsetBy(dx: -display.frame.minX, dy: -display.frame.minY)
+        config.ignoreShadowsDisplay = true
+    }
+    let scale = min(CGFloat(filter.pointPixelScale), 1280 / max(area.width, area.height))
+    config.width = max(1, Int(area.width * scale))
+    config.height = max(1, Int(area.height * scale))
+    config.showsCursor = false
+    let image = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+    let jpeg = NSBitmapImageRep(cgImage: image).representation(using: .jpeg, properties: [.compressionFactor: 0.7])
+    return jpeg.map { ($0, area) }
+}
+
+/// Waited for on the ax queue, so that answers stay in the order they were asked, but never more than 3 s.
+func shot(_ path: String) -> String {
+    lastShot = nil
+    guard CGPreflightScreenCaptureAccess() else { return "denied" }
+    guard let target = running(path) else { return "away" }
+    let pid = target.processIdentifier, app = AXUIElementCreateApplication(pid)
+    var window = elementAttribute(app, "AXFocusedWindow")
+    if window.map({ attribute($0, "AXRole") as? String == "AXSheet" }) ?? true {
+        window = elementAttribute(app, "AXMainWindow") ?? window
+    }
+    let place = window.flatMap { rectangle(attribute($0, "AXPosition"), attribute($0, "AXSize")) }
+    let mine = onScreen().filter { $0.pid == pid && $0.alpha > 0 && $0.frame.width > 1 && $0.frame.height > 1 }
+    guard let main = mine.first(where: { $0.frame == place }) ?? mine.first(where: { $0.layer == 0 }) else { return "away" }
+    let menuLayer = Int(CGWindowLevelForKey(.popUpMenuWindow))
+    let extras = mine.prefix { $0.id != main.id }.filter { $0.layer == menuLayer || $0.frame.intersects(main.frame) }
+    let done = DispatchSemaphore(value: 0)
+    var result: (jpeg: Data, area: CGRect)?
+    let task = Task.detached {
+        let taken = try? await capture(main, Array(extras))
+        result = taken
+        done.signal()
+    }
+    guard done.wait(timeout: .now() + 3) == .success else { task.cancel(); return "late" }
+    guard let taken = result else { return "away" }
+    lastShot = (path, pid, main.id, main.frame, taken.area)
+    return taken.jpeg.base64EncodedString()
+}
+
+func point(_ message: Message, in path: String) -> String {
+    guard let target = running(path) else { return "away" }
+    let pid = target.processIdentifier
+    guard let last = lastShot, last.app == path, last.pid == pid,
+          onScreen().contains(where: { $0.id == last.id && $0.frame == last.frame }) else { return "gone" }
+    func place(_ x: Int?, _ y: Int?) -> CGPoint? {
+        guard let x, let y, (0...1000).contains(x), (0...1000).contains(y) else { return nil }
+        return CGPoint(x: last.area.minX + last.area.width * CGFloat(min(x, 999)) / 1000,
+                       y: last.area.minY + last.area.height * CGFloat(min(y, 999)) / 1000)
+    }
+    guard let from = place(message.x, message.y) else { return "gone" }
+    if message.state == "under" {
+        guard let hit = hitTest(pid, from) else { return "{}" }
+        var element = hit, node = Node(hit)
+        // A button's label or picture is named by the button.
+        for _ in 0..<3 where !node.secure && node.name.isEmpty && node.value.isEmpty {
+            guard let up = elementAttribute(element, "AXParent"), Node(up).role != "AXWindow" else { break }
+            element = up; node = Node(up)
+        }
+        let found = node.secure ? ["role": "AXSecureTextField", "name": ""]
+            : ["role": node.kind ?? node.role, "name": node.name.isEmpty && node.kind == "text" ? node.value : node.name]
+        let data = try? JSONSerialization.data(withJSONObject: found, options: [.withoutEscapingSlashes])
+        return data.map { String(decoding: $0, as: UTF8.self) } ?? "{}"
+    }
+    let to = message.state == "drag" ? place(message.x2, message.y2) : from
+    // ponytail: scrolling wants the app in front too; posting to its pid from behind has not been tried.
+    guard let to, inFront(path), uncovered(from, pid), uncovered(to, pid) else { return "gone" }
+    let count = message.count ?? 1
+    if message.state == "at", count == 1, let hit = hitTest(pid, from) {
+        var names: CFArray?
+        AXUIElementCopyActionNames(hit, &names)
+        if (names as? [String] ?? []).contains("AXPress") { return perform(hit) }
+    }
+    let pointer = CGEvent(source: nil)?.location
+    switch message.state {
+    case "at": mouseClick(from, count: count)
+    case "drag":
+        mouse(.leftMouseDown, from)
+        for i in 1...8 {
+            usleep(20_000)
+            let t = CGFloat(i) / 8
+            mouse(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t))
+        }
+        mouse(.leftMouseUp, to)
+    default:
+        mouse(.mouseMoved, from)
+        let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
+                            wheel1: Int32(clamping: -(message.dy ?? 0)), wheel2: 0, wheel3: 0)
+        wheel?.location = from
+        wheel?.flags = []
+        wheel?.post(tap: .cghidEventTap)
+    }
+    usleep(50_000)  // the app gets the events before the pointer goes back
+    if let pointer { CGWarpMouseCursorPosition(pointer) }
+    return "ok"
+}
+
+func missing() -> String {
+    var out: [String] = []
+    if !AXIsProcessTrusted() { out.append("Accessibility") }
+    if !CGPreflightScreenCaptureAccess() { out.append("Screen Recording") }
+    return "[" + out.map { "\"\($0)\"" }.joined(separator: ",") + "]"
+}
+
 func operate(_ message: Message, in path: String) -> String {
+    if message.state == "shot" { return shot(path) }
+    if ["under", "at", "drag", "scroll"].contains(message.state) { return point(message, in: path) }
     if message.state == "read" { return read(path) }
     guard let target = running(path) else { return "away" }
     if message.state == "menu" {
@@ -677,8 +854,9 @@ func place() {
 
 func show(_ message: Message) {
     if message.state == "front" { return say(NSWorkspace.shared.frontmostApplication?.bundleURL?.path ?? "") }
+    if message.state == "missing" { return say(missing()) }
     if let app = message.app {
-        if ["read", "menu", "click", "set"].contains(message.state) {
+        if ["read", "menu", "click", "set", "shot", "under", "at", "drag", "scroll"].contains(message.state) {
             return axQueue.async { say(operate(message, in: app)) }
         }
         return act(message, in: app)
@@ -716,7 +894,12 @@ func show(_ message: Message) {
     }
 }
 
+// Only once it has started: a box shown earlier makes this the app in front, and it stays so.
+let started = DispatchSemaphore(value: 0)
+let starting = NotificationCenter.default.addObserver(forName: NSApplication.didFinishLaunchingNotification, object: app,
+                                                      queue: nil) { _ in started.signal() }
 Thread.detachNewThread {
+    started.wait()
     while let line = readLine() {
         guard let message = try? JSONDecoder().decode(Message.self, from: Data(line.utf8)) else { continue }
         DispatchQueue.main.async { show(message) }

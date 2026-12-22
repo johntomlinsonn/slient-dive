@@ -1,7 +1,7 @@
 """Requests this Mac can carry out at once, with no planner: open an app or a page, press a shortcut, a media key.
 
 vocabulary() is everything the lip reader may pick from in the live program. A request with no action here goes to
-Freefall. So does anything that sends, calls, pays or empties the trash; RISKY says which requests need a yes first.
+the planner (recipe.py). So does anything that sends, calls, pays or empties the trash; RISKY says which requests need a yes first.
 """
 
 import datetime
@@ -94,8 +94,8 @@ APPS = {"weather": ["show me the weather", "what is the weather"],
         "calendar": ["show my calendar for today", "show my calendar"]}
 TRICKS = {"open male app", "close this cab", "copy that ring", "baste the text here", "bin this page"}  # look-alikes, for testing
 QUIT = "cmd+q"  # a misread one could close a lot, or the program itself
-# Cannot be taken back, so a cancel would come too late. ponytail: judged by the words of the request alone; Freefall's
-# own check of what it is about to click needs element names, which it only has with --target-app.
+# Cannot be taken back, so a cancel would come too late. ponytail: judged by the words of the request alone;
+# recipe.final judges the buttons themselves.
 RISKY = re.compile(r"\b(send|reply|respond|forward this|call|tell|post|tweet|share|submit|delete|remove|erase|empty|"
                    r"trash|pay|buy|purchase|order|transfer|password|cancel my|restart (?:my|the|this) (?:mac|computer)|"
                    r"shut ?down|(?:log|sign) (?:me )?(?:out|off)|quit|unsubscribe|check ?out|reset)\b|(^|\band )(text|message|e-?mail) ", re.I)
@@ -346,7 +346,7 @@ def _number(words: str) -> float | None:
 
 def _sum(text: str) -> str | None:
     """The answer to one operation on two numbers, or None when it is not a sum."""
-    # ponytail: one operation only; "two plus three times four" needs precedence, so it goes to Freefall
+    # ponytail: one operation only; "two plus three times four" needs precedence, so it goes to the planner
     text = text.lower().replace("’", "'").strip(" ?.!=")
     text = re.sub(r"^(?:what is|what's|whats|how much is|calculate) ", "", text)
     for name, operation in OPERATIONS.items():
@@ -398,6 +398,9 @@ def _search(text: str) -> Action | None:
             if site == "spotify":
                 if text.startswith("play ") and re.fullmatch(ANY_MUSIC, words):  # nothing to look for: its Play button
                     return None
+                words = re.sub(r"^me (?=.)", "", words)
+                if re.match(r"(?:my|our)\b", words):  # "my favorite song" is in their library, not in a search
+                    return None
                 words = re.sub(r"^the (?:song|track|album) (?!of |and |for )(?=.)", "", words)
                 if "spotify" in installed():
                     return Action("open", SPOTIFY + quote(words), f"Searched spotify for {words}")
@@ -426,7 +429,7 @@ def _loose() -> dict[str, Action]:
 
 
 def find(request: str) -> Action | None:
-    """The action for a request, or None when it needs Freefall."""
+    """The action for a request, or None when it needs the planner."""
     # Dictation and sums come first: they need the capitals and signs the cleaning below takes out.
     m = re.fullmatch(r"\s*(?:type (.+)|write (.+) here[.!]?)\s*", request, re.I)
     if m and not re.search(r"\b(and|then) (then |go|press|hit|send|start|submit|search|save)", request, re.I):  # more to do
@@ -435,6 +438,7 @@ def find(request: str) -> Action | None:
     if answer := _sum(request):
         return Action("say", "sum", answer)
     text = " ".join(re.sub(r"[^\w' .+&-]", " ", request.lower()).split()).rstrip(".")
+    text = re.sub(r"\bevery window\b", "all windows", text)
     short = re.sub(r"^(?:open|launch|switch to|go to|bring up)(?: up)? (?:(?:the|my|a|an) )?(.+?)(?: app)?$", r"open \1", text)
     for table in (_table(), _more(), _extra()):  # in this order, so what was found before is found the same
         if action := table.get(text) or table.get(short):

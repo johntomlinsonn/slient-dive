@@ -67,6 +67,16 @@ def test_serves_on_loopback_and_stops_even_after_an_error(fake):
     assert not list(fake.glob("sd-omlx-*"))
 
 
+def test_a_picture_goes_before_the_text(monkeypatch):
+    brain, sent = planner.Planner.__new__(planner.Planner), []
+    monkeypatch.setattr(brain, "_complete", lambda messages, max_tokens: sent.append(messages[1]["content"]), raising=False)
+    brain.chat("s", "where", picture=b"hi")
+    brain.chat("s", "where")
+    brain.chat("s", "where", 1, picture=b"hi")
+    image = {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,aGk="}}
+    assert sent == [[image, {"type": "text", "text": "where"}], "where", "where"]
+
+
 def test_server_that_dies_says_why(fake, monkeypatch):
     monkeypatch.setenv("FAKE_DIE", "1")
     with pytest.raises(RuntimeError, match="boom"):

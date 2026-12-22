@@ -125,7 +125,10 @@ class Planner:
                     raise RuntimeError(f"model {self.model} did not answer: {error}") from error
                 time.sleep(1)
 
-    def chat(self, system: str, user: str, max_tokens: int = 700) -> str:
+    def chat(self, system: str, user: str, max_tokens: int = 700, picture: bytes | None = None) -> str:
+        if picture and max_tokens != 1:  # 1 only means "get ready"
+            url = "data:image/jpeg;base64," + base64.b64encode(picture).decode()
+            user = [{"type": "image_url", "image_url": {"url": url}}, {"type": "text", "text": user}]
         return self._complete(
             [{"role": "system", "content": system}, {"role": "user", "content": user}], max_tokens)
 
