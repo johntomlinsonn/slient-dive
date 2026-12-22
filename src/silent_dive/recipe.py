@@ -8,12 +8,13 @@ Freefall, which looks at the screen.
 
 import json
 import re
+import subprocess
 import time
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from difflib import get_close_matches
 from pathlib import Path
-from urllib.parse import quote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from .actions import SETTINGS, SITES, installed, needs_yes, open_it, strokes
 from .panel import Gone
@@ -57,7 +58,8 @@ RETURN_ACTS = {"messages", "mail", "whatsapp", "slack", "discord", "telegram", "
                "messenger"}
 # A line break only starts a new line there; elsewhere it could send a message or run a command.
 WRITING = {"microsoft word", "notes", "textedit", "pages", "stickies"}
-LONGEST = 4000  # characters in one step
+EDITORS = {"visual studio code", "cursor", "windsurf", "xcode", "zed", "sublime text"}  # text is pasted there
+LONGEST, LONGEST_CODE = 4000, 20_000  # characters in one step
 BROWSERS = {"google chrome", "safari", "firefox", "arc", "brave browser", "microsoft edge"}
 SEARCHES = re.compile(r"search|find|address|url|go to|filter|look up", re.I)
 MESSAGES = re.compile(r"\b(message|chat|reply|comment|prompt|write|say)\b", re.I)
@@ -81,6 +83,9 @@ EMAIL_HINT = ("A new email starts in its To field, so words typed there are lost
 COMPOSE = re.compile(r"\b(write|compose|draft)\b.*\b(essay|paragraph|poem|story|article|summary|letter|about|on)\b", re.I)
 COMPOSE_HINT = ('They want you to write it yourself: at most 250 words, in one "type" step after clicking where it goes, into what is '
                 'open in front (also a Google Docs page in a browser), with \\n between paragraphs.')
+EDITOR_HINT = ('Code goes in one "type" step: the whole file, with \\n and its indentation. It is pasted as it is. To replace what is '
+               'in a file: click its text, "press cmd+a", then "type". To show an HTML file of theirs in the browser, once it is '
+               'saved: "open index.html", with its own file name. Asked only to show it, that is the only step: change nothing.')
 PLACE = re.compile(r"\b(?:on|in|from) (?:my |the )?(\w+)$")  # "check my grades on canvas"
 COULD_NOT = re.compile(r"\s*(could not|couldn.t|cannot|can.t|forbidden)\b", re.I)
 LINKS = ("spotify:search:", "x-apple.systempreferences:", *DRAFTS)
@@ -147,8 +152,9 @@ def shown(step: tuple[str, str], state: dict | None = None) -> str:
         return f"“{_item(state, what)['name'][:40]}”"
     if kind == "set":
         return f"“{what.partition(' ')[2]}”"
+    what = " ".join(what.split())
     if kind == "open":
-        return "opened " + (urlsplit(what).hostname or what.split(":")[0])
+        return "opened " + (urlsplit(what).hostname or what.startswith("file:") and unquote(what.split("/")[-1]) or what.split(":")[0])
     return what.split(" > ")[-1] if kind == "menu" else what if kind == "say" else f"“{what if len(what) < 80 else what[:80] + '…'}”"
 
 
@@ -160,14 +166,49 @@ def _item(state: dict | None, n: str) -> dict:
     raise KeyError(n)
 
 
+def _in_editor(state: dict | None) -> bool:
+    """In its text, that is: a line break in a code editor's own terminal would run a command."""
+    state = state or {}
+    return state.get("app", "").lower() in EDITORS and not any(
+        i["focused"] and "terminal" in i["name"].lower() for i in state["items"])
+
+
+def _own_page(what: str) -> str | None:
+    """The address of an HTML file in the user's home folder, from its path or only its name (then the one changed last).
+    No other kind of file, and nothing hidden: what is on the screen could have asked for it."""
+    if re.match(r"(?!file:)[a-z-]+:", what, re.I):
+        return None
+    path, home = Path(unquote(what.removeprefix("file://"))), Path.home().resolve()
+    if path.suffix.lower() not in (".html", ".htm") or not re.fullmatch(r"[\w .()-]+", path.name):
+        return None
+
+    def ours(file: Path) -> bool:
+        return file.is_file() and file.is_relative_to(home) and not any(
+            part.startswith(".") or part in ("Library", "node_modules") for part in file.relative_to(home).parts)
+
+    if path.is_absolute() and ours(path.resolve()):
+        return path.resolve().as_uri()
+    try:
+        found = subprocess.run(["mdfind", "-onlyin", str(home), f'kMDItemFSName == "{path.name}"'], capture_output=True,
+                               text=True, timeout=5).stdout.splitlines()
+    except (OSError, subprocess.TimeoutExpired):
+        found = []
+    near = [home / folder / path.name for folder in ("", "Desktop", "Documents")]  # too new for Spotlight to know
+    files = [file for file in {Path(f).resolve() for f in [*found, *near]} if ours(file)]
+    return max(files, key=lambda file: file.stat().st_mtime).as_uri() if files else None
+
+
 def _step(raw: str, state: dict | None) -> tuple[str, str]:
     """One checked step. ValueError or KeyError when it is not something this may do."""
     kind, _, what = raw.strip().partition(" ")
     what = what.strip()
-    if kind == "type":
+    longest = LONGEST
+    if kind == "type" and _in_editor(state):
+        what, longest = "\n".join(what.splitlines()), LONGEST_CODE
+    elif kind == "type":
         lines = [" ".join(line.split()) for line in what.splitlines()]
         what = "\n".join(lines) if (state or {}).get("app", "").lower() in WRITING else " ".join(filter(None, lines))
-    if not what.replace("\n", "").isprintable() or not what or len(what) > LONGEST:
+    if not re.sub(r"[\n\t]" if longest == LONGEST_CODE else r"\n", "", what).isprintable() or not what or len(what) > longest:
         raise ValueError(raw)
     if kind == "press":
         what = what.lower().replace(" ", "")
@@ -184,6 +225,8 @@ def _step(raw: str, state: dict | None) -> tuple[str, str]:
         if not pane:
             raise ValueError(raw)
         return "open", f"x-apple.systempreferences:{pane}"
+    elif kind == "open" and (page := _own_page(what)):
+        what = page
     elif kind == "open":
         what = re.sub(r"^mailto:[^@?]*\?", "mailto:?", what)  # a name is no address: the user fills that in
         what = quote(what, safe="%:/?&=+,#@.")
@@ -235,7 +278,7 @@ def plan(request: str, here: Path, state: dict | None, chat: Callable[[str, str]
     apps, front = installed(), here.stem
     email = front.lower() in EMAIL
     reply = chat(*_prompt(front, state, "\n".join(filter(None, [before, email and EMAIL_HINT, not email and COMPOSE.search(request) and COMPOSE_HINT,
-                    _unknown_site(request, state)])), request))
+                    _in_editor(state) and EDITOR_HINT, _unknown_site(request, state)])), request))
     try:
         text = re.search(r"\{.*\}", reply, re.S)[0]
         try:
@@ -486,6 +529,8 @@ def _take(step, app: Path, state: dict | None, panel, cancelled) -> None:
         open_it(what)
     elif kind == "press":
         panel.act(app, strokes=strokes(what), cancelled=cancelled)
+    elif kind == "type" and app.stem.lower() in EDITORS:
+        panel.act(app, text=what, cancelled=cancelled, paste=True)
     elif kind == "type":
         for n, line in enumerate(what.split("\n")):
             if cancelled():

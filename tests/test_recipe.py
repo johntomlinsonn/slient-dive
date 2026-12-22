@@ -1,6 +1,7 @@
 import json
+import os
 from pathlib import Path
-from types import SimpleNamespace
+from types import SimpleNamespace as NS
 
 import pytest
 
@@ -119,7 +120,7 @@ GOOGLE = "https://www.google.com/search?q=x"
     ("open", GOOGLE, "search for x", "Safari", [("Edit > Find", "cmd+f")], True),
 ])
 def test_a_common_shortcut_fits_unless_the_app_lists_another_way(kind, value, request_, app, menus, fitting):
-    action = SimpleNamespace(kind=kind, value=value)
+    action = NS(kind=kind, value=value)
     assert recipe.fits(action, request_, {**screen(menus=menus), "app": app}) is fitting
     assert recipe.fits(action, request_, None)
 
@@ -190,9 +191,9 @@ class Panel:
     def read(self, app, cancelled=None):
         return self.screens.pop(0) if len(self.screens) > 1 else self.screens[0]
 
-    def act(self, app, strokes=None, text="", cancelled=None):
+    def act(self, app, strokes=None, text="", cancelled=None, paste=False):
         if strokes or text:
-            self.log.append(("act", app.stem, strokes or text))
+            self.log.append(("paste" if paste else "act", app.stem, strokes or text))
 
     def click(self, app, n, count=1, cancelled=None):
         self.log.append(("click", n, count))
@@ -315,6 +316,39 @@ def test_a_site_it_does_not_know_is_searched_for():
     assert not recipe._unknown_site("search for cats on youtube", STATE)
     assert not recipe._unknown_site("check my grades on canvas", screen(title="Canvas dashboard"))
     assert not recipe._unknown_site("go back", STATE)
+
+
+def test_code_is_pasted_whole_into_an_editor_but_not_into_its_terminal():
+    code = "def f():\n    if x:\n\treturn 1"
+    editor = {**STATE, "app": "Visual Studio Code"}
+    step = recipe._step("type " + code, editor)
+    assert step == ("type", code)
+    panel = Panel(editor)
+    recipe._take(step, Path("/A/Visual Studio Code.app"), editor, panel, lambda: False)
+    assert panel.log == [("paste", "Visual Studio Code", code)]
+    terminal = {**editor, "items": [{**STATE["items"][5], "name": "Terminal 1, zsh", "focused": True}]}
+    assert recipe._step("type a\nb", terminal) == ("type", "a b")
+
+
+def test_only_the_users_own_html_pages_open(monkeypatch, tmp_path):
+    monkeypatch.setattr(recipe.Path, "home", lambda: tmp_path)
+    found = []
+    monkeypatch.setattr(recipe.subprocess, "run", lambda *a, **k: NS(stdout="\n".join(map(str, found))))
+    old, new, hidden = tmp_path / "old/index.html", tmp_path / "my site/index.html", tmp_path / ".x/index.html"
+    for n, file in enumerate((old, new, hidden)):
+        file.parent.mkdir()
+        file.write_text("hi")
+        os.utime(file, (n, n))
+        found.append(file)
+    (tmp_path / "notes.txt").write_text("hi")
+    newest = new.resolve().as_uri()
+    assert recipe._step("open index.html", STATE) == ("open", newest) and recipe.shown(("open", newest)) == "opened index.html"
+    assert recipe._step(f"open {old}", STATE) == ("open", old.resolve().as_uri())
+    assert recipe._step(f"open {newest}", STATE) == ("open", newest)
+    found.clear()
+    for bad in (tmp_path / "notes.txt", "missing.html", 'a" || b.html', "https://evil.example/index.html"):
+        with pytest.raises((ValueError, KeyError)):
+            recipe._step(f"open {bad}", STATE)
 
 
 def test_a_forgotten_bracket_after_the_steps_is_put_back():

@@ -84,9 +84,10 @@ class Panel:
         return Path(self._request(state="front"))
 
     def act(self, app: Path, strokes: list[list[int]] | None = None, text: str = "",
-            cancelled: Callable[[], bool] = lambda: False) -> None:
-        """Press keys or type in this app, once it is in front with a window. RuntimeError, and no key, when it is not."""
-        answer = self._request(cancelled, state="act", app=str(app), strokes=strokes or [], text=text)
+            cancelled: Callable[[], bool] = lambda: False, paste: bool = False) -> None:
+        """Press keys or type in this app, once it is in front with a window. RuntimeError, and no key, when it is not.
+        paste: the text goes in at once, through the clipboard, which then gets back what was on it."""
+        answer = self._request(cancelled, state="act", app=str(app), strokes=strokes or [], text=text, paste=paste)
         if answer == "away":
             raise RuntimeError(f"{app.stem} did not come to the front, so nothing was typed")
 

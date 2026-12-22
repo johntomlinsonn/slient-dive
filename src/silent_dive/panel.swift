@@ -2,6 +2,7 @@
 // In, one JSON object a line: {"state": "...", "title": "...", "text": "..."}. Out: "yes" or "no", after the state ask.
 // It also presses keys, for actions.py: {"state": "keys" or "media", "strokes": [[code, flags]]}. With "app", the path of
 // an app (recipe.py): keys and text go there once it is in front with a window; out: "ok", or "away" if it never is.
+// "paste": true puts that text in through the clipboard, which then gets back what was on it.
 // {"state": "front"} answers with the path of the app in front.
 // It reads and operates a running app through Accessibility. {"state": "read", "app": path} answers with one line of JSON
 // {app, title, menus, items}; {"state": "menu", "app", "text": "File > New"}, {"state": "click", "app", "n", "count"} and
@@ -18,6 +19,7 @@ struct Message: Decodable, Equatable {
     var app: String?
     var n: Int?
     var count: Int?
+    var paste: Bool?
 }
 
 func color(_ hex: UInt32) -> Color {
@@ -189,6 +191,30 @@ func type(_ text: String) {
     }
 }
 
+/// The text in one piece: code editors add closing tags and brackets to what is typed. The clipboard is the user's, so it
+/// gets back what was on it, unless they copied something in the meantime.
+func paste(_ text: String, on board: NSPasteboard = .general, then done: @escaping () -> Void) {
+    let kept = (board.pasteboardItems ?? []).map { old in
+        let item = NSPasteboardItem()
+        for kind in old.types { if let data = old.data(forType: kind) { item.setData(data, forType: kind) } }
+        return item
+    }
+    let ours = NSPasteboardItem()
+    ours.setString(text, forType: .string)
+    ours.setString("", forType: .init("org.nspasteboard.TransientType"))  // clipboard managers leave it out
+    board.prepareForNewContents(with: .currentHostOnly)  // not to the user's phone
+    board.writeObjects([ours])
+    let count = board.changeCount
+    press([[9, 1 << 20]])  // cmd+v
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {  // the app reads the clipboard in its own time
+        if board.changeCount == count {
+            board.clearContents()
+            if !kept.isEmpty { board.writeObjects(kept) }
+        }
+        done()
+    }
+}
+
 /// In front, and showing a window: an app that is still starting would lose the keys. Safari's path is not the one it
 /// runs from, so apps are compared by identifier.
 func isReady(_ path: String) -> Bool {
@@ -203,6 +229,7 @@ func isReady(_ path: String) -> Bool {
 func act(_ message: Message, in app: String, tries: Int = 100) {
     if isReady(app) {
         press(message.strokes ?? [])
+        if message.paste == true { return paste(message.text ?? "") { say("ok") } }
         type(message.text ?? "")
         return say("ok")
     }

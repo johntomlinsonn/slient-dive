@@ -51,5 +51,5 @@ Add one line each, with the source. Fix or remove lines that turn out to be wron
 - Freefall's own `chatgpt` provider answers every question with command lines, so `structured:chatgpt:` cannot judge "is it done?". Codex and Claude Code go through `bridge.py` instead, where the judge works. (real calls, one true and one false case each, 2026-12-22)
 - `codex app-server` always adds the user's `~/.codex/AGENTS.md`; `project_doc_max_bytes=0` does not stop it. (asked the model, Codex 0.162.1, 2026-12-22)
 - When the lip reader is unsure, a command from its own list beats the AI's guess (p1 13 against 6 of 21, p2 21 against 6 of 29), so `intent.py` tells the AI to trust that list for short odd readings: p1 12, p2 13 with Claude haiku. (held-out fold readings, M5 Pro, 2026-12-22)
-- Typing code into VS Code comes out broken: line breaks are taken out and the editor probably adds its own closing tags. It needs pasting instead, not built yet. (session log, 2026-12-22)
+- VS Code adds its own closing characters to typed code (a stray `>` in a saved page), so `panel.swift` pastes into code editors and then gives the clipboard back. Not yet tried in a live session. (saved file, 2026-12-22)
 - A `claude -p` process started ahead and waiting on stdin saves about 0.3 s a request. Use each for one request only. (recipe.plan 0.85 s against 1.19 s, 2026-12-22)

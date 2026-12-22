@@ -19,7 +19,7 @@ for line in sys.stdin:
             time.sleep(0.3)
         print("gone" if m.get("n") == 9 else "away" if "Gone" in m["app"] else "ok", flush=True)
     elif "app" in m:
-        print("ok" if m["text"] == "hi" else "away", flush=True)
+        print("ok" if m["text"] == "hi" or m["paste"] and m["text"] == "a\\n\\tb" else "away", flush=True)
     if m["state"] == "front":
         print("/A/Google Chrome.app", flush=True)
     if m["state"] == "ask":
@@ -65,6 +65,7 @@ def test_keys_for_an_app_that_never_comes_to_the_front(panel):
     p = panel("")
     assert p.front().stem == "Google Chrome"
     p.act(Path("/A/Notes.app"), text="hi")
+    p.act(Path("/A/Notes.app"), text="a\n\tb", paste=True)
     with pytest.raises(RuntimeError, match="Notes did not come"):
         p.act(Path("/A/Notes.app"), strokes=[[45, 1 << 20]])
 
