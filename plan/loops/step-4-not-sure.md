@@ -2,7 +2,7 @@
 
 - **Plan step:** 4 (pick from known commands), preparing Steps 7 and 9
 - **Owner:** Ahan, with Claude
-- **Status:** planned. Jack and Ahan agreed the limits below on 2026-12-21, before any run (reported by Ahan; see Attempts). Waiting on the code.
+- **Status:** failed (checks 1 and 2 not met; the run completed). Limits agreed by Jack and Ahan on 2026-12-21, before any run (reported by Ahan).
 
 ## Goal
 
@@ -49,4 +49,26 @@ If 1 or 2 fails, the result is "no better rule on this data". That is a result, 
 
 ## Result
 
-What we learned, and where it was saved (AGENTS.md or a skill).
+**No better rule on this data.** Official run (attempt 2) gave the same numbers as the first look (attempt 1). Apple M5 Pro 24 GB, CPU, deterministic. Within-person, 70 negatives per person (50 mouthed commands with the right one removed, 10 off-list, 10 idle):
+
+| Person | Rule | Right refused | False accepts of 70 (95% range) |
+|---|---|---|---|
+| p1 | today | 4.9% (2/41) | 37.1% (26; 26.8 to 48.9) |
+| p1 | margin | 7.3% (3/41) | 31.4% (22; 21.8 to 43.0) |
+| p1 | combined | 4.9% (2/41) | 30.0% (21; 20.5 to 41.5) |
+| p1 | judged | 9.8% (4/41) | 27.1% (19; 18.1 to 38.5) |
+| p2 | today | 6.8% (3/44) | 24.3% (17; 15.8 to 35.5) |
+| p2 | margin | 4.5% (2/44) | 57.1% (40; 45.5 to 68.1) |
+| p2 | combined | 4.5% (2/44) | 20.0% (14; 12.3 to 30.8) |
+| p2 | judged | 4.5% (2/44) | 20.0% (14; 12.3 to 30.8) |
+
+- **Check 1 FAIL:** right refused, judged minus today, +4.9 (p1) and -2.3 (p2); limit +2.0 for each. With 41 right answers, one extra refusal is 2.4 points, so the limit allows p1 none.
+- **Check 2 FAIL:** false accepts fell +7.1 points on average (p1 +10.0, p2 +4.3), range +1.4 to +13.6; limit +10.0. Neither person rose.
+- **Check 3 PASS:** 20 splits checked.
+- **"Judged" is a selection procedure,** margin or combined per person per fold on fitting clips only. A single fixed rule also fails: combined alone drops false accepts 5.7 points on average, margin alone raises p2's by 32.9. We did not switch to combined after seeing this.
+- **Margin alone is not enough:** it doubles p2's false accepts. The combined rule helps a little and costs no extra refusals.
+- **Idle says little:** 18 of 20 idle takes read as empty, which every rule refuses.
+- **Cross-person (information only):** drop +3.6 on average (-3.6 to +10.7); the rules did not transfer reliably.
+- **Not shown:** 70 negatives per person, one set of readings, ranges probably too narrow (answers treated as independent). The margin idea came from an earlier look at these people's readings, so the choice of signals was not blind.
+
+Next levers, not decided here: more recorded takes (steadier thresholds) and Auto-AVSR agreement as a signal. The limits were not changed.
