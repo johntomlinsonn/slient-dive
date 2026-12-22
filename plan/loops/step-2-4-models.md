@@ -50,7 +50,7 @@ alone that is +7.3 points (-1.1 to +17.3), so not certain on 50 takes. On the 10
 +4.8 (+2.4 to +7.5). It does not help picking from the list. The browser demo reads this way (`pair.py`); the
 dry-run demo only picks commands, so it keeps the main model.
 
-USR 2.0 added 1 point to the other two untuned and needs about 5 s per take, so it was dropped.
+USR 2.0 added 1 point to the other two untuned and needs about 5 s per take, so it was dropped. Its reader and the importer for the public sample clips were removed on 2026-12-22; both are in git at commit `a6f8e01`.
 
 ### Second person (p2: 50 mouthed commands, plus a second sitting of 50 baseline takes the same evening)
 

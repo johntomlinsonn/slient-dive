@@ -15,8 +15,8 @@ from . import RUNS
 from .clip import Clip
 from .models import DEVICE, Chaplin
 from .phrases import ALLOWED
-from .ranker import NOT_SURE
 
+NOT_SURE = "not sure"
 SHORTLIST = 100  # commands the decoder judges; CTC, which is almost free, picks them from a longer list
 LOSE = 0.05  # share of right answers the threshold may refuse on the clips it is set from
 

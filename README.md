@@ -4,7 +4,7 @@ Hold a key, mouth a command without making a sound, and an AI agent does it on y
 
 **Status: MVP, run from the command line, with web pages for recording and trying it. It can now control the Mac for real, if you ask it to.** It answers one question: can an open lip-reading model understand silent commands well enough to be useful? The plan is in [plan/PLAN.md](plan/PLAN.md). Without `--act` nothing is clicked.
 
-Needs an Apple silicon Mac, [uv](https://docs.astral.sh/uv/) and about 12 GB of disk.
+Needs an Apple silicon Mac, [uv](https://docs.astral.sh/uv/) and about 6 GB of disk.
 
 ## Set up
 
@@ -12,10 +12,7 @@ Needs an Apple silicon Mac, [uv](https://docs.astral.sh/uv/) and about 12 GB of 
 scripts/setup.sh
 ```
 
-This fetches the pinned upstream code and the model weights. Two of the weights sit on Google Drive, which often refuses with "quota used up". Everything except those two models works without them. If it refuses, run the script again later, or open the file in a browser where you are signed in to Google and save it yourself:
-
-- [Auto-AVSR](https://drive.google.com/file/d/1r1kx7l9sWnDOCnaFHIGvOtzuhFyFA88_/view) as `weights/auto_avsr.pth` (1 GB): the second model of the browser demo.
-- [USR 2.0](https://drive.google.com/file/d/1LzFOTYu45zCLOHGVLQt7pMGjw6jmmo9Y/view) as `weights/usr2_huge.pth` (7 GB): optional, only compared in the results table.
+This fetches the pinned upstream code and the model weights. One of the weights sits on Google Drive, which often refuses with "quota used up": [Auto-AVSR](https://drive.google.com/file/d/1r1kx7l9sWnDOCnaFHIGvOtzuhFyFA88_/view) (1 GB), the second model that reads together with the first. Everything else works without it. If it refuses, run the script again later, or open the file in a browser where you are signed in to Google and save it yourself as `weights/auto_avsr.pth`.
 
 ## Try it in the browser
 

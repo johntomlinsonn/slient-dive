@@ -1,4 +1,4 @@
-"""Face landmarks from MediaPipe, for the recorder and for importing video files."""
+"""Face landmarks from MediaPipe, for the recorder, the local pages and the live program."""
 
 import mediapipe as mp
 import numpy as np
@@ -32,3 +32,8 @@ class Tracker:
 
     def __exit__(self, *_):
         self.close()
+
+
+def track_all(frames, times) -> np.ndarray:
+    with Tracker() as track:
+        return np.stack([track(f, t) for f, t in zip(frames, times)])

@@ -35,7 +35,7 @@ if [[ $planner == 1 && $brain == local ]]; then
     echo "or install oMLX (https://github.com/jundot/omlx) and the Qwen model named in the README."
     exit 1
   }
-  if pgrep -f 'silent_dive\.(pooled_pair|pair_cv|pooled|tune)' >/dev/null; then
+  if pgrep -f 'silent_dive\.(pair_cv|pooled|tune)' >/dev/null; then
     echo "A tuning or experiment run is using the GPU. The planner needs about 16 GB more: wait until it finishes."
     exit 1
   fi

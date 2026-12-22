@@ -1,6 +1,6 @@
 """End-to-end demo in dry run: hold SPACE, mouth a command, pick from the top 3.
 
-    uv run python -m silent_dive.demo --participant p1 [--fake]
+    uv run python -m silent_dive.demo --participant p1
 """
 
 import argparse
@@ -17,7 +17,7 @@ import pygame
 from . import RECORDINGS, RUNS, phrases
 from .clip import save_clip
 from .freefall import Brain, describe
-from .ranker import NOT_SURE, FakeRanker
+from .rank import NOT_SURE, load_ranker
 
 ATTEMPTS = 20
 SIZE = (960, 720)
@@ -155,16 +155,10 @@ def summary(done: list[dict]) -> str:
 def main() -> None:
     args = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     args.add_argument("--participant", required=True)
-    args.add_argument("--fake", action="store_true", help="use the stand-in ranker")
     args = args.parse_args()
     if not re.fullmatch(r"[\w-]+", args.participant):  # it names folders and files
         raise SystemExit("participant: letters, digits, - and _ only")
-    if args.fake:
-        ranker = FakeRanker()
-    else:
-        from silent_dive.rank import load_ranker
-
-        ranker = load_ranker(args.participant)
+    ranker = load_ranker(args.participant)
     from .track import Tracker
 
     with Brain() as brain, Tracker() as tracker:

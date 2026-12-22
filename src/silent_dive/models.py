@@ -38,7 +38,7 @@ def _weights(name: str) -> Path:
 
 
 def pixels(crops: np.ndarray, size: int = 88) -> torch.Tensor:
-    """Gray uint8 [T, 96, 96] -> normalised [T, 88, 88], as all three models were trained."""
+    """Gray uint8 [T, 96, 96] -> normalised [T, 88, 88], as both models were trained."""
     m = (crops.shape[1] - size) // 2
     x = torch.from_numpy(crops[:, m : m + size, m : m + size].copy()).float() / 255
     return (x - 0.421) / 0.165
@@ -162,41 +162,4 @@ class AutoAvsr(Chaplin):
         return self.model.encoder(self.model.proj_encoder(self.model.frontend(x)), None)[0][0]
 
 
-class Usr2:
-    """USR 2.0 huge. Reading only: upstream ships its vocabulary without the tokenizer, so it cannot rank commands."""
-
-    name = "usr2"
-
-    def __init__(self, device: str = "cpu"):
-        from types import SimpleNamespace
-
-        _use_repo("usr2")
-        from espnet.nets.batch_beam_search import BatchBeamSearch
-        from espnet.nets.pytorch_backend.e2e_asr_transformer import E2E
-        from utils.utils import UNIGRAM1000_LIST as tokens
-
-        self.device, self.tokens, self.eos = device, tokens, len(tokens) - 1
-        self.model = E2E(len(tokens), SimpleNamespace(  # conf/model/backbone/resnet_transformer_huge.yaml
-            idim=512, adim=1280, aheads=16, eunits=5120, elayers=32, ddim=1280, dheads=16, dunits=5120, dlayers=9,
-            gamma_init=0.1))
-        state = torch.load(_weights("usr2_huge.pth"), map_location="cpu", weights_only=True, mmap=True)
-        state = {k.removeprefix("_orig_mod."): v for k, v in state.items()}
-        if any(k.startswith("model.backbone.") for k in state):
-            state = {k.removeprefix("model.backbone."): v for k, v in state.items() if k.startswith("model.backbone.")}
-        self.model.load_state_dict(state)
-        self.model.to(device).eval()
-        scorers = self.model.scorers()
-        self.beam = BatchBeamSearch(
-            beam_size=40, vocab_size=len(tokens), scorers=scorers, sos=self.eos, eos=self.eos,
-            weights={"decoder": 0.9, "ctc": 0.1}, token_list=tokens, pre_beam_score_key="decoder").eval()
-
-    text = Chaplin.text
-
-    @torch.no_grad()
-    def read(self, crops: np.ndarray) -> str:
-        enc = self.model.encoder(xs_v=pixels(crops).to(self.device)[None])
-        hyps = self.beam(x=enc.squeeze(0), modality="v", maxlenratio=1.0, minlenratio=0.0)
-        return self.text(hyps[0].yseq.tolist())
-
-
-MODELS = {m.name: m for m in (Chaplin, AutoAvsr, Usr2)}
+MODELS = {m.name: m for m in (Chaplin, AutoAvsr)}

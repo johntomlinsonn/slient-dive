@@ -5,7 +5,6 @@ import queue
 import shutil
 import subprocess
 import threading
-import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -70,10 +69,10 @@ class Panel:
             self._proc.stdin.write(json.dumps(message) + "\n")
             self._proc.stdin.flush()
 
-    def ask(self, title: str, text: str = "", cancelled: Callable[[], bool] = lambda: False) -> bool:
+    def ask(self, title: str, cancelled: Callable[[], bool] = lambda: False) -> bool:
         """Return or Esc in the box, however long that takes. cancelled counts as a no."""
         self._forget()
-        self.show("ask", title, text)
+        self.show("ask", title)
         try:
             return self._answer(cancelled) == "yes"
         finally:

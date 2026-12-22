@@ -72,4 +72,4 @@ If 1 or 2 fails, the result is "the app keeps one tuned pair per person". That i
 - **Not separated:** the pooled models trained on about twice the clips for the same 8 epochs, so more data and more training steps are mixed. One seed: training luck is outside the ranges.
 - Together with `step-3-pooled-tuning.md` (pooling did not help Chaplin, +0.8), two people's data in one model does not help either person on this data. It says nothing yet about a model trained on many people, which is a different question (see the discussion of calibration for new users).
 
-The 3.0 limit was not changed. The pooled models were deleted after reading.
+The 3.0 limit was not changed. The pooled models were deleted after reading. The script and its test were removed from the repo on 2026-12-22, once this loop was closed; both are in git at commit `a6f8e01`.

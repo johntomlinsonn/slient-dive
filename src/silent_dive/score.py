@@ -23,8 +23,8 @@ from .clip import Clip, list_clips
 from .phrases import ALLOWED, CLASSIFIER, fold_of
 
 READINGS = RUNS / "readings"
-FILES = {"chaplin": "chaplin.pth", "auto_avsr": "auto_avsr.pth", "usr2": "usr2_huge.pth"}
-PROCESSES = {"chaplin": 4, "auto_avsr": 4, "usr2": 2}  # 4 threads each; usr2 needs about 8 GB per process
+FILES = {"chaplin": "chaplin.pth", "auto_avsr": "auto_avsr.pth"}
+PROCESSES = 4  # per model, 4 threads each
 
 
 def words(text: str) -> list[str]:
@@ -58,7 +58,7 @@ def record(model, clip: Clip, commands: list[str], text: str | None = None) -> d
     if text is None:
         text = model.read(crops)
     out = {"text": text, "seconds": time.perf_counter() - start}
-    if commands and hasattr(model, "log_probs"):
+    if commands:
         out["ranked"], out["free"] = score_commands(model, crops, commands)
     return out
 
@@ -89,7 +89,7 @@ def read_all(system: str, clips: list[Clip]) -> bool:
     path.parent.mkdir(parents=True, exist_ok=True)
     saved = json.loads(path.read_text()) if path.exists() else {"peak_gb": 0, "clips": {}}
     todo, commands = [c for c in clips if c.id not in saved["clips"]], commands_for(clips)
-    n = min(PROCESSES[system], len(todo))
+    n = min(PROCESSES, len(todo))
     jobs = []
     for i in range(n):
         part = READINGS / f"{system}.part{i}"

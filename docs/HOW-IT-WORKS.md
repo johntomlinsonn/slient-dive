@@ -66,7 +66,7 @@ Without `--planner`, **no language model and no Freefall run at all.** `live.NoP
 
 - `tune.py` tunes one person with `phrase_fold`: five groups of the 50 commands. A model is always tested on a group it never trained on, so scores are for unseen phrases. Training uses aloud and mouthed takes; scoring uses mouthed takes only.
 - `score.py` rebuilds `runs/results.md` from the saved clips. `rank.py` scores the command list.
-- The experiments that compare recipes (`pair_cv.py`, `pooled.py`, `pooled_pair.py`, `not_sure.py`) all share `pooled.split` and `pooled.check_split`. Each one raises an error if a test phrase is ever in a training set.
+- The experiments that compare recipes (`pair_cv.py`, `pooled.py`, `not_sure.py`) all share `pooled.split` and `pooled.check_split`. Each one raises an error if a test phrase is ever in a training set.
 
 ## Experiments and loops
 
@@ -97,7 +97,7 @@ Loop files and `plan/*-state.md` record what is on each Mac.
 
 ## Tests
 
-`uv run pytest` runs everything without a camera, microphone, GPU or weights: models, clips and the Freefall client are faked. On 2026-12-22, 664 passed and 1 was skipped on Jack's Mac; the real-oMLX checks are skipped where it is not installed.
+`uv run pytest` runs everything without a camera, microphone, GPU or weights: models, clips and the Freefall client are faked. On 2026-12-22, 655 passed and 1 was skipped on Jack's Mac; the real-oMLX checks are skipped where it is not installed.
 
 Known issues:
 

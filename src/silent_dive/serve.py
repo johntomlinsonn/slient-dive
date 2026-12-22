@@ -6,8 +6,7 @@ from http.server import BaseHTTPRequestHandler
 from pathlib import Path
 
 import av
-
-from .import_samples import load
+import numpy as np
 
 HERE = Path(__file__).parent
 MAX_BYTES = 50_000_000
@@ -16,7 +15,10 @@ MAX_BYTES = 50_000_000
 def decode(video: bytes):
     """RGB frames and their times. ValueError carries a message for the user."""
     try:
-        return load(io.BytesIO(video))
+        with av.open(io.BytesIO(video)) as f:
+            frames = [(x.time, x.to_ndarray(format="rgb24")) for x in f.decode(video=0)]
+        t = np.array([x for x, _ in frames])
+        return np.stack([x for _, x in frames]), t - t[0]
     except (av.error.FFmpegError, ValueError, IndexError):
         raise ValueError("The recording was empty. Hold the key a little longer.")
 

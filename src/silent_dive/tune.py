@@ -148,7 +148,6 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--participant", required=True)
     ap.add_argument("--root", type=Path, default=RECORDINGS)
-    ap.add_argument("--apply-to", metavar="PERSON", help="score this other person's clips with --participant's tuned model")
     ap.add_argument("--only-helper", action="store_true", help="the main model is tuned already: add the helper")
     a = ap.parse_args()
     if a.only_helper:
@@ -156,14 +155,6 @@ def main() -> None:
     model = Chaplin()
     start = {k: v.clone() for k, v in model.model.state_dict().items()}
     out = RUNS / f"tuned-{a.participant}.json"
-
-    if a.apply_to:
-        model.model.load_state_dict(torch.load(out.with_suffix(".pth"), map_location="cpu", weights_only=True), strict=False)
-        clips = list_clips(a.root, participant=a.apply_to)
-        clips = [c for c in clips if c.meta["kind"] != "demo"]
-        records = {c.id: record(model, c, commands_for(clips)) for c in clips}
-        (READINGS / f"tuned-on-{a.participant}.json").write_text(json.dumps({"clips": records}))
-        return print("Now run silent_dive.score to see the table.")
 
     clips = [c for c in list_clips(a.root, participant=a.participant)
              if c.meta["kind"] != "demo"]

@@ -32,7 +32,6 @@ hf Amanvir/LRS3_V_WER19.1/resolve/main/model.pth chaplin.pth
 hf Amanvir/lm_en_subword/resolve/main/model.json lm.json
 hf Amanvir/lm_en_subword/resolve/main/model.pth lm.pth
 drive 1r1kx7l9sWnDOCnaFHIGvOtzuhFyFA88_ auto_avsr.pth
-drive 1LzFOTYu45zCLOHGVLQt7pMGjw6jmmo9Y usr2_huge.pth
 
 # Freefall's native client, built outside its source tree so vendor/freefall stays clean.
 if command -v swift >/dev/null; then

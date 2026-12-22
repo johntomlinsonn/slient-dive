@@ -1,7 +1,6 @@
 """Step 3 pair-cv: verdict, gain ranges, results text, split use, resume, record layout. Stand-in clips and fakes only:
 no video, no weights, no models, no GPU."""
 import contextlib
-import json
 import random
 from collections import defaultdict
 from concurrent.futures import Future

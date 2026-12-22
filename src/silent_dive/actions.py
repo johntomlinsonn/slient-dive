@@ -1,6 +1,6 @@
 """Requests this Mac can carry out at once, with no planner: open an app or a page, press a shortcut, a media key.
 
-VOCABULARY is everything the lip reader may pick from in the live program. A request with no action here goes to
+vocabulary() is everything the lip reader may pick from in the live program. A request with no action here goes to
 Freefall. So does anything that sends, calls, pays or empties the trash; RISKY says which requests need a yes first.
 """
 

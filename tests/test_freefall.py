@@ -9,7 +9,6 @@ import pygame
 import pytest
 
 from silent_dive import demo, freefall, phrases
-from silent_dive.ranker import FakeRanker
 
 # Frame is 1280x720: the centre is 640 360 and a page is 85% of 720.
 EXPECTED = {
@@ -71,6 +70,11 @@ class Camera:
 
     def release(self):
         Camera.released += 1
+
+
+class FakeRanker:
+    def rank(self, clip):
+        return [("scroll down a page", -1.0), ("scroll up a page", -2.0), ("go to next tab", -3.0)]
 
 
 def key(k, kind=pygame.KEYDOWN):

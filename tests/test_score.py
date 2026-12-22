@@ -5,8 +5,7 @@ import torch
 from silent_dive import score
 from silent_dive.clip import list_clips, save_clip
 from silent_dive.phrases import FOLDS, OFF_LIST
-from silent_dive.rank import LipRanker, pick_threshold, score_commands
-from silent_dive.ranker import NOT_SURE
+from silent_dive.rank import NOT_SURE, LipRanker, pick_threshold
 
 
 def test_edits_counts_wrong_missing_and_extra():

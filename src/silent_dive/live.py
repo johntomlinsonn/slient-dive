@@ -143,8 +143,6 @@ class Eyes:
 class NoPlanner:
     """--no-planner: no local model and no Freefall. Known commands still run; a request that needs a model is refused."""
 
-    provider, env = None, {}
-
     def __enter__(self):
         return self
 
@@ -154,9 +152,6 @@ class NoPlanner:
     @staticmethod
     def chat(*_):
         raise RuntimeError("no planner")  # intent.guesses goes on without a model
-
-    def do(self, *_, **__):  # doer never asks: it refuses first
-        raise RuntimeError("no planner")
 
 
 class NoEyes:
