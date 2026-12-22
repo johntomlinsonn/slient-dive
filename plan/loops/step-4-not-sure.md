@@ -1,0 +1,50 @@
+# Loop: a better "not sure" rule for the command list
+
+- **Plan step:** 4 (pick from known commands), preparing Steps 7 and 9
+- **Owner:** Ahan, with Claude
+- **Status:** planned. Jack and Ahan agreed the limits below on 2026-12-21, before any run (reported by Ahan; see Attempts). Waiting on the code.
+
+## Goal
+
+Refuse more of the answers that would be wrong (an off-list phrase, still lips, or a command that is not the one said), while refusing no more right commands than today's rule does.
+
+## Why
+
+`rank.py` says "not sure" when `score(best command) - score(free reading)` is under a threshold set from the other folds. With the right command taken off the list, the tuned model still accepted a wrong one 23 of 50 times (p1) and 15 of 50 (p2); off-list phrases were accepted 2 of 10 times each (`step-2-4-models.md`). A rough look at saved held-out readings (exploratory, 100 clips, thresholds taken from the other person) suggested the gap between the best and the second-best command separates right answers from wrong ones better than the current confidence. That look used no fold-honest tuning of the rule, so it is a lead, not a result.
+
+## Method
+
+1. **Readings.** Reuse `runs/readings/A-p1.json` and `A-p2.json`, written by `pooled.py` arm A on 2026-12-21 with the code of commit `eeeded8`. They are fold-honest readings of **all** of each person's clips (the 50 mouthed commands, 10 off-list phrases and 10 idle takes among them), from the tuned Chaplin of the `tune.py` recipe, five phrase folds, seed 0, so a model never saw the phrases it read. They postdate the still-lips fix (`773523e`). **No training is needed**, so this loop runs in seconds. The readings stay in `runs/`; no recordings, crops or weights leave `runs/` or `recordings/`. (Planned first as a fresh regeneration; the arm A files already are that, so it was dropped. The limits did not change.)
+2. **Signals per clip**, all from the readings: best score minus free score (today's rule), best minus second-best score, how far the free reading is from the best command in words, the free reading's length, and the spread of the top few scores. Optionally the Auto-AVSR model's agreement, if a later stage has its readings.
+3. **Rules compared**, each with its threshold or weights fitted **only on clips of other folds and, for the cross-person check, on the other person's clips**: (a) today's rule, (b) the margin alone, (c) a small combination of the signals (logistic regression with 2 to 4 inputs). No rule sees the clips it is scored on.
+4. **Test sets per person**, all held-out: the 50 mouthed commands (accept or refuse), the same 50 with the right command taken off the list, the 10 off-list phrases, the 10 idle takes.
+
+## Check
+
+- **Command:** `uv run python -m silent_dive.not_sure` (writes `runs/not-sure-results.md`)
+- **Passes when:** all of these hold, as written in the results file, for the best rule among (b) and (c) against today's rule (a). The candidate rule is named **before** the comparison is read, and its inputs are fixed in the code.
+  1. **Right commands refused:** at most **2.0 percentage points above** today's rule, for each person.
+  2. **False accepts:** the share of accepted answers across the 70 negatives (50 with the right command removed, 10 off-list, 10 idle) falls by at least **10.0 percentage points on average** against today's rule, and does not rise for either person.
+  3. No clip's phrase or take is used to fit a rule that is then scored on it. The script checks this and prints how many splits it checked.
+  4. Every number shows its 95% range (Wilson), the Mac, and the seed, and says what was measured.
+
+If 1 or 2 fails, the result is "no better rule on this data". That is a result, not a reason to change a limit.
+
+## Limits
+
+- **Files it may change:** new `src/silent_dive/not_sure.py` and `tests/test_not_sure.py` only. It imports from `tune.py`, `rank.py`, `score.py`, `pooled.py` and `clip.py` and does **not** edit them. Changing `rank.py` to use the winning rule is a separate step, for Jack's review.
+- **Most attempts:** 3. Stop earlier if the same failure happens twice, and leave a message in [comms](../comms/README.md).
+- **Needs a person for:** confirming the limits, and nothing leaving either Mac. The temporary tuned models contain a face: they stay in `runs/`, are deleted once read, and are never shared.
+- **Small samples:** 70 negatives and 50 commands per person. Gaps of a few points are noise. With a few hundred clips overall, a rule that wins by a little may not hold for a third person.
+- **Empty readings are always "not sure".** Every candidate rule keeps the still-lips refusal (an empty free reading is refused), as `rank.py` does today. A rule that dropped it would regress.
+- **One run, seconds.** No GPU or training. The readings are the only input, so the run is deterministic.
+
+## Attempts
+
+| # | What changed | Result | Evidence | Next |
+|---|---|---|---|---|
+| 0 | Limits agreed: right commands refused at most 2.0 points above today's rule for each person; false accepts across 70 negatives down by at least 10.0 points on average and not up for either person | Agreed by Ahan and Jack (told to Claude by Ahan, 2026-12-21), before any run | this commit holds the limits | Build, test and review the script, then run it |
+
+## Result
+
+What we learned, and where it was saved (AGENTS.md or a skill).
