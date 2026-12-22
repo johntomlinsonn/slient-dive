@@ -22,18 +22,20 @@ Same five phrase folds for both people (`phrase_fold`), as in `pooled.py` and `p
 
 A phrase is never on both sides: everything trained on folds other than `k` is tested only on fold `k`, for both people. Training clips: aloud and mouthed, the `tune.py` recipe, 8 epochs.
 
-Code: extend `pair_cv.py`'s approach in a new `src/silent_dive/pooled_pair.py`, reusing `pooled.split` and `pooled.check_split`.
+Code: `src/silent_dive/pooled_pair.py`, a subclass of `pair_cv.py`'s trainer, reusing `pooled.split` and `pooled.check_split`.
+
+**Reuse with a spot check (chosen by Ahan on 2026-12-22, before any run).** The own pairs' readings were saved by the passing run (`runs/pair-cv-results-readings`), with the same seed, recipe and clips (settings hash `12dbdb61b0a5f556`, checked before the run). They are reused, and only the pooled pair is trained in every fold. To prove the setup still builds the model that passed, the own pair is retrained in fold 1 and its readings there are compared with the saved ones. This roughly halves the run. The pass limit is unchanged.
 
 ## Check
 
-- **Command:** `uv run python -m silent_dive.pooled_pair` (writes `runs/pooled-pair-results.md`)
+- **Command:** `caffeinate -i uv run python -m silent_dive.pooled_pair --reuse-own` (writes `runs/pooled-pair-results.md`)
 - **Passes when:** all of these hold, as written in the results file.
   1. For **each** person, the pooled pair's words right is **no more than 3.0 points below** their own pair's, on the same clips.
   2. For each person, the right command in the top 3 of the command list does not drop.
-  3. No test phrase appears in any training set. The script asserts this for every fold, person and model.
+  3. No test phrase appears in any training set. The script checks every training set it trains: the two pooled models in each fold and the two own models per person in fold 1 (14 in all).
   4. Every number shows its 95% range (paired bootstrap for differences), the Mac it ran on, and the seed.
 
-**Sanity check before reading check 1:** the own pair must reproduce `step-3-pair-cv.md`'s `together` result on the same seed and recipe (p1 66.0%, p2 78.5%), within 1.0 point. If it does not, the setup differs from the passing model: stop and find out why, and do not read the pooled numbers.
+**Sanity check before reading check 1:** the own pair must reproduce `step-3-pair-cv.md`'s `together` result on the same seed and recipe (p1 66.0%, p2 78.5%), within 1.0 point. With reuse, the reused readings are those numbers by definition, so the check is made where the own pair is retrained: in fold 1, each person's retrained words right must be within 1.0 point of the saved readings on the same clips. If it is not, the setup differs from the passing model: stop and find out why, and do not read the pooled numbers.
 
 If 1 or 2 fails, the result is "the app keeps one tuned pair per person". That is a result, not a reason to change the limit.
 
@@ -44,7 +46,7 @@ If 1 or 2 fails, the result is "the app keeps one tuned pair per person". That i
 - **Needs a person for:** Jack confirming the 3.0-point limit before the run; Jack's yes to using his takes (given for `step-3-pooled-tuning.md`, to be re-confirmed for this model). The pooled models contain both faces: they stay in `runs/`, are deleted after reading, and are never shared or published.
 - **The point estimate decides, not the range.** With one seed and 50 phrases per person, ranges will be wide; a pass says "no loss larger than 3 points was seen", not "no loss". Say so in the result.
 - **More data is mixed up with more training steps.** The pooled pair trains on about twice the clips for the same 8 epochs. Say so in the result.
-- **Run it with `caffeinate -i`, on power.** Expect well over an hour: two pairs per fold instead of one. Save readings per fold so `--resume` can continue after a crash.
+- **Run it with `caffeinate -i`, on power.** Expect about 40 to 50 minutes: one pooled pair per fold, plus the own pairs in fold 1. Readings are saved per fold so `--resume` can continue after a crash.
 - **Smoke run first:** `--smoke` (1 fold, 2 epochs, a few clips) proves it runs; its numbers mean nothing.
 
 ## Attempts

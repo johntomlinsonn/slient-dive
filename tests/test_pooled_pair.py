@@ -1,6 +1,7 @@
 """Step 3 pooled pair: limits, checks, sanity check, split use, pooled readings, resume. Stand-in clips and fakes only:
 no video, no weights, no models, no GPU."""
 import inspect
+import json
 import random
 from collections import defaultdict
 from concurrent.futures import Future
@@ -297,3 +298,122 @@ def test_reuses_pair_cv_and_pooled():
     assert pooled_pair.OWN == pair_cv.SYSTEMS
     assert list(inspect.signature(pair_cv._read_three_ways).parameters) == ["weights", "helper_weights", "clips", "commands"]
     assert list(inspect.signature(pair_cv._tune_helper).parameters) == ["fit", "seed", "path"]
+
+
+# (7) --reuse-own: own readings reused, own pair retrained only in the spot-check fold
+
+def test_expected_checks_with_reuse():
+    assert pooled_pair.expected_checks(2, 5, own_folds=1) == 4 + 10
+
+
+def test_needed_systems():
+    t = object.__new__(pooled_pair.Trainer)
+    assert t.needed(0) == list(pooled_pair.ALL)  # full run
+    t.spot_fold = 0
+    assert t.needed(0) == list(pooled_pair.POOLED + pooled_pair.SPOT)
+    assert t.needed(3) == list(pooled_pair.POOLED)
+
+
+@pytest.mark.parametrize("fold", [0, 3])
+def test_reuse_run_fold_trains_own_only_in_spot_fold(monkeypatch, tmp_path, fold):
+    clips = {"p1": everyone("p1"), "p2": everyone("p2")}
+    trained = []
+    t = bare_trainer(clips, 0, tmp_path, tmp_path)
+    t.spot_fold = 0
+    t.tuner = type("T", (), {"submit": lambda self, fn, fit, seed, path: (trained.append("auto_avsr"), Done((1.0, 0.0)))[1]})()
+    t.readers = type("R", (), {"submit": lambda self, fn, *a: Done({})})()
+    monkeypatch.setattr(pooled_pair.Trainer, "train",
+                        lambda self, label, f, fit, first=None: (trained.append(label), self.checked.__setitem__(f, self.checked[f] + 1), {})[-1])
+    monkeypatch.setattr(torch, "save", lambda obj, path: None)
+    monkeypatch.setattr(pair_cv, "_free_gpu", lambda: 0.0)
+    t.collect = lambda wait: None
+    t.run_fold(fold)
+    if fold == 0:
+        assert t.checked[fold] == pooled_pair.expected_checks(2, 1) and len(trained) == 6
+        assert t.counts["spot_together-p1"][fold] == t.counts["together-p1"][fold]
+    else:
+        assert t.checked[fold] == 2 and trained == ["chaplin pooled", "auto_avsr"]
+
+
+def test_collect_puts_retrained_own_readings_under_spot_names(tmp_path):
+    t = bare_trainer({"p1": everyone("p1")}, 0, tmp_path, tmp_path)
+    t.spot_fold = 0
+    t.records["together-p1"] = {"x": {"text": "saved"}}
+    path = tmp_path / "w.pth"
+    path.write_text("w")
+    t.waiting = [([path], "p1", Done({s: {"x": {"text": "again"}} for s in pair_cv.SYSTEMS}))]
+    t.collect(wait=True)
+    assert t.records["together-p1"] == {"x": {"text": "saved"}}  # the reused readings are never overwritten
+    assert t.records["spot_together-p1"] == {"x": {"text": "again"}}
+
+
+def saved_own(trainer, folder, settings=None):
+    folder.mkdir(exist_ok=True)
+    for who, cs in trainer.clips.items():
+        ids = {c.id: {"text": c.meta["phrase"], "seconds": 1.0} for f in range(5) for c in pooled.target(pooled.split(cs, f)[1])}
+        for s in pooled_pair.OWN:
+            (folder / f"{s}-{who}.json").write_text(json.dumps(
+                {"settings": settings or trainer.settings, "counts": {str(f): "9" for f in range(5)},
+                 "checked": {str(f): 4 for f in range(5)}, "clips": ids}))
+
+
+def test_reuse_loads_matching_readings_and_does_not_count_their_checks(tmp_path):
+    clips = {"p1": everyone("p1"), "p2": everyone("p2")}
+    t = bare_trainer(clips, 0, tmp_path, tmp_path)
+    saved_own(t, tmp_path / "old")
+    t.reuse(tmp_path / "old", range(5))
+    assert len(t.records["together-p2"]) == sum(len(pooled.target(pooled.split(clips["p2"], f)[1])) for f in range(5))
+    assert t.counts["chaplin-p1"] == {f: "9" for f in range(5)}
+    assert sum(t.checked.values()) == 0
+
+
+def test_reuse_refuses_other_settings(tmp_path):
+    clips = {"p1": everyone("p1"), "p2": everyone("p2")}
+    t = bare_trainer(clips, 0, tmp_path, tmp_path)
+    saved_own(t, tmp_path / "old", settings={**t.settings, "seed": 1})
+    with pytest.raises(SystemExit, match="Cannot reuse"):
+        t.reuse(tmp_path / "old", range(5))
+
+
+def test_reuse_refuses_missing_files(tmp_path):
+    t = bare_trainer({"p1": everyone("p1"), "p2": everyone("p2")}, 0, tmp_path, tmp_path)
+    with pytest.raises(SystemExit, match="missing"):
+        t.reuse(tmp_path / "nothing", range(5))
+
+
+def spot_records(clips, fold, again_wrong=0):
+    recs = defaultdict(dict)
+    for who, cs in clips.items():
+        for i, c in enumerate(pooled.target(pooled.split(cs, fold)[1])):
+            recs[f"together-{who}"][c.id] = {"text": c.meta["phrase"], "seconds": 1.0, "order": [c.meta["phrase"]]}
+            recs[f"spot_together-{who}"][c.id] = {"text": "" if i < again_wrong else c.meta["phrase"], "seconds": 1.0}
+    return recs
+
+
+def test_spot_check_passes_on_identical_readings_and_fails_on_a_real_difference():
+    clips = {"p1": everyone("p1"), "p2": everyone("p2")}
+    ok, line = pooled_pair.spot_check(clips, spot_records(clips, 0), 0)
+    assert ok and line.startswith("Sanity check: PASS.") and "identical" in line
+    ok, line = pooled_pair.spot_check(clips, spot_records(clips, 0, again_wrong=1), 0)
+    assert not ok and line.startswith("Sanity check: FAIL.")
+
+
+def test_spot_check_fails_when_readings_are_missing():
+    clips = {"p1": everyone("p1")}
+    recs = spot_records(clips, 0)
+    del recs["spot_together-p1"]
+    assert pooled_pair.spot_check(clips, recs, 0) == (False, "Sanity check: FAIL, spot-check readings for p1 are missing.")
+
+
+def test_results_with_spot_fold_read_checks_only_after_spot_check_passes():
+    clips = {"p1": everyone("p1"), "p2": everyone("p2")}
+    recs, counts = records_for(clips, range(5))
+    for k, v in spot_records(clips, 0).items():
+        recs.setdefault(k, {}).update(v)
+    text = pooled_pair.results(clips, recs, counts, [], 14, 14, seed=0, spot_fold=0)
+    assert "Sanity check: PASS." in text and "Check 1: PASS." in text
+    bad = spot_records(clips, 0, again_wrong=3)
+    for k in ("spot_together-p1", "spot_together-p2"):
+        recs[k] = bad[k]
+    text = pooled_pair.results(clips, recs, counts, [], 14, 14, seed=0, spot_fold=0)
+    assert "Check 1: NOT READ." in text
