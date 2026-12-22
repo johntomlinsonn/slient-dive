@@ -36,6 +36,7 @@ For people changing the code. The [README](../README.md) covers setup and use, a
 Options that change the command list or how free text is used:
 
 - `--more-commands` adds the opt-in set: 155 more phrases, 723 in all (see below).
+- `--save-takes` keeps the video of each request, to review (`browse review`) and tune on.
 - `--free-text` (with `--no-planner`): when no command is sure, the pair reads freely. A reading that `actions.find` turns into typing or a search ("type hello world", "search youtube for cats", "directions to the airport", "translate hello to spanish") is shown, and runs only after Return.
 
 Without `--planner`, **no language model and no Freefall run at all.** `live.NoPlanner` stands in for both. Freefall always needs a planner model that can see the screen, because it decides clicks from screenshots. The lip readers only produce text, so they cannot replace it.
@@ -78,6 +79,7 @@ Every experiment has a loop file in `plan/loops/`: its pass limit is written dow
 | `step-3-pooled-tuning.md` | Does tuning on both people beat tuning on one, by 3+ points? | **Failed**: +0.8 points on average |
 | `step-3-pooled-pair.md` | Is one pooled pair at most 3 points worse than each person's own pair? | **Failed**: p1 -3.1, p2 -4.7 points; keep one pair per person |
 | `step-4-not-sure.md` | Does a new "not sure" rule do better? | **Failed** checks 1 and 2 |
+| `step-11-live-takes.md` | Can live takes be saved, reviewed and tuned on? | Built; whether they help is not measured yet |
 | `step-5-live-rule.md` | How does the live "sure" rule behave on the 568-command list? | Not run; limits not confirmed |
 
 All results are one seed, one Apple M5 Pro (24 GB), and two people with 50 phrases each, so ranges are wide. Results files and readings stay in `runs/`, which git ignores.
@@ -86,6 +88,7 @@ All results are one seed, one Apple M5 Pro (24 GB), and two people with 50 phras
 
 - Recordings sit in `recordings/`, and tuned models and readings in `runs/`. Both stay on the Mac and are git-ignored. Models tuned on clips contain faces, and pooled ones contain both people's.
 - Jack's takes are on Ahan's Mac with Jack's yes, for the pooled experiments only. Experiments delete their temporary models after reading.
+- With `live --save-takes`, the video of each request goes to `recordings/unreviewed/`. Nothing trains on it until its owner has said in `browse review` what it was. Without the option, live video is never written.
 - `runs/learned.json` remembers steps that worked, including words you asked it to type.
 - The local pages (`web.py`, `record.py`) only accept connections from this Mac (`serve.py`).
 

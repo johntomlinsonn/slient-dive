@@ -4,9 +4,12 @@
     uv run python -m silent_dive.browse play <id>
     uv run python -m silent_dive.browse delete <id>
     uv run python -m silent_dive.browse delete-session <participant> <session>
+    uv run python -m silent_dive.browse review <participant>      say what each saved live take was, so tuning may use it
 """
 
 import argparse
+import json
+import re
 import shutil
 import sys
 import time
@@ -15,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import RECORDINGS
+from . import RECORDINGS, UNREVIEWED
 from .clip import NAME, Clip, list_clips
 
 
@@ -71,6 +74,34 @@ def confirm(what: str) -> bool:
     return input(f"Delete {what}? This cannot be undone. [y/N] ").strip().lower() == "y"
 
 
+def review(who: str, root: Path) -> None:
+    """Play each unreviewed live take and ask what was mouthed. With an answer it joins the person's recordings."""
+    clips = list_clips(Path(root) / UNREVIEWED, participant=who)
+    print(f"{len(clips)} takes to review. Type exactly what you mouthed, or: Enter when it was taken for the right words, "
+          "r play again, s skip, d delete, q stop.")
+    for n, clip in enumerate(clips, 1):
+        m, answer = clip.meta, "r"
+        while answer == "r":
+            play(clip)
+            answer = input(f"[{n}/{len(clips)}] {m['created'][11:16]}, taken for: {m['taken_for'] or '-'} ({m['outcome']}). "
+                           "You mouthed: ").strip().lower() or m["taken_for"] or ""
+            if answer in ("r", "s", "d", "q"):
+                continue
+            if re.search(r"\d", answer) or not re.search("[a-z]", answer):
+                print("Write it in words, numbers too.")
+                answer = "r"
+        if answer == "q":
+            return
+        if answer == "d":
+            clip.delete()
+        elif answer != "s":
+            phrase = " ".join(re.findall("[a-z']+", answer))
+            (clip.path / "meta.json").write_text(json.dumps(m | {"phrase": phrase}, indent=2))
+            session = Path(root) / who / m["session"]
+            session.mkdir(parents=True, exist_ok=True)
+            clip.path.rename(session / clip.id)
+
+
 def main(argv=None, root: Path = RECORDINGS) -> None:
     p = argparse.ArgumentParser(description="Browse recorded clips.")
     for flag in ("--participant", "--session", "--mode"):
@@ -78,6 +109,7 @@ def main(argv=None, root: Path = RECORDINGS) -> None:
     sub = p.add_subparsers(dest="command")
     for command in ("play", "delete"):
         sub.add_parser(command).add_argument("id")
+    sub.add_parser("review").add_argument("who")
     s = sub.add_parser("delete-session")
     s.add_argument("who")
     s.add_argument("sitting")
@@ -93,6 +125,8 @@ def main(argv=None, root: Path = RECORDINGS) -> None:
             print("Deleted.")
         else:
             print("Kept.")
+    elif a.command == "review":
+        review(a.who, root)
     elif a.command == "delete-session":
         folder = Path(root) / a.who / a.sitting
         if not (NAME.fullmatch(a.who) and NAME.fullmatch(a.sitting) and folder.is_dir()):

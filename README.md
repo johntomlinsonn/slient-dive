@@ -141,6 +141,15 @@ Use a pseudonym such as `p1`. Recordings stay in `recordings/` on this Mac and a
 
 Review or delete clips with `uv run python -m silent_dive.browse --help`.
 
+### Let it learn from real use
+
+1. Add `--save-takes` to `silent_dive.live` (or `SAVE=1` before `scripts/live-p2.sh`). It keeps the video of each request in `recordings/unreviewed/`, on this Mac. Only the person whose name is in `--participant` should mouth, and only with their yes.
+2. Afterwards, say what each one really was. It plays the take; type the words, or press Enter if it got them right:
+   ```bash
+   uv run python -m silent_dive.browse review p1
+   ```
+3. Tune again (step 3 above; it takes longer with live takes, not timed yet). It tries your live takes as extra training, uses them only if they make unseen phrases read better, and says how well it reads the live takes themselves.
+
 ## Development
 
 `uv run pytest` runs the tests. They need `scripts/setup.sh` but no camera or microphone.

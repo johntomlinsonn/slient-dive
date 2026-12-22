@@ -1,8 +1,9 @@
 """Hold right Option in any app, mouth a request, let go: it happens. Press the key again to cancel. Ctrl-C quits.
 
-    uv run python -m silent_dive.live --participant p1 [--act] [--more-commands] [--free-text] [--replay VIDEO]
+    uv run python -m silent_dive.live --participant p1 [--act] [--more-commands] [--free-text] [--save-takes] [--replay VIDEO]
 
 Without --act it only shows what it would do. --replay reads one saved video instead of the camera, never acting.
+--save-takes keeps what was filmed, on this Mac, for `silent_dive.browse review` and then tuning.
 """
 
 import argparse
@@ -11,11 +12,13 @@ import time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor, wait
 from contextlib import nullcontext
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
 
-from . import act, actions, recipe
+from . import RECORDINGS, UNREVIEWED, act, actions, recipe
+from .clip import save_clip
 from .intent import resolve
 from .serve import decode
 from .track import Tracker
@@ -33,8 +36,8 @@ def finished(job, cancelled) -> bool:
     return not cancelled()
 
 
-def handle(take, decide, do, show, cancelled, pool) -> None:
-    """One take, from key release (now) to the outcome. Errors are shown and printed, never raised.
+def handle(take, decide, do, show, cancelled, pool) -> dict:
+    """One take, from key release (now) to the outcome, which it returns. Errors are shown and printed, never raised.
 
     decide(take, think) -> the request or None, do(request, think) -> (status, what to say). think(text) tells the user what is going on. cancelled() is true once the user has
     pressed the key again.
@@ -42,6 +45,7 @@ def handle(take, decide, do, show, cancelled, pool) -> None:
     released = time.perf_counter()
     since = lambda: f"{time.perf_counter() - released:.1f} s"  # noqa: E731
     state = ["think", "Reading your lips"]
+    out = {"taken_for": None, "outcome": "failed"}
 
     def think(text):
         if not cancelled():  # a cancelled reading goes on for a moment, but says nothing more
@@ -50,6 +54,7 @@ def handle(take, decide, do, show, cancelled, pool) -> None:
     def drop():
         print(f"Cancelled ({since()})", flush=True)
         show("error", "Cancelled")
+        return out | {"outcome": "cancelled"}
 
     think("")
     try:
@@ -59,7 +64,9 @@ def handle(take, decide, do, show, cancelled, pool) -> None:
         request = reading.result()
         if request is None:
             print(f"Nothing done ({since()})", flush=True)
-            return show("error", "I did not get that", "Hold right ⌥ and say it again")
+            show("error", "I did not get that", "Hold right ⌥ and say it again")
+            return out | {"outcome": "not understood"}
+        out["taken_for"] = request
         print(f"Understood: {request} ({since()} after the key)", flush=True)
         state[:] = ["act", request[:1].upper() + request[1:]]
         think("")
@@ -68,12 +75,29 @@ def handle(take, decide, do, show, cancelled, pool) -> None:
             return drop()
         print(f"{status}: {said} ({since()})", flush=True)
         show("done" if status == "done" else "error", said or request)
+        return out | {"outcome": status}
     except ValueError as e:  # nothing to read; the message is for the user
         print(e, flush=True)
         show("error", str(e))
     except Exception as e:  # a failed request must not end the session
         print(f"Failed: {type(e).__name__}: {e}", flush=True)
         show("error", str(e))
+    return out
+
+
+def save(take, participant: str, session: str, outcome: dict, root: Path = RECORDINGS) -> None:
+    """Keep a take until its owner says what it was (browse.py). Runs on the side: a full disk must not end the session."""
+    try:
+        frames, times, points = take
+        tracked = float(np.isfinite(np.asarray(points)[:, 0, 0]).mean())
+        if times[-1] < 0.5 or tracked < 0.5:  # as web.mouth: a tap or no face, nothing to learn from
+            return
+        save_clip(frames, times, points, {
+            "participant": participant, "session": session, "phrase": "", "mode": "live", "kind": "live", "take": 1, **outcome,
+            "created": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "tracked": round(tracked, 3)}, root=Path(root) / UNREVIEWED)
+    except Exception as e:
+        print(f"Take not saved: {type(e).__name__}: {e}", flush=True)
 
 
 def written(texts: list[str]) -> str | None:
@@ -252,6 +276,8 @@ def main() -> None:
                          "run after you confirm the words")
     ap.add_argument("--more-commands", action="store_true",
                     help="let the lips pick from the opt-in set too (actions.EXTRA_*): more commands, more misreads")
+    ap.add_argument("--save-takes", action="store_true",
+                    help="keep the video of each request on this Mac, to review and tune on")
     a = ap.parse_args()
     if not re.fullmatch(r"[\w-]+", a.participant):  # it names folders and files
         raise SystemExit("participant: letters, digits, - and _ only")
@@ -281,8 +307,10 @@ def main() -> None:
         # The key first: it fails at once without permission, and the models take most of a minute.
         with (TalkKey() if take is None else nullcontext() as key, Panel() as panel,
               (NoPlanner() if a.no_planner else open_brain(chosen=chosen)) as brain,
-              (NoPlanner() if a.no_planner else act.Freefall(brain.provider, brain.env, mode)) as freefall):
+              (NoPlanner() if a.no_planner else act.Freefall(brain.provider, brain.env, mode)) as freefall,
+              ThreadPoolExecutor(1) as saving):  # leaving waits for the last take
             pool = ThreadPoolExecutor(1)  # one reading at a time: the models are shared
+            session = datetime.now().strftime("%Y%m%d-%H%M")
             learned, eyes = Learned(), (NoEyes() if a.no_planner else Eyes(panel, brain.chat))
             decide = decider(ranker, helper, brain.chat, a.free_text, lambda: eyes.front)
 
@@ -293,8 +321,10 @@ def main() -> None:
                 before = key.presses if key else 0
                 cancelled = lambda: bool(key) and key.presses != before  # noqa: E731
 
-                handle(take, decide, doer(panel, freefall, brain.chat, a.act, cancelled, pool, learned, not a.no_planner),
-                       show, cancelled, pool)
+                outcome = handle(take, decide, doer(panel, freefall, brain.chat, a.act, cancelled, pool, learned, not a.no_planner),
+                                 show, cancelled, pool)
+                if a.save_takes and key:
+                    saving.submit(save, take, a.participant, session, outcome)
                 end = time.monotonic() + TAP_SECONDS
                 while key and key.held() and time.monotonic() < end:
                     time.sleep(0.01)  # a tap only cancels; still held after this, it is the next request
@@ -316,7 +346,10 @@ def main() -> None:
                 eyes.open()
                 camera.ready()  # the light stays on from here; a no from macOS shows at the first press
                 print("Hold right Option, mouth a request, let go. Ctrl-C quits.", flush=True)
-                show("done", "Ready", "Hold right ⌥, mouth a request, let go")
+                if a.save_takes:
+                    print("SAVING: the video of each request is kept on this Mac. When you are done, say what each one was: "
+                          f"uv run python -m silent_dive.browse review {a.participant}", flush=True)
+                show("done", "Ready", "Hold right ⌥, mouth a request, let go" + ". Takes are saved" * a.save_takes)
                 run(lambda: film(key.held, camera, tracker, show), one, key.held, eyes)
     except KeyboardInterrupt:
         print("\nStopped.")

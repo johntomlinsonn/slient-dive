@@ -69,6 +69,8 @@ def test_tuning_never_trains_on_a_test_phrase(tmp_path, monkeypatch):
         for p in f[:2]:
             clip(tmp_path, p, "command", "aloud"), clip(tmp_path, p, "command"), clip(tmp_path, p, "classifier")
     clip(tmp_path, OFF_LIST[0], "offlist")
+    for p in (FOLDS[0][0], "make me a website", "make me a website"):  # live takes, one of them a trained command
+        clip(tmp_path, p, "live", "live")
 
     class Readers:
         def submit(self, fn, weights, clips, commands):
@@ -81,7 +83,8 @@ def test_tuning_never_trains_on_a_test_phrase(tmp_path, monkeypatch):
     monkeypatch.setattr(tune, "train", lambda model, start, clips: {"phrases": [c.meta["phrase"] for c in clips]})
     monkeypatch.setattr(tune, "READINGS", tmp_path / "out")
     clips = list_clips(tmp_path)
-    assert len(tune.cross_validate("t", None, {}, clips, ("aloud", "mouthed"), Readers())) == len(clips) == 31
+    for modes in (("aloud", "mouthed"), ("aloud", "mouthed", "live")):
+        assert len(tune.cross_validate("t", None, {}, clips, modes, Readers())) == len(clips) == 34
 
 
 @pytest.mark.parametrize("reading, sure", [("open map", True), ("", False)])

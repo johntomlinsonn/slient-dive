@@ -8,8 +8,9 @@ from types import SimpleNamespace as NS
 import numpy as np
 import pytest
 
-from silent_dive import actions, learned, live
+from silent_dive import UNREVIEWED, actions, browse, learned, live, record
 from silent_dive import settings as brains
+from silent_dive.clip import list_clips
 from silent_dive.recipe import Plan, Result
 
 TAKE = (["frame", "frame"], [100.0, 101.0], None)
@@ -420,3 +421,64 @@ def test_from_words():
 def test_no_planner_ignores_env(app, capsys):
     log = app("--act", "--no-planner", request="open a new tab", chosen={"SILENT_DIVE_BRAIN": "openrouter"})
     assert log.modes == [] and "Thinking:" not in capsys.readouterr().out
+
+
+def test_takes_are_saved_only_when_asked(app, monkeypatch):
+    saved = []
+    monkeypatch.setattr(live, "save", lambda *a: saved.append(a))
+    app()
+    assert saved == []
+
+
+def test_a_saved_take_says_what_it_was_taken_for(app, monkeypatch, capsys):
+    saved = []
+    monkeypatch.setattr(live, "save", lambda *a: saved.append(a))
+    app("--save-takes")
+    [(take, who, _, outcome)] = saved
+    assert take == TAKE and who == "p1" and outcome == {"taken_for": "tell sam hello", "outcome": "done"}
+    assert "SAVING" in capsys.readouterr().out
+
+
+def test_a_replay_is_never_saved(app, monkeypatch, tmp_path):
+    monkeypatch.setattr(live, "save", lambda *a: pytest.fail("saved"))
+    video = tmp_path / "x.mp4"
+    video.write_bytes(b"x")
+    app("--save-takes", "--replay", str(video))
+
+
+def filmed(seconds=1.0, face=1.0):
+    n = 6
+    points = np.full((n, 478, 2), 0.5, np.float32)
+    points[round(n * face):] = np.nan
+    return [np.zeros((16, 16, 3), np.uint8)] * n, list(np.linspace(0, seconds, n)), list(points)
+
+
+def test_a_saved_take_waits_where_nothing_trains_on_it(tmp_path, capsys):
+    outcome = {"taken_for": "go back", "outcome": "done"}
+    live.save(filmed(), "p1", "s1", outcome, tmp_path)
+    assert list_clips(tmp_path) == []
+    [clip] = list_clips(tmp_path / UNREVIEWED)
+    assert clip.meta["taken_for"] == "go back" and clip.meta["phrase"] == ""
+    live.save(filmed(seconds=0.3), "p1", "s1", outcome, tmp_path)  # a tap
+    live.save(filmed(face=0.3), "p1", "s1", outcome, tmp_path)  # tuning could not read it
+    assert len(list_clips(tmp_path / UNREVIEWED)) == 1
+    (tmp_path / "file").write_text("")
+    live.save(filmed(), "p1", "s1", outcome, tmp_path / "file")  # as a full disk: said, not raised
+    assert "Take not saved" in capsys.readouterr().out
+
+
+def test_review_files_a_take_under_what_was_really_mouthed(tmp_path, monkeypatch, capsys):
+    for request in ("go back", "close tab", "play music", None):
+        live.save(filmed(), "p1", "s1", {"taken_for": request, "outcome": "done"}, tmp_path)
+    ids = {c.meta["taken_for"]: c.id for c in list_clips(tmp_path / UNREVIEWED)}
+    played = []
+    monkeypatch.setattr(browse, "play", lambda clip: played.append(clip.meta["taken_for"]))
+    answers = {"go back": [""], "close tab": ["r", "call 911", "Close five tabs."], "play music": ["d"], None: ["", "s"]}
+    monkeypatch.setattr("builtins.input", lambda _: answers[played[-1]].pop(0))
+    browse.main(["review", "p1"], tmp_path)
+    kept = {c.id: c.meta["phrase"] for c in list_clips(tmp_path, participant="p1")}
+    assert kept == {ids["go back"]: "go back", ids["close tab"]: "close five tabs"}
+    assert [c.id for c in list_clips(tmp_path / UNREVIEWED)] == [ids[None]]  # skipped: asked again next time
+    assert played.count("close tab") == 3
+    queue = record.build_queue("command")
+    assert record.pending(queue, list_clips(tmp_path), "s2") == queue  # the recorder can still resume

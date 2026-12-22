@@ -22,8 +22,8 @@ import numpy as np
 from . import RECORDINGS, VENDOR
 
 NAME = re.compile(r"[a-z0-9-]{1,20}")  # participants and sessions: they name folders
-MODES = ("aloud", "mouthed", "idle")
-KINDS = ("command", "offlist", "idle", "classifier", "demo", "sample")
+MODES = ("aloud", "mouthed", "idle", "live")
+KINDS = ("command", "offlist", "idle", "classifier", "demo", "sample", "live")
 MODEL_FPS = 25
 
 

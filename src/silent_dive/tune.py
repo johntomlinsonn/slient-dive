@@ -93,7 +93,7 @@ def train(model: Chaplin, start: dict, clips: list[Clip], seed: int = 0) -> dict
     return {n: p.detach().cpu().clone() for n, p in model.model.named_parameters() if p.requires_grad}
 
 
-def usable(clips: list[Clip], modes: tuple[str, ...], kinds=("command", "sample", "classifier")) -> list[Clip]:
+def usable(clips: list[Clip], modes: tuple[str, ...], kinds=("command", "sample", "classifier", "live")) -> list[Clip]:
     return [c for c in clips if c.meta["kind"] in kinds and c.meta["mode"] in modes]
 
 
@@ -161,6 +161,8 @@ def main() -> None:
     variants = {"aloud": ("aloud",), "aloud+mouthed": ("aloud", "mouthed")}
     if not usable(clips, ("mouthed",)):
         del variants["aloud+mouthed"]
+    elif live := usable(clips, ("live",)):  # reviewed takes from live.py
+        variants["aloud+mouthed+live"] = ("aloud", "mouthed", "live")
     if len({phrase_fold(c.meta["phrase"]) for c in usable(clips, ("aloud",))}) < 5:
         sys.exit("Need phrases said aloud in all 5 groups. Finish the recording first.")
     # The goal is measured on the 50 commands: Step 4b's extra takes help training but would overweight 10 phrases here.
@@ -171,6 +173,9 @@ def main() -> None:
         records = cross_validate(f"{a.participant}-tuned-{variant}", model, start, clips, modes, readers)
         acc, low, high = word_accuracy([(c.meta["phrase"], records[c.id]["text"]) for c in target])
         print(f"{variant}: {acc:.0%} of words right on unseen phrases ({low:.0%} to {high:.0%})", flush=True)
+        if "aloud+mouthed+live" in variants:
+            real, low, high = word_accuracy([(c.meta["phrase"], records[c.id]["text"]) for c in live])
+            print(f"{variant}: {real:.0%} on {len(live)} live takes ({low:.0%} to {high:.0%})", flush=True)
         if best is None or acc > best[0]:
             best = (acc, variant, modes, records)
     readers.shutdown()

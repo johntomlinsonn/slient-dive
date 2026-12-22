@@ -152,8 +152,8 @@ def report(system: str, saved: dict, clips: list[Clip]) -> list[str]:
     lines, records = [], saved["clips"]
     for who in sorted({c.meta["participant"] for c in clips}):
         mine = [c for c in clips if c.meta["participant"] == who and c.id in records]
-        for mode in ("aloud", "mouthed"):
-            group = [c for c in mine if c.meta["mode"] == mode and c.meta["kind"] in ("command", "sample")]
+        for mode in ("aloud", "mouthed", "live"):
+            group = [c for c in mine if c.meta["mode"] == mode and c.meta["kind"] in ("command", "sample", "live")]
             if not group:
                 continue
             acc, low, high = word_accuracy([(c.meta["phrase"], records[c.id]["text"]) for c in group])

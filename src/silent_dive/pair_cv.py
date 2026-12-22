@@ -221,7 +221,7 @@ def main() -> None:
         sys.exit("--out is a file name ending in .md, without a folder.")
     if not (WEIGHTS / "auto_avsr.pth").exists():
         sys.exit("weights/auto_avsr.pth is missing (scripts/setup.sh fetches it).")
-    clips = {who: [c for c in list_clips(a.root, participant=who) if c.meta["kind"] != "demo"] for who in people}
+    clips = {who: [c for c in list_clips(a.root, participant=who) if c.meta["kind"] not in ("demo", "live")] for who in people}
     folds, out = range(5), RUNS
     if a.smoke:
         tune.EPOCHS, folds, out = 2, range(1), RUNS / "smoke"
