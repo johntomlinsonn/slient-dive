@@ -6,23 +6,18 @@ The browser sends only what it filmed while the key was held, without sound, to 
 """
 
 import argparse
-import io
-import json
 import threading
 import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from pathlib import Path
+from http.server import ThreadingHTTPServer
 
-import av
 import numpy as np
 
 from .clip import crop_mouth
-from .import_samples import load, track_all
+from .import_samples import track_all
 from .phrases import COMMANDS, DISTRACTORS
 from .rank import load_ranker, score_commands
+from .serve import LocalHandler, decode
 
-PAGE = Path(__file__).with_name("web.html")
-MAX_BYTES = 50_000_000
 # For the untuned model, a hint only: on 200 public clips of people speaking it doubted 5% of right answers and
 # caught 64% of phrases that were not on the list. Tuning replaces it with a personal limit.
 UNTUNED_THRESHOLD = -21.8
@@ -31,10 +26,7 @@ UNTUNED_THRESHOLD = -21.8
 def read_video(ranker, video: bytes) -> dict:
     """What the lips said, and the closest commands. ValueError carries a message for the user."""
     start = time.perf_counter()
-    try:
-        frames, times = load(io.BytesIO(video))
-    except (av.error.FFmpegError, ValueError, IndexError):
-        raise ValueError("The recording was empty. Hold the key a little longer.")
+    frames, times = decode(video)
     if len(times) < 2 or times[-1] < 0.5:
         raise ValueError("Too short. Hold the key for the whole phrase.")
     points = track_all(frames, times)
@@ -49,41 +41,22 @@ def read_video(ranker, video: bytes) -> dict:
 def make_server(ranker, port: int) -> ThreadingHTTPServer:
     lock = threading.Lock()  # one reading at a time: the model is shared
 
-    class Handler(BaseHTTPRequestHandler):
-        def reply(self, status: int, body: bytes, kind: str) -> None:
-            self.send_response(status)
-            self.send_header("Content-Type", kind)
-            self.send_header("Content-Length", str(len(body)))
-            self.end_headers()
-            self.wfile.write(body)
-
-        def ours(self) -> bool:
-            """Refuse other websites that try to reach this server through the user's browser."""
-            hosts = {f"{h}:{self.server.server_port}" for h in ("localhost", "127.0.0.1")}
-            origin = self.headers.get("Origin")
-            return self.headers.get("Host") in hosts and (origin is None or origin.removeprefix("http://") in hosts)
-
+    class Handler(LocalHandler):
         def do_GET(self):
             if not self.ours() or self.path != "/":
                 return self.reply(404, b"not found", "text/plain")
-            lists = json.dumps({"recorded": COMMANDS, "extra": DISTRACTORS})
-            self.reply(200, PAGE.read_text().replace("/*COMMANDS*/null", lists).encode(), "text/html; charset=utf-8")
+            self.reply_page("web.html", {"recorded": COMMANDS, "extra": DISTRACTORS})
 
         def do_POST(self):
-            size = int(self.headers.get("Content-Length") or 0)
-            if not self.ours() or self.path != "/read" or not 0 < size <= MAX_BYTES:
-                self.close_connection = True
-                return self.reply(400, b'{"error": "Bad request."}', "application/json")
-            video = self.rfile.read(size)
+            video = self.body()
+            if self.path != "/read" or not video:
+                return self.reply_json(400, {"error": "Bad request."})
             try:
                 with lock:
                     status, out = 200, read_video(ranker, video)
             except ValueError as e:
                 status, out = 422, {"error": str(e)}
-            self.reply(status, json.dumps(out).encode(), "application/json")
-
-        def log_message(self, *_):
-            pass
+            self.reply_json(status, out)
 
     return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 

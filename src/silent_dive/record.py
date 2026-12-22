@@ -1,30 +1,35 @@
-"""Step 1 recorder: hold SPACE to record one phrase, aloud then mouthed.
+"""Step 1 recorder, a web page: hold Space to record one phrase, aloud then mouthed. Then tune to those takes.
 
-    uv run python -m silent_dive.record --participant p1
+    uv run python -m silent_dive.record --participant p1     then open http://localhost:8767
 
-The preview needs the camera open, but frames and sound are kept only while SPACE is held.
+The browser films and listens only while Space is held, and sends that to this process, which checks and saves it.
+Small preview pictures also go to this process, to show whether the face is tracked. They are not saved.
 """
 
 import argparse
+import io
 import random
-import re
+import subprocess
 import sys
+import threading
 import time
 from datetime import datetime
+from http.server import ThreadingHTTPServer
 
+import av
 import numpy as np
-import pygame
 
-from . import RECORDINGS
-from .clip import list_clips, save_clip
+from . import RECORDINGS, RUNS
+from .clip import NAME, list_clips, save_clip
+from .import_samples import track_all
 from .phrases import CLASSIFIER, FOLDS, IDLE_CLIPS, OFF_LIST
+from .serve import LocalHandler, decode
 
-NAME = re.compile(r"[a-z0-9-]{1,20}")
 SEED = 0
 MARGIN_DB = 12.0
 CLASSIFIER_TAKES = 5
-SIZE = (1280, 720)
-PERMISSION = "Allow it for your terminal in System Settings > Privacy & Security > {}, then restart the terminal."
+RATE = 48000
+ACTIONS = ("noise", "take", "skip", "redo", "tune")
 
 
 def build_queue(kind: str = "all") -> list[tuple[str, str, str, int]]:
@@ -63,7 +68,7 @@ def check(mode: str, duration: float, tracked: float, audio_db: float, noise_db:
     """Why a take must be repeated, or None to keep it."""
     silent = audio_db < noise_db + MARGIN_DB
     if duration < 0.5:
-        return "Too short. Hold SPACE for the whole phrase."
+        return "Too short. Hold Space for the whole phrase."
     if tracked < 0.9:
         return f"Face tracked in only {tracked:.0%} of frames. Face the camera, in good light."
     if not np.isfinite(audio_db):
@@ -75,156 +80,135 @@ def check(mode: str, duration: float, tracked: float, audio_db: float, noise_db:
     return None
 
 
-class Mic:
-    def __init__(self):
-        import sounddevice as sd
+def sound(media: bytes) -> np.ndarray:
+    """Mono sound at RATE, empty if there is none."""
+    mono, chunks = av.AudioResampler(format="flt", layout="mono", rate=RATE), []
+    try:
+        with av.open(io.BytesIO(media)) as f:
+            for x in f.decode(audio=0) if f.streams.audio else ():
+                chunks += [y.to_ndarray()[0] for y in mono.resample(x)]
+    except av.error.FFmpegError:
+        raise ValueError("The recording was empty. Hold the key a little longer.")
+    return np.concatenate(chunks) if chunks else np.zeros(0, np.float32)
 
-        self.chunks = None
+
+class Recorder:
+    """One sitting. The page shows whatever state() says, and every action answers with the new state."""
+
+    def __init__(self, queue, participant: str, session: str, root=RECORDINGS):
+        self.queue, self.participant, self.session, self.root = queue, participant, session, root
+        self.at, self.done, self.last = 0, set(), None  # last: (index, clip) of the last take, for redo
+        self.noise_db = self.tuning = None
+        self.log = RUNS / f"tune-{participant}.log"
+
+    @property
+    def is_tuning(self) -> bool:
+        return self.tuning is not None and self.tuning.poll() is None
+
+    def state(self, message: str = "") -> dict:
+        kind, mode, phrase, take = self.queue[self.at] if self.at < len(self.queue) else (None,) * 4
+        return {
+            "at": self.at, "total": len(self.queue), "left": len(self.queue) - len(self.done), "kind": kind, "mode": mode,
+            "phrase": phrase, "take": take, "redo": self.last is not None, "ready": self.noise_db is not None,
+            "message": message, "tuning": self.is_tuning, "tuned": self.tuning is not None and self.tuning.poll() == 0,
+            "log": self.log.read_text(errors="replace")[-3000:] if self.tuning else "",
+        }
+
+    def act(self, action: str, at: int, body: bytes = b"") -> dict:
+        """at: the item the page was showing, so a late or doubled request never lands on another phrase."""
         try:
-            self.rate = int(sd.query_devices(kind="input")["default_samplerate"])
-            self.stream = sd.InputStream(samplerate=self.rate, channels=1, dtype="float32", callback=self._callback)
-            self.stream.start()
-        except Exception as e:
-            sys.exit(f"Cannot open the microphone ({e}). " + PERMISSION.format("Microphone"))
+            if action != "noise" and self.is_tuning:
+                raise ValueError("Tuning is running. Wait until it ends.")
+            if at != self.at:
+                raise ValueError("The page was out of date. Look at the phrase and try again.")
+            return self.state(getattr(self, action)(body))
+        except ValueError as e:
+            return self.state(str(e))
 
-    def _callback(self, data, *_):
-        if self.chunks is not None:
-            self.chunks.append(data[:, 0].copy())
+    def noise(self, body: bytes) -> str:
+        self.noise_db = None
+        audio = sound(body)
+        # macOS hands a blocked app pure zeros, which would pass every take as silent. Compression can leave a trace.
+        if np.abs(audio).max(initial=0) < 1e-6:
+            raise ValueError("The microphone gives no signal. Allow it for your browser in System Settings > "
+                             "Privacy & Security > Microphone, then restart the browser.")
+        self.noise_db = loudness(audio, RATE, 50)  # median, so one cough does not raise the floor
+        return "Ready. Hold Space, do what it says, then let go."
 
-    def start(self):
-        self.chunks = []
+    def take(self, body: bytes) -> str:
+        if self.at >= len(self.queue) or self.noise_db is None:
+            raise ValueError("Turn the camera on first.")
+        frames, times = decode(body)
+        points, audio = track_all(frames, times), sound(body)
+        tracked, audio_db = float(np.isfinite(points[:, 0, 0]).mean()), loudness(audio, RATE)
+        kind, mode, phrase, number = self.queue[self.at]
+        if why := check(mode, float(times[-1]), tracked, audio_db, self.noise_db):
+            raise ValueError(f"Not saved. {why}")
+        clip = save_clip(frames, times, points, {
+            "participant": self.participant, "session": self.session,
+            "camera": {"source": "browser", "width": frames.shape[2], "height": frames.shape[1],
+                       "fps": round((len(times) - 1) / float(times[-1]), 1)},
+            "phrase": phrase, "mode": mode, "kind": kind, "take": number,
+            "created": datetime.now().astimezone().isoformat(timespec="seconds"),
+            "tracked": round(tracked, 3), "audio_db": round(audio_db, 1), "noise_db": round(self.noise_db, 1),
+            "silent": bool(audio_db < self.noise_db + MARGIN_DB),
+        }, audio, RATE, self.root)
+        self.last = self.at, clip
+        self.done.add(self.at)
+        self.at += 1
+        return "Saved."
 
-    def stop(self) -> np.ndarray:
-        chunks, self.chunks = self.chunks, None
-        return np.concatenate(chunks) if chunks else np.zeros(0, np.float32)
+    def skip(self, _) -> str:
+        self.at = min(self.at + 1, len(self.queue))
+        return "Skipped."
 
-    def close(self):
-        self.stream.close()
+    def redo(self, _) -> str:
+        if not self.last:
+            raise ValueError("There is no take to redo.")
+        (self.at, clip), self.last = self.last, None
+        clip.delete()
+        self.done.remove(self.at)
+        return "Previous take deleted. Record it again."
 
-
-def draw(screen, lines, rgb=None, points=None, recording=False):
-    """Mirrored preview with lip points, and boxed text. lines: (text, size, color, x, y); x None centres."""
-    screen.fill((0, 0, 0))
-    if rgb is not None:
-        surface = pygame.image.frombuffer(np.ascontiguousarray(rgb[:, ::-1]), rgb.shape[1::-1], "RGB")
-        screen.blit(pygame.transform.scale(surface, SIZE), (0, 0))
-    if points is not None and np.isfinite(points[0, 0]):
-        from mediapipe.tasks.python import vision
-
-        for c in vision.FaceLandmarksConnections.FACE_LANDMARKS_LIPS:
-            x, y = points[c.start]
-            pygame.draw.circle(screen, (0, 255, 0), (int((1 - x) * SIZE[0]), int(y * SIZE[1])), 2)
-    for text, size, color, x, y in (line for line in lines if line[0]):
-        image = pygame.font.Font(None, size).render(text, True, color)
-        box = image.get_rect(topleft=(x or 0, y))
-        if x is None:
-            box.centerx = SIZE[0] // 2
-        pygame.draw.rect(screen, (0, 0, 0), box.inflate(16, 8))
-        screen.blit(image, box)
-    if recording:  # a drawn dot and border: the default font has no bullet glyph
-        pygame.draw.rect(screen, (255, 50, 50), screen.get_rect(), 10)
-        pygame.draw.circle(screen, (255, 50, 50), (SIZE[0] // 2 - 140, 88), 18)
-    pygame.display.flip()
-
-
-def measure_noise(screen, mic, settle: float = 1.5, seconds: float = 1.0) -> float:
-    for message, wait, record in (("Please be quiet...", settle, False), ("Measuring room noise. Stay quiet.", seconds, True)):
-        draw(screen, [(message, 64, (255, 255, 255), None, 320)])
-        if record:
-            mic.start()
-        end = time.monotonic() + wait
-        while time.monotonic() < end:
-            if any(e.type == pygame.QUIT for e in pygame.event.get()):
-                sys.exit("Quit.")
-            time.sleep(0.01)
-    audio = mic.stop()
-    # macOS hands a blocked app pure zeros, which would pass every take as silent.
-    if not audio.any():
-        sys.exit("The microphone gives no signal. " + PERMISSION.format("Microphone"))
-    return loudness(audio, mic.rate, 50)  # median, so one cough does not raise the floor
+    def tune(self, _) -> str:
+        self.log.parent.mkdir(parents=True, exist_ok=True)
+        with self.log.open("w") as out:
+            self.tuning = subprocess.Popen([sys.executable, "-u", "-m", "silent_dive.tune", "--participant",
+                                            self.participant, "--root", str(self.root)], stdout=out, stderr=out)
+        return "Tuning started."
 
 
-def run(screen, camera, mic, tracker, queue, noise_db: float, meta: dict, root=RECORDINGS) -> int:
-    """The capture loop. Returns how many items are still unrecorded."""
-    i, saved, skipped, failures = 0, [], 0, 0  # saved: (index, clip) of the last take, for R
-    take = None  # (frames, times, points) only while SPACE is held
-    had_face, message = False, ""
-    white, red, green, yellow = (255, 255, 255), (255, 50, 50), (60, 255, 60), (255, 220, 0)
-    while True:
-        ok, bgr = camera.read()
-        now = time.monotonic()
-        if not ok:
-            failures += 1
-            if failures > 30:
-                mic.stop()
-                sys.exit("The camera stopped giving frames. " + PERMISSION.format("Camera"))
-            time.sleep(0.03)
-            continue
-        failures = 0
-        rgb = np.ascontiguousarray(bgr[:, :, ::-1])
-        points = tracker(rgb, now)
-        face = bool(np.isfinite(points[0, 0]))
-        had_face |= face
-        if take:
-            for store, value in zip(take, (rgb, now, points)):
-                store.append(value)
+def make_server(recorder: Recorder, tracker, port: int) -> ThreadingHTTPServer:
+    from mediapipe.tasks.python import vision
 
-        for e in pygame.event.get():
-            key = e.key if e.type in (pygame.KEYDOWN, pygame.KEYUP) else None
-            if e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and key in (pygame.K_q, pygame.K_ESCAPE)):
-                mic.stop()
-                return len(queue) - i + skipped
-            if take and e.type == pygame.WINDOWFOCUSLOST:  # the key release would never arrive
-                take, message = None, "Window lost focus, take thrown away."
-                mic.stop()
-            elif e.type == pygame.KEYDOWN and take is None:
-                if key == pygame.K_SPACE and i < len(queue):
-                    take, message = ([], [], []), ""
-                    mic.start()
-                elif key == pygame.K_s and i < len(queue):
-                    i, skipped, message = i + 1, skipped + 1, "Skipped."
-                elif key == pygame.K_r and saved:
-                    i, clip = saved.pop()
-                    clip.delete()
-                    message = "Previous take deleted. Record it again."
-            elif e.type == pygame.KEYUP and key == pygame.K_SPACE and take:
-                frames, times, pts = take
-                take, audio = None, mic.stop()
-                kind, mode, phrase, number = queue[i]
-                times = np.array(times) - times[0] if times else np.zeros(0)
-                tracked = float(np.mean([np.isfinite(p[0, 0]) for p in pts])) if pts else 0.0
-                audio_db = loudness(audio, mic.rate)
-                why = check(mode, float(times[-1]) if len(times) else 0.0, tracked, audio_db, noise_db)
-                if why:
-                    message = f"NOT SAVED. {why}"
-                    continue
-                draw(screen, [("Saving...", 64, white, None, 320)])
-                clip = save_clip(frames, times, pts, {
-                    **meta, "phrase": phrase, "mode": mode, "kind": kind, "take": number,
-                    "created": datetime.now().astimezone().isoformat(timespec="seconds"),
-                    "tracked": round(tracked, 3), "audio_db": round(audio_db, 1), "noise_db": round(noise_db, 1),
-                    "silent": bool(audio_db < noise_db + MARGIN_DB),
-                }, audio, mic.rate, root)
-                saved = [(i, clip)]
-                i, message = i + 1, "Saved."
+    lips = sorted({c.start for c in vision.FaceLandmarksConnections.FACE_LANDMARKS_LIPS})
+    lock, tracking = threading.Lock(), threading.Lock()  # apart, so the preview keeps moving while a take is saved
 
-        lines = [("CAMERA ON", 36, yellow, 20, 20)]
-        status, color = ("TRACKING", green) if face else ("LOST", red) if had_face else ("NO FACE", red)
-        lines.append((status, 36, color, 1100, 20))
-        if take:
-            lines.append((f"REC  {now - take[1][0] if take[1] else 0:.1f} s", 56, red, None, 70))
-        if i < len(queue):
-            kind, mode, phrase, number = queue[i]
-            how = {"aloud": "SAY IT ALOUD", "mouthed": "MOUTH IT SILENTLY", "idle": "DO NOTHING"}[mode]
-            lines.append((how, 72, {"aloud": yellow, "mouthed": green, "idle": white}[mode], None, 500))
-            lines.append((phrase or "Hold the key, do nothing, 3 seconds", 88 if phrase else 56, white, None, 570))
-            count = f"{i + 1} / {len(queue)}" + (f"   take {number}" if kind == "classifier" else "")
-            lines.append((count, 32, white, None, 20))
-        else:
-            lines.append(("All done. Press Q to quit.", 72, green, None, 540))
-        lines.append((message, 36, white, None, 645))
-        lines.append(("Hold SPACE: record    R: redo previous    S: skip    Q: quit", 28, white, None, 685))
-        draw(screen, lines, rgb, points, recording=take is not None)
+    class Handler(LocalHandler):
+        def do_GET(self):
+            if self.ours() and self.path == "/":
+                return self.reply_page("record.html", {"participant": recorder.participant})
+            if self.ours() and self.path == "/state":
+                with lock:
+                    return self.reply_json(200, recorder.state())
+            self.reply(404, b"not found", "text/plain")
+
+        def do_POST(self):
+            body, (action, _, at) = self.body(), self.path[1:].partition("?")
+            if body is not None and action == "track":
+                try:
+                    with tracking:
+                        points = tracker(decode(body)[0][0], time.monotonic())[lips]
+                except ValueError:
+                    return self.reply_json(400, {"message": "Bad picture."})
+                return self.reply_json(200, {"lips": points.tolist() if np.isfinite(points).all() else []})
+            if body is None or action not in ACTIONS or not at.isdecimal():
+                return self.reply_json(400, {"message": "Bad request."})
+            with lock:
+                out = recorder.act(action, int(at), body)
+            self.reply_json(200, out)
+
+    return ThreadingHTTPServer(("127.0.0.1", port), Handler)
 
 
 def main(argv=None):
@@ -233,51 +217,24 @@ def main(argv=None):
             raise argparse.ArgumentTypeError("use 1-20 of a-z, 0-9 and '-' (a pseudonym, never a real name)")
         return value
 
-    p = argparse.ArgumentParser(description="Record the Step 1 phrases.")
+    p = argparse.ArgumentParser(description="Record the Step 1 phrases in the browser, then tune to them.")
     p.add_argument("--participant", required=True, type=name)
-    p.add_argument("--camera", type=int, default=0)
     p.add_argument("--kind", choices=("command", "offlist", "idle", "classifier", "all"), default="all")
     p.add_argument("--session", type=name, default=datetime.now().strftime("%Y%m%d-%H%M"), help="reuse one to resume it")
+    p.add_argument("--port", type=int, default=8767)
     a = p.parse_args(argv)
-
-    queue = pending(build_queue(a.kind), list_clips(participant=a.participant), a.session)
-    if not queue:
-        print("Nothing left to record. A second classifier sitting needs a new --session.")
-        return
-
-    import cv2
 
     from .track import Tracker
 
-    camera = cv2.VideoCapture(a.camera)
-    mic = None
-    try:
-        for prop, value in ((cv2.CAP_PROP_FRAME_WIDTH, SIZE[0]), (cv2.CAP_PROP_FRAME_HEIGHT, SIZE[1]), (cv2.CAP_PROP_FPS, 30)):
-            camera.set(prop, value)
-        for _ in range(30):
-            ok, frame = camera.read()
-            if ok:
-                break
-            time.sleep(0.1)
-        else:
-            sys.exit(f"Cannot open camera {a.camera}. " + PERMISSION.format("Camera"))
-        mic = Mic()
-        pygame.init()
-        screen = pygame.display.set_mode(SIZE)
-        pygame.display.set_caption("Silent Dive recorder - camera on")
-        with Tracker() as tracker:
-            noise_db = measure_noise(screen, mic)
-            left = run(screen, camera, mic, tracker, queue, noise_db, {
-                "participant": a.participant, "session": a.session,
-                "camera": {"index": a.camera, "width": frame.shape[1], "height": frame.shape[0],
-                           "fps": camera.get(cv2.CAP_PROP_FPS) or 30},
-            })
-        print(f"{left} left. Resume with: --participant {a.participant} --session {a.session} --kind {a.kind}")
-    finally:
-        camera.release()
-        if mic:
-            mic.close()
-        pygame.quit()
+    recorder = Recorder(pending(build_queue(a.kind), list_clips(participant=a.participant), a.session), a.participant, a.session)
+    with Tracker() as tracker:
+        server = make_server(recorder, tracker, a.port)
+        print(f"Ready: http://localhost:{a.port}   (Ctrl-C stops it)", flush=True)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            left = recorder.state()["left"]
+            print(f"\n{left} left. Resume with: --participant {a.participant} --session {a.session} --kind {a.kind}")
 
 
 if __name__ == "__main__":

@@ -45,7 +45,7 @@ def video(tmp_path, n):
 
 def test_page_lists_the_commands(ask):
     status, page = ask("GET", "/")
-    assert status == 200 and '"open system settings"' in page and "/*COMMANDS*/" not in page
+    assert status == 200 and '"open system settings"' in page and "/*" not in page.split("<main>")[0] and "/*DATA*/" not in page
     assert ask("GET", "/../pyproject.toml")[0] == 404
 
 

@@ -16,8 +16,7 @@ from pathlib import Path
 import numpy as np
 
 from . import RECORDINGS
-from .clip import Clip, list_clips
-from .record import NAME
+from .clip import NAME, Clip, list_clips
 
 
 def table(clips: list[Clip]) -> str:

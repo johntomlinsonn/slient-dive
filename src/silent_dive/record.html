@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silent Dive: record</title>
+<style>/*CSS*/
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); }
+#face { left: auto; right: 12px; background: #000c; } #face.lost { background: var(--rec); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; }
+.result { margin: 16px 0; text-align: center; }
+#how { font-weight: 700; } .aloud #how { color: light-dark(#8a5a00, #ffd24a); } .mouthed #how { color: var(--go); }
+#phrase { font-size: 34px; line-height: 1.25; font-weight: 650; overflow-wrap: anywhere; }
+progress { width: 100%; accent-color: var(--go); }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; max-height: 320px; overflow: auto; }
+</style>
+<main>
+  <section>
+    <h1>Record <span id="who"></span></h1>
+    <p class="soft">Picture and sound are kept only while Space is held, in recordings/ on this Mac.</p>
+    <div class="stage" id="stage"><video id="video" autoplay playsinline muted></video><canvas id="dots"></canvas>
+      <span class="badge" id="badge">Camera off</span><span class="badge" id="face" hidden></span></div>
+    <div class="result" id="card" aria-live="polite">
+      <div id="how"></div>
+      <div id="phrase"></div>
+      <p id="message"></p>
+    </div>
+    <div class="row"><button id="camera">Turn camera on</button>
+    <button id="hold" disabled>Hold to record (Space)</button>
+    <button id="redo" class="plain" disabled>Redo previous (R)</button>
+    <button id="skip" class="plain" disabled>Skip (S)</button></div>
+  </section>
+  <aside>
+    <h1>1. Record</h1>
+    <progress id="bar" aria-label="Phrases recorded"></progress>
+    <p id="count"></p>
+    <p class="soft">Stop any time. Every saved take is kept, and the same command picks up where you left off.</p>
+    <h1 style="margin-top:24px">2. Tune to you</h1>
+    <p class="soft">About 25 minutes, on this Mac. It needs phrases said aloud from all 5 groups, and gets better with all of them. You cannot record while it runs.</p>
+    <button id="tune" class="plain">Start tuning</button>
+    <p id="tuned" hidden>Done. To try it, run <code>uv run python -m silent_dive.web --participant <span id="who2"></span></code></p>
+    <pre id="log" tabindex="0" aria-label="Tuning progress" hidden></pre>
+  </aside>
+</main>
+<script>
+const $ = id => document.getElementById(id), data = /*DATA*/null;
+const HOW = { aloud: "Say it aloud", mouthed: "Mouth it silently", idle: "Do nothing" };
+const QUALITY = { videoBitsPerSecond: 8e6, audioBitsPerSecond: 128e3 };
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+let state, stream, recorder, busy = false, seen = false;
+$("who").textContent = $("who2").textContent = data.participant;
+
+const note = text => $("message").textContent = text;
+function buttons() {
+  const idle = state && !busy && !recorder && !state.tuning, more = state && state.at < state.total;
+  $("camera").disabled = busy;
+  $("hold").disabled = !(stream && state?.ready && more && !busy && !state.tuning);
+  $("skip").disabled = !(idle && more); $("redo").disabled = !(idle && state.redo); $("tune").disabled = !idle;
+}
+function render(next) {
+  const polling = state?.tuning;
+  state = next;
+  const more = state.at < state.total;
+  $("card").className = `result ${state.mode ?? ""}`;
+  $("how").textContent = more ? HOW[state.mode] + (state.kind === "classifier" ? `, take ${state.take}` : "") : "";
+  $("phrase").textContent = more ? state.phrase || "Hold the key for 3 seconds"
+    : state.left ? `${state.left} skipped. Restart the recorder to do them.` : "All recorded. Now tune.";
+  $("bar").max = state.total || 1; $("bar").value = state.total ? state.total - state.left : 1;
+  $("count").textContent = `${state.left} left`;
+  if (state.message) note(state.message);
+  $("tuned").hidden = !state.tuned;
+  if ($("log").textContent !== state.log) { $("log").textContent = state.log; $("log").hidden = !state.log; $("log").scrollTop = 1e9; }
+  $("tune").textContent = state.tuning ? "Tuning..." : "Start tuning";
+  if (polling && !state.tuning) note(state.tuned ? "Tuning is done." : "Tuning stopped. The reason is in the log.");
+  if (state.tuning) setTimeout(() => ask("/state"), 3000);
+}
+async function ask(path, options) {
+  try { render(await (await fetch(path, options)).json()); }
+  catch { note("The local server is not answering. Start it again in the terminal."); }
+  buttons();
+}
+async function act(action, body, at = state.at) {
+  busy = true; buttons();
+  await ask(`/${action}?${at}`, { method: "POST", body });
+  busy = false; buttons();
+}
+
+function record(from, sent) {  // sent(blob) runs unless the take is cancelled
+  const parts = [], r = new MediaRecorder(from, QUALITY);
+  r.ondataavailable = e => parts.push(e.data);
+  r.onstop = () => r.cancelled || sent(new Blob(parts));
+  r.start();
+  return r;
+}
+function start() {
+  if ($("hold").disabled || recorder) return;
+  const at = state.at, r = recorder = record(stream, take => { note("Saving..."); act("take", take, at); });
+  r.onstart = () => { if (recorder === r) { $("stage").classList.add("rec"); $("badge").textContent = "Recording"; } };
+  note(""); buttons();
+}
+function stop(why) {
+  if (!recorder) return;
+  if (why) { recorder.cancelled = true; note(why); }
+  else busy = true;  // until the take is saved
+  if (recorder.state !== "inactive") recorder.stop();
+  recorder = null; $("stage").classList.remove("rec"); $("badge").textContent = "Camera on"; buttons();
+}
+
+function cameraOff() {
+  stop("Camera off, take thrown away.");
+  stream?.getTracks().forEach(t => t.stop());
+  stream = $("video").srcObject = null;
+  $("badge").textContent = "Camera off"; $("camera").textContent = "Turn camera on"; $("camera").classList.remove("plain");
+  buttons();
+}
+$("camera").onclick = async () => {
+  if (stream) return cameraOff();
+  busy = true; buttons();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      // The browser's voice clean-up would hide a whisper and move the noise floor, so the silence check needs it off.
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } } });
+    $("video").srcObject = stream; stream.getTracks().forEach(t => t.onended = cameraOff);
+    $("badge").textContent = "Camera on"; $("camera").textContent = "Turn camera off"; $("camera").classList.add("plain");
+    follow();
+    note("Stay quiet. Measuring the room noise...");
+    await sleep(1500);
+    const quiet = await new Promise(done => { const r = record(new MediaStream(stream.getAudioTracks()), done); setTimeout(() => r.stop(), 1200); });
+    await act("noise", quiet);
+  } catch (e) {
+    cameraOff();
+    note(e.name === "NotAllowedError" ? "The camera or microphone is blocked. Allow both for this page in the browser, and for the browser in System Settings > Privacy & Security." : `No camera or microphone: ${e.message}`);
+  }
+  busy = false; buttons();
+};
+
+async function follow() {  // face status and lip dots, from small pictures
+  const mine = stream, small = document.createElement("canvas"), video = $("video"), dots = $("dots"), pen = dots.getContext("2d");
+  seen = false;
+  while (stream === mine) {
+    await sleep(100);
+    if (!video.videoWidth) continue;
+    small.width = 480; small.height = Math.round(480 * video.videoHeight / video.videoWidth);
+    small.getContext("2d").drawImage(video, 0, 0, small.width, small.height);
+    const picture = await new Promise(done => small.toBlob(done, "image/jpeg", .8));
+    let lips;
+    try { ({ lips } = await (await fetch("/track", { method: "POST", body: picture })).json()); } catch { }
+    if (stream !== mine) break;
+    dots.width = video.videoWidth; dots.height = video.videoHeight; pen.fillStyle = "#3f6";
+    for (const [x, y] of lips ?? []) pen.fillRect(x * dots.width - 2, y * dots.height - 2, 4, 4);
+    seen ||= !!lips?.length;
+    $("face").hidden = !lips; $("face").className = `badge ${lips?.length ? "" : "lost"}`;
+    $("face").textContent = lips?.length ? "Tracking" : seen ? "Lost" : "No face";
+  }
+  if (!stream) { dots.width = 0; $("face").hidden = true; }
+}
+
+$("hold").onpointerdown = e => { e.target.setPointerCapture(e.pointerId); start(); };
+$("hold").onpointerup = () => stop();
+$("hold").onpointercancel = () => stop("Interrupted, take thrown away.");
+$("skip").onclick = () => act("skip");
+$("redo").onclick = () => act("redo");
+$("tune").onclick = () => act("tune");
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;  // Cmd-R must reload, not delete a take
+  if (e.code === "Space" && stream) { e.preventDefault(); if (!e.repeat) start(); }
+  else if (!e.repeat && e.key === "r" && !$("redo").disabled) act("redo");
+  else if (!e.repeat && e.key === "s" && !$("skip").disabled) act("skip");
+});
+addEventListener("keyup", e => { if (e.code === "Space" && stream) { e.preventDefault(); stop(); } });
+addEventListener("blur", () => stop("Window lost focus, take thrown away."));
+ask("/state");
+</script>
+</html>

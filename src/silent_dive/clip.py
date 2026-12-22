@@ -7,6 +7,7 @@
 """
 
 import json
+import re
 import shutil
 import sys
 import uuid
@@ -20,6 +21,7 @@ import numpy as np
 
 from . import RECORDINGS, VENDOR
 
+NAME = re.compile(r"[a-z0-9-]{1,20}")  # participants and sessions: they name folders
 MODES = ("aloud", "mouthed", "idle")
 KINDS = ("command", "offlist", "idle", "classifier", "demo", "sample")
 MODEL_FPS = 25

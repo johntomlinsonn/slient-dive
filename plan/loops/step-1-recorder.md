@@ -15,7 +15,7 @@ Record every phrase aloud and mouthed, refuse bad takes, and review or delete cl
 
 ## Limits
 
-- **Files it may change:** `src/silent_dive/record.py`, `browse.py`, `clip.py`, `track.py`, their tests
+- **Files it may change:** `src/silent_dive/record.py`, `record.html`, `serve.py`, `browse.py`, `clip.py`, `track.py`, their tests
 - **Most attempts:** 3
 - **Needs a person for:** camera and microphone permission, and the recording itself
 
@@ -24,7 +24,8 @@ Record every phrase aloud and mouthed, refuse bad takes, and review or delete cl
 | # | What changed | Result | Evidence | Next |
 |---|---|---|---|---|
 | 1 | Recorder, browser, clip format | Passed | 12 tests, fake camera and microphone | Real recording |
+| 2 | Recorder is a web page, with a button that starts tuning | Passed | 17 tests; page driven in Chrome with a sample video as camera: 1280x720 at 30 fps | Real recording |
 
 ## Result
 
-Not yet seen with a real camera: frame rate at 720p, the 12 dB silence margin, sound and picture in step.
+Not yet seen with a real camera and microphone: the 12 dB silence margin, sound and picture in step.

@@ -2,7 +2,7 @@
 
 Hold a key, mouth a command without making a sound, and an AI agent does it on your Mac.
 
-**Status: MVP, command line only.** It answers one question: can an open lip-reading model understand silent commands well enough to be useful? The plan is in [plan/PLAN.md](plan/PLAN.md). Freefall runs in dry-run mode, so nothing is clicked.
+**Status: MVP, run from the command line, with web pages for recording and trying it.** It answers one question: can an open lip-reading model understand silent commands well enough to be useful? The plan is in [plan/PLAN.md](plan/PLAN.md). Freefall runs in dry-run mode, so nothing is clicked.
 
 Needs an Apple silicon Mac, [uv](https://docs.astral.sh/uv/) and about 12 GB of disk.
 
@@ -26,7 +26,7 @@ Open http://localhost:8766, turn the camera on, hold Space and mouth a phrase. T
 
 Use a pseudonym such as `p1`. Recordings stay in `recordings/` on this Mac and are git-ignored.
 
-1. Record (about 15 minutes; allow camera and microphone when macOS asks). Quit and rerun any time: it resumes.
+1. Record in the browser (about 15 minutes). Run this, open http://localhost:8767, turn the camera on, and allow the camera and microphone. Then hold Space for each phrase. Stop and rerun any time: it resumes.
    ```bash
    uv run python -m silent_dive.record --participant p1
    ```
@@ -34,7 +34,7 @@ Use a pseudonym such as `p1`. Recordings stay in `recordings/` on this Mac and a
    ```bash
    uv run python -m silent_dive.record --participant p1 --kind classifier
    ```
-3. Tune to you, always testing on phrases the model never trained on (about 25 minutes, no recordings leave the Mac):
+3. Tune to you, always testing on phrases the model never trained on (about 25 minutes, no recordings leave the Mac). Press **Start tuning** on the recording page, or run:
    ```bash
    uv run python -m silent_dive.tune --participant p1
    ```
