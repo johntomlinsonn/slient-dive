@@ -154,7 +154,10 @@ class Codex:
     async def _chat(self, system: str, parts: list) -> str:
         try:
             async with asyncio.timeout(TIMEOUT):
-                return await self._turn(system, parts)
+                for _ in range(2):  # now and then it ends a turn without a word
+                    if reply := await self._turn(system, parts):
+                        return reply
+                raise RuntimeError("Codex gave an empty answer twice")
         except TimeoutError:
             raise RuntimeError(f"Codex did not answer in {TIMEOUT} s") from None
 

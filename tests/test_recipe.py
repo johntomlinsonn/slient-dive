@@ -305,6 +305,18 @@ def test_only_a_request_to_write_something_gets_the_hint_for_it():
     assert seen == [True, False, False]
 
 
+def test_could_not_is_a_failure_not_done(work):
+    got, *_ = work(reply("Notes", "press cmd+n", again=True), reply("Notes", "say Forbidden. Not trusted."))
+    assert (got.status, got.said) == ("failed", "Forbidden. Not trusted.")
+
+
+def test_a_site_it_does_not_know_is_searched_for():
+    assert "q=canvas+login" in recipe._unknown_site("check my grades on canvas", STATE)
+    assert not recipe._unknown_site("search for cats on youtube", STATE)
+    assert not recipe._unknown_site("check my grades on canvas", screen(title="Canvas dashboard"))
+    assert not recipe._unknown_site("go back", STATE)
+
+
 def test_a_forgotten_bracket_after_the_steps_is_put_back():
     raw = '{"app": "Notes", "steps": ["type She said \\"hi\\", ok.", "again": false, "risky": false}'
     got = recipe.plan("do it", APPS["notes"], STATE, lambda *_: raw)

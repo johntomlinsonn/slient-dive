@@ -81,6 +81,8 @@ EMAIL_HINT = ("A new email starts in its To field, so words typed there are lost
 COMPOSE = re.compile(r"\b(write|compose|draft)\b.*\b(essay|paragraph|poem|story|article|summary|letter|about|on)\b", re.I)
 COMPOSE_HINT = ('They want you to write it yourself: at most 250 words, in one "type" step after clicking where it goes, into what is '
                 'open in front (also a Google Docs page in a browser), with \\n between paragraphs.')
+PLACE = re.compile(r"\b(?:on|in|from) (?:my |the )?(\w+)$")  # "check my grades on canvas"
+COULD_NOT = re.compile(r"\s*(could not|couldn.t|cannot|can.t|forbidden)\b", re.I)
 LINKS = ("spotify:search:", "x-apple.systempreferences:", *DRAFTS)
 PAGE = 3  # seconds for a web page to open. ponytail: a fixed wait; a slow page still loses what is typed
 SETTLE = 0.35  # an app needs a moment to put the cursor in the new note or search field
@@ -217,11 +219,23 @@ def warm(front: str, state: dict | None, chat) -> None:
     chat(*_prompt(front, state, "", ""), 1)
 
 
+def _unknown_site(request: str, state: dict | None) -> str:
+    """Without this it looks for the site in whatever app is in front, and gives up."""
+    if not (m := PLACE.search(request.lower().strip(" .?!"))):
+        return ""
+    name = m[1]
+    if any(name in known for known in (*installed(), *SITES)) or name in describe(state).lower():
+        return ""
+    return (f'If "{name}" is a website and you do not know its address, do not look for it here. Use one step: '
+            f'"open https://www.google.com/search?q={name}+login"')
+
+
 def plan(request: str, here: Path, state: dict | None, chat: Callable[[str, str], str], before: str = "") -> Plan:
     """One round, with the app here in front. chat(system, user) -> reply. before: what happened in the rounds so far."""
     apps, front = installed(), here.stem
     email = front.lower() in EMAIL
-    reply = chat(*_prompt(front, state, "\n".join(filter(None, [before, email and EMAIL_HINT, not email and COMPOSE.search(request) and COMPOSE_HINT])), request))
+    reply = chat(*_prompt(front, state, "\n".join(filter(None, [before, email and EMAIL_HINT, not email and COMPOSE.search(request) and COMPOSE_HINT,
+                    _unknown_site(request, state)])), request))
     try:
         text = re.search(r"\{.*\}", reply, re.S)[0]
         try:
@@ -321,7 +335,7 @@ def drafts(steps) -> bool:
 
 @dataclass
 class Result:
-    status: str  # done, cancelled, or look: Freefall has to look at the app
+    status: str  # done, cancelled, failed, or look: Freefall has to look at the app
     said: str = ""
     app: Path | None = None
 
@@ -363,7 +377,7 @@ def work(request: str, here: Path, state: dict | None, panel, chat, think, cance
             before = [f'Worked before: "{words}" -> {json.dumps(steps)}' for words, steps in learned.similar(request, front)]
             if log:
                 before += ["Done so far: " + "; ".join(log), "If the request is fulfilled now, reply with one say step. "
-                           "Do not repeat a step that is done."]
+                           "Do not repeat a step that is done. If it cannot be done, reply with one step: say Could not WHY"]
             now = plan(request, here, state, chat, "\n".join(before))
         print(f"Plan {turn + 1}: {now.app.stem if now.app else '?'} {list(now.steps)}{' again' * now.again}{' look' * now.look}",
               flush=True)
@@ -385,6 +399,8 @@ def work(request: str, here: Path, state: dict | None, panel, chat, think, cance
                 return Result("look", app=here)
             log.append(NO_STEPS)
             continue
+        if now.steps[0][0] == "say" and did and not question and COULD_NOT.match(now.steps[0][1]):
+            return Result("failed", now.steps[0][1], here)
         if now.steps[0][0] == "say":
             return done(now.steps[0][1] if question or not did else "")
         if rounds and rounds[-1][1] == now.steps:  # it wants the same again, so it sees nothing left to do
