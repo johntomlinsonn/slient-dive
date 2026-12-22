@@ -334,7 +334,9 @@ def test_together_records_have_order_and_no_scores_chaplin_records_have_ranked(m
     monkeypatch.setattr(pair_cv.torch, "load", lambda *a, **k: {})
     monkeypatch.setattr(pair_cv.pair, "start_helper", start_helper)
     monkeypatch.setattr(pair_cv.pair, "_helper", type("H", (), {"read": lambda self, crops: "auto " + crops})(), raising=False)
-    monkeypatch.setattr(pair_cv.pair, "read_together", lambda ranker, helper, crops, rk: ("both " + crops, ["go back", "open mail app"]))
+    monkeypatch.setattr(pair_cv.pair, "read_together", lambda ranker, helper, crops: ["both " + crops, "second reading"])
+    monkeypatch.setattr(pair_cv.pair, "rank_together",
+                        lambda ranker, helper, crops, commands: ([("go back", -1.0), ("open mail app", -2.0)], -3.0))
 
     out = pair_cv._read_three_ways(Path("w"), Path("h"), clips, ["open mail app", "go back"])
     assert set(out) == set(pair_cv.SYSTEMS)
@@ -353,3 +355,13 @@ def test_systems_constant():
     assert pair_cv.SYSTEMS == ("chaplin", "auto_avsr", "together")
     assert pair_cv.systems_of(pair_cv.SYSTEMS, ["p1", "p2"])[:2] == ["chaplin-p1", "chaplin-p2"]
     assert ALLOWED  # imported name stays valid
+
+
+def test_calls_match_the_apps_pair_api():
+    """pair_cv uses the app's pair.py. These calls must keep matching its real signatures, which the fakes above do not check."""
+    import inspect
+
+    from silent_dive import pair
+
+    assert list(inspect.signature(pair.read_together).parameters) == ["ranker", "helper", "crops"]
+    assert list(inspect.signature(pair.rank_together).parameters) == ["ranker", "helper", "crops", "texts"]
