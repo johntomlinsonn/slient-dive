@@ -1,7 +1,10 @@
 """How well does the planner turn requests into steps? Many kinds of tasks, no app is touched.
 
     uv run python -m silent_dive.tasks --menus                                    once: saves the menus of apps on this Mac
-    uv run python -m silent_dive.tasks [system web ...] [--model NAME] [--wrong]
+    uv run python -m silent_dive.tasks [system web ...] [--brain NAME] [--model NAME] [--wrong]
+
+The AI is the one .env picks (see .env.example). --brain tries another for one run. Any but local is sent the tasks and
+the saved menus.
 
 The tasks are in tests/tasks/*.json. "heldout" is the exam: look at its score, never at its tasks, or it stops being one.
 """
@@ -129,10 +132,11 @@ def grade(task: dict, steps, app: str, asks: bool, look: bool) -> str:
 
 
 def main() -> None:
-    from .planner import Planner
+    from .settings import BRAINS, open_brain, settings
 
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("files", nargs="*")
+    ap.add_argument("--brain", choices=BRAINS)
     ap.add_argument("--model")
     ap.add_argument("--menus", action="store_true", help="save the menus the tasks need, then stop")
     ap.add_argument("--wrong", action="store_true", help="print the tasks it got wrong")
@@ -143,13 +147,18 @@ def main() -> None:
         return save_menus({t["front"] for t in tasks} | {app for t in tasks for app in t["app"]})
     if not any(MENUS.glob("*.json")):
         raise SystemExit("First run, in Terminal: uv run python -m silent_dive.tasks --menus")
+    chosen = settings()
+    name = chosen.get("SILENT_DIVE_BRAIN", "local").lower()
+    if a.brain and a.brain != name:
+        chosen.pop("SILENT_DIVE_MODEL", None)  # it names a model of the other one
+        chosen["SILENT_DIVE_BRAIN"] = name = a.brain
     results, secs = defaultdict(list), []
-    with Planner(a.model) as planner:
+    with open_brain(a.model, chosen) as brain:
         for path in paths:
             for task in sorted(json.loads(path.read_text()), key=lambda t: t["front"]):  # each app is read once
-                recipe.warm(task["front"], task["state"] or saved(task["front"]), planner.chat)  # as live.py does
+                recipe.warm(task["front"], task["state"] or saved(task["front"]), brain.chat)  # as live.py does
                 start = time.perf_counter()
-                got = answer(task, planner.chat)
+                got = answer(task, brain.chat)
                 secs.append(time.perf_counter() - start)
                 mark = grade(task, *got)
                 results[f"{path.stem}/{task['type']}"].append(mark)
@@ -161,7 +170,8 @@ def main() -> None:
         bad = ", ".join(f"{marks.count(m)} {m}" for m in sorted(set(marks) - {"right"}))
         print(f"{kind:28}{marks.count('right'):3} of {len(marks):3}  {bad}")
     print(f"{'all':28}{every.count('right'):3} of {len(every):3} right ({every.count('right') / len(every):.0%}), "
-          f"{statistics.median(secs):.2f} s median, {sorted(secs)[int(len(secs) * .95)]:.1f} s for the slowest 5%")
+          f"{statistics.median(secs):.2f} s median, {sorted(secs)[int(len(secs) * .95)]:.1f} s for the slowest 5% "
+          f"({name}, {brain.model})")
 
 
 if __name__ == "__main__":

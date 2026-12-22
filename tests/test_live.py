@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 from silent_dive import actions, learned, live
+from silent_dive import settings as brains
 from silent_dive.recipe import Plan, Result
 
 TAKE = (["frame", "frame"], [100.0, 101.0], None)
@@ -168,7 +169,8 @@ def test_the_reader_tells_the_user_what_it_is_thinking(monkeypatch):
 
 @pytest.fixture
 def app(monkeypatch, notes):
-    log = NS(modes=[], closed=[], shown=[], pressed=[], takes=[TAKE], freefall=Freefall(), request="tell sam hello", held=None)
+    log = NS(modes=[], closed=[], shown=[], pressed=[], takes=[TAKE], freefall=Freefall(), request="tell sam hello",
+             held=None, chosen={})
 
     class Closes:
         def __init__(self, name):
@@ -197,7 +199,8 @@ def app(monkeypatch, notes):
     monkeypatch.setattr(live.recipe, "plan", lambda *_: Plan(None, look=True))
     monkeypatch.setattr(live.recipe, "work", lambda *_: Result("look"))
     monkeypatch.setattr(learned, "Learned", lambda: notes)  # never runs/learned.json
-    fakes = dict(planner=NS(Planner=lambda: Closes("planner")),
+    monkeypatch.setattr(brains, "settings", lambda: log.chosen)  # never the user's .env
+    fakes = dict(planner=NS(Planner=lambda model: Closes("planner")),
                  panel=NS(Panel=lambda: Closes("panel")),
                  listen=NS(film=film, TalkKey=lambda: Closes("key"), Camera=lambda: Closes("camera")))
     for name, fake in fakes.items():
@@ -252,3 +255,27 @@ def test_replay_with_act_is_refused(app):
 def test_bad_participant_is_refused(app):
     with pytest.raises(SystemExit, match="letters"):
         app("--participant", "../x")
+
+
+def test_it_says_that_all_stays_here(app, capsys):
+    app()
+    assert "Everything stays on this Mac" in capsys.readouterr().out
+
+
+def test_another_brain_is_named_and_the_key_is_not(app, capsys, monkeypatch):
+    brain = sys.modules["silent_dive.planner"].Planner  # the same fake, under another name
+    monkeypatch.setitem(sys.modules, "silent_dive.openrouter", NS(OpenRouter=lambda model, key: brain(model)))
+    monkeypatch.setattr(brains, "settings", lambda: {"SILENT_DIVE_BRAIN": "openrouter", "SILENT_DIVE_MODEL": "a/b",
+                                                    "OPENROUTER_API_KEY": "sk-secret"})
+    log = app()
+    out = capsys.readouterr().out
+    assert "openrouter, a/b" in out and "picture of its window" in out and "sk-secret" not in out
+    assert log.closed == ["camera", "freefall", "planner", "panel", "key"]
+
+
+@pytest.mark.parametrize("chosen", [{"SILENT_DIVE_BRAIN": "gpt"}, {"SILENT_DIVE_BRAIN": "openrouter"}])
+def test_a_wrong_choice_fails_before_the_models_load(app, monkeypatch, chosen):
+    monkeypatch.setattr(brains, "settings", lambda: chosen)
+    monkeypatch.setattr(live, "load_reader", lambda p: pytest.fail("loaded the models"))
+    with pytest.raises(SystemExit, match="BRAIN|OPENROUTER_API_KEY"):
+        app()

@@ -1,11 +1,15 @@
 """The task files of the planner test (silent_dive/tasks.py) are well formed."""
 import json
 import re
+import sys
+from contextlib import nullcontext
 from pathlib import Path
+from types import SimpleNamespace as NS
 
 import pytest
 
 from silent_dive import recipe, tasks
+from silent_dive import settings as brains
 
 FILES = sorted(Path(__file__).with_name("tasks").glob("*.json"))
 STEP = re.compile(r"(press \S+|type .+|open \S.*|menu .+ > .+|click \d+|double \d+|set \d+ .+|say .+)")
@@ -149,3 +153,28 @@ def test_answer_does_an_everyday_command_without_the_planner(apps):
 def test_a_menu_item_of_another_app_is_its_shortcut(apps):
     front = {"app": "Finder", "title": "Finder", "menus": [], "items": []}
     assert tasks.grade({**task(state=front), "front": "Finder"}, [OPENED, ("menu", "File > New Note")], "Notes", False, False) == "right"
+
+
+@pytest.mark.parametrize("args, opened", [
+    ((), ("claude", "sonnet")),
+    (("--brain", "claude"), ("claude", "sonnet")),
+    (("--brain", "codex"), ("codex", None)),
+], ids=["as .env says", "the same one keeps its model", "another gets its own default"])
+def test_main_scores_the_chosen_brain(apps, monkeypatch, tmp_path, capsys, args, opened):
+    seen = []
+
+    def brain(name):
+        def start(model):
+            seen.append((name, model))
+            return nullcontext(NS(chat=lambda *_: "", model="m"))
+        return start
+
+    monkeypatch.setitem(sys.modules, "silent_dive.claude_code", NS(ClaudeCode=brain("claude")))
+    monkeypatch.setitem(sys.modules, "silent_dive.codex", NS(Codex=brain("codex")))
+    monkeypatch.setattr(brains, "settings", lambda: {"SILENT_DIVE_BRAIN": "claude", "SILENT_DIVE_MODEL": "sonnet"})
+    monkeypatch.setattr(tasks, "FOLDER", tmp_path)
+    one = {**task(), **REQUEST, "say": "new tab", "type": "x"}
+    (tmp_path / "x.json").write_text(json.dumps([one]))
+    monkeypatch.setattr(sys, "argv", ["tasks", "x", *args])
+    tasks.main()
+    assert seen == [opened] and f"({opened[0]}, m)" in capsys.readouterr().out

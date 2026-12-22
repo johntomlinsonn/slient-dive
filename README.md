@@ -29,7 +29,7 @@ Already tuned before the second model was added? Run `uv run python -m silent_di
 
 ## Let it control your Mac
 
-Needs a tuned participant (below), [oMLX](https://github.com/jundot/omlx) and the model `lmstudio-community/Qwen3.8-27B-MLX-4bit` in LM Studio's model folder (16 GB of memory while it runs). If `underlotus/Qwen3.8-27B-heretic-ara-oQ4e-mtp` is there too, it uses that: the same model, writing twice as fast. Lips, planning and clicking all stay on this Mac.
+Needs a tuned participant (below). With the local AI, the default, it also needs [oMLX](https://github.com/jundot/omlx) and the model `lmstudio-community/Qwen3.8-27B-MLX-4bit` in LM Studio's model folder (16 GB of memory while it runs). If `underlotus/Qwen3.8-27B-heretic-ara-oQ4e-mtp` is there too, it uses that: the same model, writing twice as fast. Lip reading and clicking always happen on this Mac. With the local AI the planning does too, so everything stays on it.
 
 1. In System Settings > Privacy & Security, turn on Terminal under Screen & System Audio Recording and Accessibility, then quit and reopen Terminal. macOS asks for the camera the first time you start it: allow it.
 2. Try it as a dry run, which only prints what it would do:
@@ -45,7 +45,7 @@ Hold **right Option** in any app, mouth a request, and let go. A box drops out o
 
 It knows over 500 commands: every installed app, common websites, shortcuts, volume and brightness (`src/silent_dive/actions.py` lists them). One it is sure of runs in under a second, in the app in front, with no AI involved. So bring the app you want to control to the front first: "close this tab" closes a tab there.
 
-When none fits, a local AI turns the reading into a real request and works out the steps (`src/silent_dive/recipe.py`). It does not look at a picture: it gets the app's own menus, shortcuts, buttons and fields, so it can use an app it has never seen. It presses, types, looks at what changed, and goes on until it is done: about 3 seconds for a simple request, 5 when it has to look in between. It reads the app while you are still speaking. The first request in an app takes a few seconds more.
+When none fits, an AI turns the reading into a real request and works out the steps (`src/silent_dive/recipe.py`). It does not look at a picture: it gets the app's own menus, shortcuts, buttons and fields, so it can use an app it has never seen. It presses, types, looks at what changed, and goes on until it is done: about 3 seconds for a simple request, 5 when it has to look in between. It reads the app while you are still speaking. The first request in an app takes a few seconds more.
 
 What worked is remembered in `runs/learned.json` (on this Mac, git-ignored; it holds the words you asked it to type). The same request then needs no AI. Cancel, and it forgets it.
 
@@ -54,6 +54,30 @@ Some apps list nothing (Spotify's window, games). There Freefall looks at the wi
 **Tap right Option to cancel**, at any moment, or hold it to say something else instead. Clicks and typing do not ask first. Sending, posting, deleting, paying, calling, logging out and quitting do, each one separately: Return for yes, Esc for no. It goes by the names of buttons and menus, the words of your request and the AI's own opinion, and a button with an odd name can slip through. So watch the box, and close your password manager first.
 
 The camera and its light stay on while the program runs, so filming starts at once. Pictures are only read while you hold the key.
+
+### Choose who does the thinking
+
+| `SILENT_DIVE_BRAIN` | What you need | Where your words and screen go | What it costs |
+|---|---|---|---|
+| `local` (default) | oMLX and the model above | Nowhere: they stay on this Mac | Nothing, but 16 GB of memory |
+| `openrouter` | An [OpenRouter](https://openrouter.ai) API key | To OpenRouter and the host of the model | Paid per use; some models are free, with limits |
+| `claude` | Claude Code, signed in | To Anthropic | Uses your plan and counts towards its limits |
+| `codex` | Codex, signed in | To OpenAI | Uses your plan and counts towards its limits |
+
+"Words and screen" means what you mouth and what the app in front shows: its text, and sometimes a picture of its window. They are sent only when a request needs the AI; the commands it knows by itself send nothing.
+
+```bash
+cp .env.example .env
+chmod 600 .env
+```
+
+Then set `SILENT_DIVE_BRAIN` in `.env`, and `OPENROUTER_API_KEY` for OpenRouter. `SILENT_DIVE_MODEL` picks another model; `.env.example` has examples. To go back, set `SILENT_DIVE_BRAIN=local` or delete `.env`. A variable of the same name set in Terminal wins over the file.
+
+On the same 20 made-up practice tasks (M5 Pro, 2026-12-22): local Qwen 18 right at 2.2 s each, Codex with `gpt-6-luna` 18 at 2.0 s, Claude Code with `haiku` 16 at 1.0 s. That is too few to rank them. OpenRouter has not been tried with a real key yet.
+
+Claude Code and Codex only think here: their tools are off, and each request is a new conversation that is not saved. Codex still reads your own `~/.codex/AGENTS.md`, if you have one.
+
+With OpenRouter, text goes only to hosts that say they do not train on it, which can rule out some free models. Pictures of a window are sent by Freefall without that rule: block such hosts for them in your account's [privacy settings](https://openrouter.ai/settings/privacy).
 
 ### How good is it?
 
@@ -65,6 +89,8 @@ uv run python -m silent_dive.tasks --menus
 ```bash
 uv run python -m silent_dive.tasks --wrong
 ```
+
+`--brain NAME` scores another AI for one run; any but `local` is sent the tasks and the saved menus.
 
 Qwen3.8 27B on an M5 Pro, 2026-12-21, given the right words (reading lips adds its own mistakes):
 

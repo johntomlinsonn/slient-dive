@@ -75,7 +75,7 @@ def handle(take, decide, do, show, cancelled, pool) -> None:
 
 
 def decider(ranker, helper, chat):
-    """(take, think) -> request: the lips against every known command, and a local model only when none of them fits."""
+    """(take, think) -> request: the lips against every known command, and the AI only when none of them fits."""
     def decide(take, think):
         frames, times, points = take
         times = np.asarray(times) - times[0]  # the camera's clock does not start at 0, which reading expects
@@ -155,6 +155,21 @@ def doer(panel, freefall, chat, acting, cancelled, pool, learned):
     return do
 
 
+def who_thinks(chosen: dict[str, str]) -> str:
+    """Says where the words and the screen go. RuntimeError for a choice that cannot work, before the slow part."""
+    from .settings import BRAINS
+
+    name = chosen.get("SILENT_DIVE_BRAIN", "local").lower()
+    if name not in BRAINS:
+        raise RuntimeError(f"SILENT_DIVE_BRAIN in .env is not one of {', '.join(BRAINS)}")
+    if name == "openrouter" and not chosen.get("OPENROUTER_API_KEY"):
+        raise RuntimeError("OPENROUTER_API_KEY is empty: put your key in .env (see .env.example)")
+    if name == "local":
+        return "Thinking: local. Everything stays on this Mac."
+    return (f"Thinking: {name}, {chosen.get('SILENT_DIVE_MODEL') or 'its default model'}. The words you mouth and what "
+            f"the app in front shows (text, and sometimes a picture of its window) go to {name}.")
+
+
 def run(film, one, held, eyes) -> None:
     while True:
         while not held():
@@ -185,20 +200,22 @@ def main() -> None:
     from .learned import Learned
     from .listen import Camera, TalkKey, film
     from .panel import Panel
-    from .planner import Planner
+    from .settings import open_brain, settings
 
     mode = "drive" if a.act else "dry-run"
     helper = None
     try:
+        chosen = settings()
+        print(who_thinks(chosen), flush=True)
         act.check_ready(mode)  # before the models, which take most of a minute to load
         ranker, helper = load_reader(a.participant)
         ranker.commands = actions.vocabulary()
         # The key first: it fails at once without permission, and the models take most of a minute.
-        with (TalkKey() if take is None else nullcontext() as key, Panel() as panel, Planner() as planner,
-              act.Freefall(planner.provider, planner.env, mode) as freefall):
-            decide = decider(ranker, helper, planner.chat)
+        with (TalkKey() if take is None else nullcontext() as key, Panel() as panel, open_brain(chosen=chosen) as brain,
+              act.Freefall(brain.provider, brain.env, mode) as freefall):
+            decide = decider(ranker, helper, brain.chat)
             pool = ThreadPoolExecutor(1)  # one reading at a time: the models are shared
-            learned, eyes = Learned(), Eyes(panel, planner.chat)
+            learned, eyes = Learned(), Eyes(panel, brain.chat)
 
             def show(state, title="", text=""):
                 panel.show(state, f"Dry run. {title}" if state == "done" and not a.act else title, text)
@@ -207,7 +224,7 @@ def main() -> None:
                 before = key.presses if key else 0
                 cancelled = lambda: bool(key) and key.presses != before  # noqa: E731
 
-                handle(take, decide, doer(panel, freefall, planner.chat, a.act, cancelled, pool, learned), show, cancelled, pool)
+                handle(take, decide, doer(panel, freefall, brain.chat, a.act, cancelled, pool, learned), show, cancelled, pool)
                 end = time.monotonic() + TAP_SECONDS
                 while key and key.held() and time.monotonic() < end:
                     time.sleep(0.01)  # a tap only cancels; still held after this, it is the next request
