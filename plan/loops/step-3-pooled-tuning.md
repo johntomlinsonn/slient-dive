@@ -2,7 +2,7 @@
 
 - **Plan step:** 3 (tuning), preparing Part 2
 - **Owner:** Ahan, with Claude
-- **Status:** ready to run. Ahan confirmed the 3.0-point limit on 2026-12-21, before any full run. **Jack's confirmation of the limit is not recorded yet**: it must be added under Attempts before anyone reads the results (AGENTS.md rule 6).
+- **Status:** ready to run. Ahan confirmed the 3.0-point limit on 2026-12-21, before any full run. Jack confirmed it too, while the first full run was in progress and before anyone read its results (reported by Ahan; see Attempts).
 
 ## Goal
 
@@ -49,6 +49,7 @@ If 1 fails, the result is "no gain from pooling on this data". That is a result,
 
 | # | What changed | Result | Evidence | Next |
 |---|---|---|---|---|
+| 0 | Limit agreed: arm B at least 3.0 points above arm A on average, nobody below 0 | Confirmed by Ahan, then by Jack (told to Claude by Ahan, 2026-12-21), before results were read | commit `2097371` holds the limit; first full run started after it | Read results when the run ends |
 
 ## Result
 
