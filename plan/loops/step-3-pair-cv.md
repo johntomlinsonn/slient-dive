@@ -36,7 +36,7 @@ If 1 fails, the result is "no gain from the second model on this data". That is 
 
 - **Files it may change:** new `src/silent_dive/pair_cv.py` and `tests/test_pair_cv.py` only. It imports from `tune.py`, `pair.py`, `score.py`, `pooled.py` and `models.py` and does **not** edit them.
 - **Most attempts:** 3. Stop earlier if the same failure happens twice, and leave a message in [comms](../comms/README.md).
-- **Needs a person for:** confirming the limit, and nothing leaving either Mac. The temporary tuned models hold a person's face: they stay in `runs/`, are deleted once read, and are never shared.
+- **Needs a person for:** confirming the limit (done), Jack's yes to using his takes for tuning experiments (given by Jack, reported by Ahan), and nothing leaving either Mac. The temporary tuned models hold a person's face: they stay in `runs/`, are deleted once read, and are never shared.
 - **Run it with `caffeinate -i`, on power.** It writes readings per fold and can resume.
 - **One seed, 50 phrases per person.** Gaps of a few points are noise. Report ranges and do not claim more than they support.
 - **Free reading, not the command list.** `step-2-4-models.md` found the pair does not help picking from the 100 commands, so this loop measures words right, and also reports right first and top 3 for completeness.
