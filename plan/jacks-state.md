@@ -100,7 +100,6 @@ Brackets are 95% ranges, so gaps of a few points mean little.
 1. **p2 has no helper model.** p2 was tuned before commit 94f911e, which added it.
 2. **Older code on Ahan's Mac is possible.** Commit 773523e fixed still lips being taken as a command. The tuning log
    ends before it, so the saved readings of both people still show the old "false accept, idle" rate. Ignore that row.
-3. **One local edit here is not pushed:** a p2 table in `plan/loops/step-2-4-models.md`, with the same numbers as above.
 
 ## Known problems
 

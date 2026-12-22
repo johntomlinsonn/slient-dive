@@ -52,6 +52,17 @@ dry-run demo only picks commands, so it keeps the main model.
 
 USR 2.0 added 1 point to the other two untuned and needs about 5 s per take, so it was dropped.
 
+### Second person (p2: 50 mouthed commands, plus a second sitting of 50 baseline takes the same evening)
+
+| Reader | Words right | Right first of 100 | In top 3 |
+|---|---|---|---|
+| Chaplin, tuned on aloud only | 61% (53 to 70) | 45 of 50 | 50 of 50 |
+| Chaplin, tuned on aloud and mouthed (what `tune` ships) | 67% (58 to 75) | 44 of 50 | 49 of 50 |
+
+Same phrases and fold rules as p1, tuned on p2's own Mac. p2 has no helper model yet and no untuned scores. The landmark
+baseline, which needs two sittings, got 35 of 110 on the 10 baseline commands. By Step 6 of the plan, both people land on
+"decide together": below 75% of words, below 90% right first, above 90% in the top 3.
+
 **Bug found and fixed:** holding the key and doing nothing gave a sure command on 10 of 10 idle takes. The model read
 nothing, but the code scored the letter "a" in its place. An empty reading is now always "not sure": 0 of 10, and none of
 the 100 command takes read as empty on the held-out tuned models. `runs/readings` made before the fix still say 10 of 10.
