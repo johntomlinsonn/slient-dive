@@ -50,7 +50,7 @@ If 1 fails, the result is "no gain from pooling on this data". That is a result,
 | # | What changed | Result | Evidence | Next |
 |---|---|---|---|---|
 | 0 | Limit agreed: arm B at least 3.0 points above arm A on average, nobody below 0 | Confirmed by Ahan, then by Jack (told to Claude by Ahan, 2026-12-21), before results were read | commit `2097371` holds the limit; first full run started after it | Read results when the run ends |
-| 1 | First full run, `uv run python -m silent_dive.pooled --arms A B C D`, seed 0, 8 epochs, learning rate 5e-5, 5 folds, Apple M5 Pro 24 GB, 69.9 min | **Check 1 FAIL**: pooled minus own only +0.8 points on average (p1 -1.6, p2 +3.1), range -4.3 to +6.5. Check 2 PASS, 55 training sets checked | `runs/pooled-results.md` (not committed: `runs/` is git-ignored) | Stop. The limit stays. See Result |
+| 1 | First full run, `uv run python -m silent_dive.pooled --arms A B C D`, seed 0, 8 epochs, learning rate 5e-5, 5 folds, Apple M5 Pro 24 GB, 69.9 min | **Check 1 FAIL**: pooled minus own only +0.8 points on average (p1 -1.6, p2 +3.1), range -4.3 to +6.5. Check 2 PASS, 55 training sets checked | `runs/pooled-results.md` (not committed: `runs/` is git-ignored). Code first committed in `eeeded8`, after the run; its file time is before the run started | Stop. The limit stays. See Result |
 
 
 ## Result
@@ -62,13 +62,13 @@ If 1 fails, the result is "no gain from pooling on this data". That is a result,
 | A. Own only | 58.6% (47.2 to 69.1) | 67.0% (58.2 to 75.4) |
 | B. Pooled | 57.1% (46.7 to 67.4) | 70.2% (60.8 to 79.3) |
 | C. Transfer | 62.3% (52.1 to 71.5) | 65.4% (56.1 to 74.2) |
-| D. 25% / 50% / 75% of own phrases | 37.2 / 42.9 / 53.9% | 52.9 / 64.4 / 63.9% |
+| D. 25% / 50% / 75% of own phrases | 37.2 (25.9 to 47.9) / 42.9 (31.6 to 54.0) / 53.9% (43.3 to 64.1) | 52.9 (43.4 to 62.7) / 64.4 (55.0 to 72.9) / 63.9% (54.3 to 73.1) |
 
 - Arm A reproduces the earlier `tune.py` numbers (59% and 67%), so the setup is sound.
 - B minus A is +0.8 points on average (range -4.3 to +6.5), below the +3.0 limit. p1 got worse (-1.6) and p2 got better (+3.1), and both ranges include zero.
-- C helped p1 (+3.7) and hurt p2 (-1.6). Neither is distinguishable from noise.
+- C versus A: p1 +3.7 (range -2.7 to +12.8), p2 -1.6 (range -6.7 to +3.2). Neither is distinguishable from noise.
 - Right command first and in the top 3 barely moved across A, B and C (82 to 88% first, 92 to 98% in the top 3).
-- **Learning curve:** p1 is still climbing at 100% of its data (37, 43, 54, then 59%). p2 is flat from 50% (64%) to 100% (67%). So more of p1's own mouthed takes may help; p2's own data looks close to what this recipe can use.
+- **Learning curve (paired ranges, same clips):** p1 gains +15.7 points from 50% to 100% of its phrases (+8.2 to +24.1), so more data clearly helped up to there. The last step, 75% to 100%, is +4.7 (-5.2 to +12.3), which is not distinguishable from zero. For p2, 50% to 100% is +2.6 (-2.7 to +8.2): no clear gain, which is not the same as flat. More of p1's takes may still help; the data cannot say more.
 - **Not separated:** B and C train for more steps than A, and D for fewer, so the arms differ in training length as well as data. One seed means training luck is not in the ranges.
 
 Next steps are in the discussion, not decided here. The 3.0 limit was not changed.
