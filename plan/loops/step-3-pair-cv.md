@@ -2,7 +2,7 @@
 
 - **Plan step:** 3 (tuning), preparing Part 2
 - **Owner:** Ahan, with Claude
-- **Status:** planned. Jack and Ahan agreed the 3.0-point limit on 2026-12-21, before any full run (reported by Ahan; see Attempts). Waiting on the code.
+- **Status:** passed. Check 1 met on the first full run (+9.4 points, limit +3.0). Limit agreed by Jack and Ahan on 2026-12-21 before the run (reported by Ahan).
 
 ## Goal
 
@@ -46,7 +46,22 @@ If 1 fails, the result is "no gain from the second model on this data". That is 
 | # | What changed | Result | Evidence | Next |
 |---|---|---|---|---|
 | 0 | Limit agreed: the pair at least 3.0 points above Chaplin alone on average, nobody below 0 | Agreed by Ahan and Jack (told to Claude by Ahan, 2026-12-21), before any full run | this commit holds the limit | Run once the code is tested and reviewed |
+| 1 | First full run, `uv run python -m silent_dive.pair_cv`, seed 0, 8 epochs, learning rate 5e-5, 5 folds, Apple M5 Pro 24 GB, 30.7 min, code at commit `eeeded8` | **Check 1 PASS**: pair minus Chaplin alone +9.4 points on average (p1 +7.3, p2 +11.5). Check 2 PASS, 20 training sets checked | `runs/pair-cv-results.md` (not committed: `runs/` is git-ignored) | Write up. Chaplin alone matched pooled arm A, as expected |
 
 ## Result
 
-What we learned, and where it was saved (AGENTS.md or a skill).
+**The two tuned models together read better than Chaplin alone, on phrases neither trained on.** Words right on each person's 50 mouthed commands, 5 folds, one seed, Apple M5 Pro 24 GB, free reading (not the command list):
+
+| Reader | p1 | p2 |
+|---|---|---|
+| Chaplin alone | 58.6% (47.2 to 69.1) | 67.0% (58.2 to 75.4) |
+| Auto-AVSR alone | 62.3% (50.8 to 72.6) | 73.3% (64.2 to 82.0) |
+| Together | **66.0%** (54.5 to 75.8) | **78.5%** (70.2 to 86.3) |
+
+- **Check 1 passes:** +9.4 points on average (95% range +4.3 to +14.9). p2's gain is +11.5 (+6.7 to +17.2). p1's is +7.3 (-1.6 to +17.3), so for p1 alone a gain of zero is not ruled out.
+- **Sanity checks held:** Chaplin alone equals pooled arm A (58.6% and 67.0%), and the p1 row reproduces the earlier 66.0% for the pair.
+- **Auto-AVSR alone beats Chaplin alone** for both people (+3.7 and +6.3). Chaplin is the main model in the app; that choice may be worth revisiting.
+- **Against the 75% goal:** p2's pair reading is 78.5%, but its range (70.2 to 86.3) crosses 75%. p1's is 66.0% and does not reach it. Per person, as the plan asks.
+- **Picking from the command list did not improve:** right first is 84% against 82% (p1) and 88% against 88% (p2); top 3 is unchanged. The gain is in free reading.
+- **Speed:** the pair took a median 1.3 to 1.4 s per clip against 0.7 to 0.8 s for Chaplin alone, measured while the GPU was often training. Not a clean figure for the time from key release.
+- **Not shown:** one seed, so training luck is outside the ranges. Two people, one evening each, p2's lighting not noted.
