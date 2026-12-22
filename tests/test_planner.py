@@ -8,7 +8,7 @@ import pytest
 
 from silent_dive import planner
 
-FAKE = f"""#!{sys.executable}
+FAKE = f"""#!PYTHON
 import json, os, sys
 from http.server import BaseHTTPRequestHandler, HTTPServer
 args = sys.argv[1:]
@@ -31,10 +31,19 @@ HTTPServer(("127.0.0.1", int(args[args.index("--port") + 1])), Handler).serve_fo
 """
 
 
+def interpreter(folder) -> str:
+    """This Python, by a path a #! line can hold: macOS cannot start a #! path with a space in it (a checkout in
+    "AI Projects", say), so the stand-in runs from a link in pytest's own folder. The stand-in needs only the stdlib."""
+    link = folder / "python"
+    if not link.exists():
+        link.symlink_to(sys.executable)
+    return str(link)
+
+
 @pytest.fixture
 def fake(tmp_path, monkeypatch):
     exe = tmp_path / "omlx"
-    exe.write_text(FAKE)
+    exe.write_text(FAKE.replace("#!PYTHON", "#!" + interpreter(tmp_path), 1))
     exe.chmod(0o755)
     (tmp_path / "config.json").write_text("{}")
     monkeypatch.setattr(planner, "_omlx", lambda: str(exe))
