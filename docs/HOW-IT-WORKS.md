@@ -78,7 +78,7 @@ Every experiment has a loop file in `plan/loops/`: its pass limit is written dow
 | `step-3-pooled-tuning.md` | Does tuning on both people beat tuning on one, by 3+ points? | **Failed**: +0.8 points on average |
 | `step-3-pooled-pair.md` | Is one pooled pair at most 3 points worse than each person's own pair? | **Failed**: p1 -3.1, p2 -4.7 points; keep one pair per person |
 | `step-4-not-sure.md` | Does a new "not sure" rule do better? | **Failed** checks 1 and 2 |
-| `step-5-live-rule.md` (branch `live-rule`) | How does the live "sure" rule behave on the 568-command list? | Planned; limits not confirmed |
+| `step-5-live-rule.md` | How does the live "sure" rule behave on the 568-command list? | Not run; limits not confirmed |
 
 All results are one seed, one Apple M5 Pro (24 GB), and two people with 50 phrases each, so ranges are wide. Results files and readings stay in `runs/`, which git ignores.
 
@@ -91,17 +91,13 @@ All results are one seed, one Apple M5 Pro (24 GB), and two people with 50 phras
 
 ## Branches and workflow
 
-| Branch | What | Merges into main |
-|---|---|---|
-| `main` | Reviewed work (PRs #1–#3) | — |
-| `computer-use` | Live control of the Mac, experiments, commands, free text | fast-forward: `main` has nothing it lacks |
-| `live-rule` | Unfinished loop and scripts, no tests yet | after its limits are agreed and it has tests |
+Everything is on `main`: `computer-use` (live control of the Mac, commands, free text) and `live-rule` (the scripts for `step-5-live-rule.md`) were merged on 2026-12-22. The live-rule scripts only measure: they do not change how the live program decides. Start new work on a branch from `main`.
 
-To merge `computer-use`, open a pull request from it into `main`. It has no conflicts, because `main` has no commits that `computer-use` lacks. Loop files and `plan/*-state.md` record what is on each Mac.
+Loop files and `plan/*-state.md` record what is on each Mac.
 
 ## Tests
 
-`uv run pytest` runs everything without a camera, microphone, GPU or weights: models, clips and the Freefall client are faked. On 2026-12-22, 593 passed and 2 were skipped (the real-oMLX checks).
+`uv run pytest` runs everything without a camera, microphone, GPU or weights: models, clips and the Freefall client are faked. On 2026-12-22, 664 passed and 1 was skipped on Jack's Mac; the real-oMLX checks are skipped where it is not installed.
 
 Known issues:
 

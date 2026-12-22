@@ -54,6 +54,7 @@ If it passes, the live rule becomes the baseline for later "not sure" loops (wri
 
 | # | What changed | Result | Evidence | Next |
 |---|---|---|---|---|
+| 0 | Merged into `main`, tests added, smoke run (2 folds, 2 epochs, 3 commands a person) | Both scripts run to the end. The numbers mean nothing | `tests/test_live_rule.py`, `runs/smoke/live-rule-results.md` on Jack's Mac (M5 Pro), 641 candidate commands, 2026-12-22 | Jack and Ahan confirm the limits, then the full run |
 
 ## Result
 
