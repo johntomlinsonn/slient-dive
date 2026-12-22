@@ -68,7 +68,7 @@ If 1 or 2 fails, the result is "the app keeps one tuned pair per person". That i
 
 - **Both checks fail on the point estimate.** p1's loss is just past the limit and its range includes zero. p2's whole range is below zero, so for p2 the loss is unlikely to be noise.
 - **The setup is the passing one:** the own pair retrained in fold 1 matched the saved readings word for word, so reusing the other folds is sound.
-- **By model:** pooled Chaplin alone matches `step-3-pooled-tuning.md`'s arm B exactly (57.1% and 70.2%), as expected. Pooled Auto-AVSR lost more (p1 62.3 → 57.6, p2 73.3 → 74.3), and reading both together lost the most for p2 (78.5 → 73.8). Why the pair loses more than its parts is not shown here.
+- **By model:** pooled Chaplin alone matches `step-3-pooled-tuning.md`'s arm B exactly (57.1% and 70.2%), as expected. Pooled Auto-AVSR lost for p1 (62.3 → 57.6) and was about level for p2 (73.3 → 74.3). Yet for p2 the pooled models read together lost 4.7 points (78.5 → 73.8) while each alone was level or better: the own pair gained more from combining two models than the pooled pair did. Why is not shown here.
 - **Not separated:** the pooled models trained on about twice the clips for the same 8 epochs, so more data and more training steps are mixed. One seed: training luck is outside the ranges.
 - Together with `step-3-pooled-tuning.md` (pooling did not help Chaplin, +0.8), two people's data in one model does not help either person on this data. It says nothing yet about a model trained on many people, which is a different question (see the discussion of calibration for new users).
 
