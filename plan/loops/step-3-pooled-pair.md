@@ -2,7 +2,7 @@
 
 - **Plan step:** 3 (tuning), preparing Part 2
 - **Owner:** Ahan, with Claude
-- **Status:** running. Limit chosen by Ahan on 2026-12-21 and confirmed by Jack on 2026-12-22 (reported by Ahan), both before any run.
+- **Status:** failed (checks 1 and 2 not met; sanity check and check 3 passed; the run completed). Limit chosen by Ahan on 2026-12-21 and confirmed by Jack on 2026-12-22 (reported by Ahan), both before any run.
 
 ## Goal
 
@@ -55,8 +55,21 @@ If 1 or 2 fails, the result is "the app keeps one tuned pair per person". That i
 |---|---|---|---|---|
 | 0 | Limit chosen: pooled pair at most 3.0 points below own pair, per person; top 3 not lower | Chosen by Ahan, then confirmed by Jack (told to Claude by Ahan, 2026-12-22), before any run | commits `bd99365`, `98d0e8f` hold the limit | Write the script and smoke-run it |
 | 1 | Smoke run, `--reuse-own --smoke` (1 fold, 2 epochs, 4 phrases): proves the pipeline runs | Ran in 0.6 min; all checks produced, 6 of 6 training sets checked. Numbers mean nothing | `runs/smoke/pooled-pair-results.md` (git-ignored) | Full run |
-| 2 | Full run, `caffeinate -i uv run python -m silent_dive.pooled_pair --reuse-own`, seed 0, 8 epochs, Apple M5 Pro 24 GB, on power. Started 2026-12-22 00:08 | Running | log `runs/pooled-pair.log` (git-ignored) | Read the sanity check first, then checks 1 to 3 |
+| 2 | Full run, `caffeinate -i uv run python -m silent_dive.pooled_pair --reuse-own`, seed 0, 8 epochs, Apple M5 Pro 24 GB, on power. Started 2026-12-22 00:08 | Took 38.2 min. **Sanity PASS** (fold 1 retrained: p1 81.1% = 81.1%, p2 73.0% = 73.0%, 10/10 readings identical each). **Check 1 FAIL**: pooled minus own, words right, p1 -3.1, p2 -4.7 (limit -3.0). **Check 2 FAIL**: top 3 p1 47 → 45, p2 49 → 48. Check 3 PASS, 14 of 14 | `runs/pooled-pair-results.md`, `runs/pooled-pair.log` (git-ignored) | Stop. The limit stays. See Result |
 
 ## Result
 
-Not run yet.
+**The app keeps one tuned pair per person.** One pair tuned on both people read each person's unseen phrases worse than their own pair. Mouthed commands, 5 phrase folds, one seed, Apple M5 Pro 24 GB, the same recipe for every model:
+
+| Person | Own pair | Pooled pair | Pooled minus own (95% range) | Top 3, own → pooled |
+|---|---|---|---|---|
+| p1 | 66.0% (54.5 to 75.8) | 62.8% (53.6 to 71.6) | -3.1 (-11.1 to +4.7) | 47 → 45 of 50 |
+| p2 | 78.5% (70.2 to 86.3) | 73.8% (65.6 to 82.0) | -4.7 (-9.5 to -0.5) | 49 → 48 of 50 |
+
+- **Both checks fail on the point estimate.** p1's loss is just past the limit and its range includes zero. p2's whole range is below zero, so for p2 the loss is unlikely to be noise.
+- **The setup is the passing one:** the own pair retrained in fold 1 matched the saved readings word for word, so reusing the other folds is sound.
+- **By model:** pooled Chaplin alone matches `step-3-pooled-tuning.md`'s arm B exactly (57.1% and 70.2%), as expected. Pooled Auto-AVSR lost for p1 (62.3 → 57.6) and was about level for p2 (73.3 → 74.3). Yet for p2 the pooled models read together lost 4.7 points (78.5 → 73.8) while each alone was level or better: the own pair gained more from combining two models than the pooled pair did. Why is not shown here.
+- **Not separated:** the pooled models trained on about twice the clips for the same 8 epochs, so more data and more training steps are mixed. One seed: training luck is outside the ranges.
+- Together with `step-3-pooled-tuning.md` (pooling did not help Chaplin, +0.8), two people's data in one model does not help either person on this data. It says nothing yet about a model trained on many people, which is a different question (see the discussion of calibration for new users).
+
+The 3.0 limit was not changed. The pooled models were deleted after reading.
