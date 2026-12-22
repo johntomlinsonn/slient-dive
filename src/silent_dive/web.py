@@ -10,6 +10,7 @@ The browser sends only what it filmed while the key was held, without sound, to 
 import argparse
 import threading
 import time
+from difflib import SequenceMatcher
 from http.server import ThreadingHTTPServer
 
 import numpy as np
@@ -17,7 +18,7 @@ import numpy as np
 from . import RUNS
 from .clip import crop_mouth
 from .import_samples import track_all
-from .pair import read_together, start_helper
+from .pair import rank_together, read_together, start_helper
 from .phrases import COMMANDS, DISTRACTORS
 from .rank import load_ranker, score_commands
 from .serve import LocalHandler, decode
@@ -25,26 +26,76 @@ from .serve import LocalHandler, decode
 # For the untuned model, a hint only: on 200 public clips of people speaking it doubted 5% of right answers and
 # caught 64% of phrases that were not on the list. Tuning replaces it with a personal limit.
 UNTUNED_THRESHOLD = -21.8
+# Set on p1's 50 mouthed takes, each read by a model that never saw its phrase: 3 wrong commands trusted instead of 7,
+# 37 right ones instead of 39, and 9 instead of 21 when the phrase was not on the list.
+LIKE = 0.6
 
 
 def read_video(ranker, video: bytes, helper=None) -> dict:
     """What the lips said, and the closest commands. ValueError carries a message for the user."""
     start = time.perf_counter()
-    frames, times = decode(video)
+    out = read_frames(ranker, *decode(video), helper)
+    return {**out, "seconds": round(time.perf_counter() - start, 1)}
+
+
+def mouth(frames, times, points=None) -> np.ndarray:
+    """The mouth crops to read. times are in seconds, from 0. points: the face points, if already tracked."""
     if len(times) < 2 or times[-1] < 0.5:
         raise ValueError("Too short. Hold the key for the whole phrase.")
-    points = track_all(frames, times)
+    points = track_all(frames, times) if points is None else points
     if np.isfinite(points[:, 0, 0]).mean() < 0.5:
         raise ValueError("I could not see your face. Face the camera, in good light.")
-    crops = crop_mouth(frames, times, points)
-    ranked, free = score_commands(ranker.model, crops, ranker.commands)
+    return crop_mouth(frames, times, points)
+
+
+def closest(ranker, crops, helper=None, commands=None, meaning=lambda c: c) -> tuple[list[str], bool]:
+    """(commands best first, one for each meaning; whether the first is sure). commands: ranker.commands if not given."""
+    commands = commands or ranker.commands
+    ranked, free = (rank_together(ranker, helper, crops, commands) if helper
+                    else score_commands(ranker.model, crops, commands))
     if free == float("inf"):  # the full search would make something up, such as "thanks for watching"
         raise ValueError("I saw no words. Hold the key and mouth the phrase.")
-    text, commands = (read_together(ranker, helper, crops, ranked) if helper
-                      else (ranker.model.read(crops), [p for p, _ in ranked]))
     # "Sure" stays with the main model: its limit was set on held-out takes, and the helper made that no better.
-    return {"text": text, "top": commands[:3], "sure": ranked[0][1] - free >= ranker.threshold,
+    # It speaks for that model's first command only, so the two must agree on it.
+    best, score = max(ranked, key=lambda x: x[1])
+    sure = meaning(best) == meaning(ranked[0][0]) and score - free >= ranker.threshold
+    # A short command such as "go back" can score well on any long mumble, but its letters are not in the rough reading.
+    if sure:
+        rough = ranker.model.greedy(ranker.model.encode(crops))
+        sure = SequenceMatcher(None, rough, best).ratio() >= LIKE
+    first = {}
+    for command, _ in ranked:
+        first.setdefault(meaning(command), command)
+    return list(first.values()), sure
+
+
+def readings(ranker, crops, helper=None) -> list[str]:
+    """Free text, best first. This takes most of the reading time."""
+    return read_together(ranker, helper, crops) if helper else [ranker.model.read(crops)]
+
+
+def read_frames(ranker, frames, times, helper=None) -> dict:
+    """read_video for frames already decoded."""
+    start = time.perf_counter()
+    crops = mouth(frames, times)
+    commands, sure = closest(ranker, crops, helper)
+    return {"text": next(iter(readings(ranker, crops, helper)), ""), "top": commands[:3], "sure": sure,
             "seconds": round(time.perf_counter() - start, 1)}
+
+
+def load_reader(participant: str):
+    """(ranker, helper or None), loaded and warmed up."""
+    ranker = load_ranker(participant)
+    ranker.model.to("cpu")  # free reading is fastest there
+    if ranker.threshold == float("-inf"):
+        ranker.threshold = UNTUNED_THRESHOLD
+    weights, helper = RUNS / f"tuned-{participant}-helper.pth", None
+    if weights.exists():
+        helper = start_helper(weights)
+        blank = np.zeros((50, 96, 96), np.uint8)  # load it now, not on the first phrase
+        rank_together(ranker, helper, blank, ranker.commands)
+        read_together(ranker, helper, blank)
+    return ranker, helper
 
 
 def make_server(ranker, port: int, helper=None) -> ThreadingHTTPServer:
@@ -75,15 +126,7 @@ def main() -> None:
     ap.add_argument("--participant", default="nobody", help="use this person's tuned model, if tune.py has made one")
     ap.add_argument("--port", type=int, default=8766)
     a = ap.parse_args()
-    ranker = load_ranker(a.participant)
-    ranker.model.to("cpu")  # free reading is fastest there
-    if ranker.threshold == float("-inf"):
-        ranker.threshold = UNTUNED_THRESHOLD
-    weights, helper = RUNS / f"tuned-{a.participant}-helper.pth", None
-    if weights.exists():
-        helper = start_helper(weights)
-        blank = np.zeros((50, 96, 96), np.uint8)  # load it now, not on the first phrase
-        read_together(ranker, helper, blank, score_commands(ranker.model, blank, ranker.commands)[0])
+    ranker, helper = load_reader(a.participant)
     print(f"Reading with {'two tuned models' if helper else 'one model'}. Ready: http://localhost:{a.port}", flush=True)
     make_server(ranker, a.port, helper).serve_forever()
 

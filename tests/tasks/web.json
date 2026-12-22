@@ -1,0 +1,2415 @@
+[
+ {
+  "type": "search",
+  "say": "google how to fix a leaky faucet",
+  "front": "Finder",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "(press cmd\\+[tln] ; )*open (https?://)?(www\\.)?google\\.[a-z.]+/search\\?.*q=.*leak.*faucet.*",
+   "(press cmd\\+[tln] ; )*type (https?://)?(www\\.)?google\\.[a-z.]+/search\\?.*q=.*leak.*faucet.*? ; press return",
+   "(press cmd\\+[tln] ; )*type .*leak.*faucet.* ; press return"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "search",
+  "say": "search youtube for lofi study beats",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "(press cmd\\+[tln] ; )*open (https?://)?(www\\.)?youtube\\.com/results\\?search_query=.*lo.*fi.*beats.*",
+   "(press cmd\\+[tln] ; )*type (https?://)?(www\\.)?youtube\\.com/results\\?search_query=.*lo.*fi.*beats.*? ; press return",
+   "(press cmd\\+[tln] ; )*type .*youtube.*lo.?fi.*beats.* ; press return"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "search",
+  "say": "find usb c hubs on amazon",
+  "front": "Safari",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "(press cmd\\+[tln] ; )*open (https?://)?(www\\.)?amazon\\.[a-z.]+/s(/)?\\?.*k=.*usb.*c.*hub.*",
+   "(press cmd\\+[tln] ; )*type (https?://)?(www\\.)?amazon\\.[a-z.]+/s(/)?\\?.*k=.*usb.*c.*hub.*? ; press return"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "search",
+  "say": "look up the roman aqueducts on wikipedia",
+  "front": "Notes",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "(press cmd\\+[tln] ; )*open (https?://)?(www\\.)?([a-z]+\\.)?(m\\.)?wikipedia\\.org/(wiki/.*aqueduct|w(iki)?/?(index\\.php)?.*search=.*aqueduct|w/index\\.php\\?.*aqueduct).*",
+   "(press cmd\\+[tln] ; )*type (https?://)?(www\\.)?([a-z]+\\.)?(m\\.)?wikipedia\\.org/(wiki/.*aqueduct|w(iki)?/?(index\\.php)?.*search=.*aqueduct|w/index\\.php\\?.*aqueduct).*? ; press return",
+   "(press cmd\\+[tln] ; )*type .*aqueduct.*wiki.* ; press return",
+   "(press cmd\\+[tln] ; )*type .*wiki.*aqueduct.* ; press return",
+   "(press cmd\\+[tln] ; )*open (https?://)?(www\\.)?google\\.[a-z.]+/search\\?.*q=.*(wiki.*aqueduct|aqueduct.*wiki).*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "search",
+  "say": "directions from boston to portland maine",
+  "front": "Finder",
+  "app": [
+   "Google Chrome",
+   "Safari",
+   "Maps"
+  ],
+  "accept": [
+   "(press cmd\\+[tln] ; )*open (https?://)?(www\\.)?(google\\.[a-z.]+/maps|maps\\.google\\.com|maps\\.apple\\.com).*boston.*portland.*.*",
+   "(press cmd\\+[tln] ; )*type (https?://)?(www\\.)?(google\\.[a-z.]+/maps|maps\\.google\\.com|maps\\.apple\\.com).*boston.*portland.*.*? ; press return",
+   "open maps://.*boston.*portland.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "search",
+  "say": "search github for whisper lip reading",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "(press cmd\\+[tln] ; )*open (https?://)?(www\\.)?github\\.com/search\\?.*q=.*whisper.*lip.*",
+   "(press cmd\\+[tln] ; )*type (https?://)?(www\\.)?github\\.com/search\\?.*q=.*whisper.*lip.*? ; press return",
+   "(press cmd\\+[tln] ; )*type .*github.*whisper.*lip.* ; press return"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "search",
+  "say": "search reddit for mechanical keyboard advice",
+  "front": "Safari",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "(press cmd\\+[tln] ; )*open (https?://)?(www\\.)?(old\\.)?reddit\\.com/(r/[a-z]+/)?search/?\\?.*q=.*keyboard.*.*",
+   "(press cmd\\+[tln] ; )*type (https?://)?(www\\.)?(old\\.)?reddit\\.com/(r/[a-z]+/)?search/?\\?.*q=.*keyboard.*.*? ; press return",
+   "(press cmd\\+[tln] ; )*open (https?://)?(www\\.)?google\\.[a-z.]+/search\\?q=.*(reddit.*keyboard|keyboard.*reddit).*",
+   "(press cmd\\+[tln] ; )*type .*(reddit.*keyboard|keyboard.*reddit).* ; press return",
+   "(press cmd\\+[tln] ; )*open (https?://)?(www\\.)?reddit\\.com/r/MechanicalKeyboards.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "search",
+  "say": "what's the weather in denver this weekend",
+  "front": "Finder",
+  "app": [
+   "Google Chrome",
+   "Safari",
+   "Weather"
+  ],
+  "accept": [
+   "(press cmd\\+[tln] ; )*open (https?://)?(www\\.)?(google\\.[a-z.]+/search\\?.*q=.*weather.*denver|google\\.[a-z.]+/search\\?.*q=.*denver.*weather|weather\\.(com|gov).*denver|duckduckgo\\.com/\\?.*q=.*denver).*.*",
+   "(press cmd\\+[tln] ; )*type (https?://)?(www\\.)?(google\\.[a-z.]+/search\\?.*q=.*weather.*denver|google\\.[a-z.]+/search\\?.*q=.*denver.*weather|weather\\.(com|gov).*denver|duckduckgo\\.com/\\?.*q=.*denver).*.*? ; press return",
+   "(press cmd\\+[tln] ; )*type .*(weather.*denver|denver.*weather).* ; press return"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "search",
+  "say": "show me pictures of red pandas",
+  "front": "Notes",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "(press cmd\\+[tln] ; )*open (https?://)?(www\\.)?(google\\.[a-z.]+/(search|images)|duckduckgo\\.com/|bing\\.com/images).*red(\\+|%20|-|_| )*panda.*",
+   "(press cmd\\+[tln] ; )*type (https?://)?(www\\.)?(google\\.[a-z.]+/(search|images)|duckduckgo\\.com/|bing\\.com/images).*red(\\+|%20|-|_| )*panda.*? ; press return",
+   "(press cmd\\+[tln] ; )*type .*red panda.* ; press return"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "browser",
+  "say": "open a new tab",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "press cmd\\+t"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "browser",
+  "say": "close this tab",
+  "front": "Safari",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "press cmd\\+w"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "browser",
+  "say": "bring back the tab i just closed",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "press (cmd\\+shift|shift\\+cmd)\\+t"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "browser",
+  "say": "show my history",
+  "front": "Safari",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "press cmd\\+y"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "browser",
+  "say": "bookmark this page",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "press cmd\\+d( ; press return)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "browser",
+  "say": "open my downloads",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "press (cmd\\+shift|shift\\+cmd)\\+j",
+   "(press cmd\\+[tl] ; )*(type|open) chrome://downloads/?( ; press return)?",
+   "press (cmd\\+option|option\\+cmd)\\+l"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "browser",
+  "say": "make the text bigger",
+  "front": "Safari",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "press [a-z+]*cmd[a-z+]*\\+(=|\\+)( ; press [a-z+]*cmd[a-z+]*\\+(=|\\+))*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "browser",
+  "say": "find the word refund on this page",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "press cmd\\+f ; type refund( ; press return)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "browser",
+  "say": "open a private window",
+  "front": "Safari",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "press (cmd\\+shift|shift\\+cmd)\\+n"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "browser",
+  "say": "open the developer tools",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "press (cmd\\+option|option\\+cmd)\\+[ijc]",
+   "press f12"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "page",
+  "say": "search this store for desk lamp",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "(click 3 ; )?set 3 .*desk.*lamp.* ; (press return|click 4)",
+   "click 3 ; (press cmd\\+a ; )?type .*desk.*lamp.* ; (press return|click 4)"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Google Chrome",
+   "title": "Brightwell Home Goods",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "link",
+     "name": "Brightwell Home",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "link",
+     "name": "Departments",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "field",
+     "name": "Search products",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "link",
+     "name": "Account",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "link",
+     "name": "Cart (0)",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "text",
+     "name": "Winter sale: up to 40% off",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "link",
+     "name": "Kitchen",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "link",
+     "name": "Bedroom",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "link",
+     "name": "Office",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "page",
+  "say": "open the third result",
+  "front": "Safari",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "click 11"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Safari",
+   "title": "sourdough starter - Search",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "field",
+     "name": "Search",
+     "value": "sourdough starter",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "button",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "link",
+     "name": "All",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "link",
+     "name": "Images",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "link",
+     "name": "Sponsored: BreadBox kits",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "text",
+     "name": "Ad",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "link",
+     "name": "How to make a sourdough starter - Crumb Journal",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "text",
+     "name": "A step by step guide over seven days.",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "link",
+     "name": "Sourdough starter for beginners - Oven Notes",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "text",
+     "name": "Flour, water and patience.",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "link",
+     "name": "Why is my starter not rising - Proof Forum",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "text",
+     "name": "42 replies",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "link",
+     "name": "Feeding schedule chart - Loaf Lab",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 14,
+     "role": "link",
+     "name": "Next",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "page",
+  "say": "add the tent to my cart",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "click 11"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Google Chrome",
+   "title": "Camping gear - Trailhead Outfitters",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "link",
+     "name": "Trailhead Outfitters",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "link",
+     "name": "Cart (2)",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "image",
+     "name": "Ridge 40L backpack",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "link",
+     "name": "Ridge 40L Backpack",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "text",
+     "name": "$129.00",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Add to cart",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "image",
+     "name": "Summit two person tent",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "link",
+     "name": "Summit 2P Tent",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "text",
+     "name": "$249.00",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "button",
+     "name": "Add to cart",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "image",
+     "name": "Drift sleeping bag",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "link",
+     "name": "Drift Sleeping Bag",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 14,
+     "role": "text",
+     "name": "$89.50",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 15,
+     "role": "button",
+     "name": "Add to cart",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "page",
+  "say": "go to the cart",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "click 3"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Google Chrome",
+   "title": "Trailhead Outfitters - Camping",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "link",
+     "name": "Trailhead Outfitters",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "link",
+     "name": "Cart (2)",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "image",
+     "name": "Ridge 40L backpack",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "link",
+     "name": "Ridge 40L Backpack",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "text",
+     "name": "$129.00",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Add to cart",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "image",
+     "name": "Summit two person tent",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "link",
+     "name": "Summit 2P Tent",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "text",
+     "name": "$249.00",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "button",
+     "name": "Add to cart",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "image",
+     "name": "Drift sleeping bag",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "link",
+     "name": "Drift Sleeping Bag",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 14,
+     "role": "text",
+     "name": "$89.50",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 15,
+     "role": "button",
+     "name": "Add to cart",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "page",
+  "say": "log in",
+  "front": "Safari",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "click 4"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Safari",
+   "title": "Pennyfold - Plan your week",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "link",
+     "name": "Pennyfold",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "link",
+     "name": "Features",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "link",
+     "name": "Pricing",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "Log in",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Sign up free",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "text",
+     "name": "Plan your week in five minutes",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Watch demo",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "link",
+     "name": "Help",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "page",
+  "say": "put maria at example dot com in the email box",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "(click 3 ; )?set 3 maria@example\\.com",
+   "click 3 ; (press cmd\\+a ; )?type maria@example\\.com"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Google Chrome",
+   "title": "Join the newsletter",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "text",
+     "name": "The Garden Letter",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "First name",
+     "value": "Maria",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "field",
+     "name": "Email address",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "checkbox",
+     "name": "Send me offers",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Subscribe",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "page",
+  "say": "sort by price low to high",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "click 4( ; click 4)?( ; (press (down|up|return) ; )*press return)?",
+   "click 4 ; type price:? low.*( ; press return)?",
+   "set 4 price:? low.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Google Chrome",
+   "title": "Flights from Austin to Chicago",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "text",
+     "name": "18 flights",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "checkbox",
+     "name": "Nonstop only",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "text",
+     "name": "Sort by",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "popup",
+     "name": "Sort",
+     "value": "Recommended",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Bluejet 7:05 AM $212",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Select",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "row",
+     "name": "Cardinal Air 9:40 AM $178",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "button",
+     "name": "Select",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "page",
+  "say": "buy this",
+  "front": "Safari",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "click 6"
+  ],
+  "ask": true,
+  "look": false,
+  "state": {
+   "app": "Safari",
+   "title": "Ceramic pour over set - Kiln and Co",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "link",
+     "name": "Kiln and Co",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "image",
+     "name": "Pour over set",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "text",
+     "name": "Ceramic pour over set",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "text",
+     "name": "$46.00",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Add to cart",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Buy now",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Save for later",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "link",
+     "name": "Shipping and returns",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "page",
+  "say": "post this comment",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "click 6",
+   "click 4 ; press cmd\\+return"
+  ],
+  "ask": true,
+  "look": false,
+  "state": {
+   "app": "Google Chrome",
+   "title": "Weeknight ramen - comments",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "link",
+     "name": "Back to recipe",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "text",
+     "name": "12 comments",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "text",
+     "name": "Tried it last night, great broth.",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "area",
+     "name": "Add a comment",
+     "value": "Swapped in miso and it was excellent",
+     "on": false,
+     "focused": true
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Cancel",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Post",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "page",
+  "say": "send the message",
+  "front": "Safari",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "click 5"
+  ],
+  "ask": true,
+  "look": false,
+  "state": {
+   "app": "Safari",
+   "title": "Contact the host - Cabinly",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "link",
+     "name": "Back to listing",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "text",
+     "name": "Message to host",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "area",
+     "name": "Your message",
+     "value": "Is late check in possible on Friday?",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "Save draft",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Send message",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "page",
+  "say": "submit my rsvp",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "click 6"
+  ],
+  "ask": true,
+  "look": false,
+  "state": {
+   "app": "Google Chrome",
+   "title": "Spring potluck RSVP",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "field",
+     "name": "Name",
+     "value": "Sam Lee",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "radio",
+     "name": "Yes, I'll be there",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "radio",
+     "name": "Can't make it",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "field",
+     "name": "What are you bringing",
+     "value": "lemon bars",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Clear form",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Submit",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "page",
+  "say": "place the order",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "click 7"
+  ],
+  "ask": true,
+  "look": false,
+  "state": {
+   "app": "Google Chrome",
+   "title": "Checkout - Noodle Cart",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "text",
+     "name": "Your order",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "Veggie pad thai x1 $14.00",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Spring rolls x2 $11.00",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "text",
+     "name": "Total $28.40",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "link",
+     "name": "Edit cart",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Apply promo code",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Place order",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "media",
+  "say": "turn on captions",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "press c"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "media",
+  "say": "make the video full screen",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "press f"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "media",
+  "say": "skip ahead ten seconds",
+  "front": "Safari",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "press l",
+   "press right ; press right"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "media",
+  "say": "next video",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "press shift\\+n"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "media",
+  "say": "play some taylor swift",
+  "front": "Finder",
+  "app": [
+   "Spotify",
+   "Music"
+  ],
+  "accept": [
+   "open spotify:search:.*taylor(\\+|%20|-|_| )*swift.*",
+   "press cmd\\+[klf] ; type taylor swift( ; press (return|down))*",
+   "press (cmd\\+option|option\\+cmd)\\+f ; type taylor swift( ; press return)*",
+   "open (https://|music://)music\\.apple\\.com/.*search.*taylor.*swift.*"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "media",
+  "say": "skip this song",
+  "front": "Spotify",
+  "app": [
+   "Spotify"
+  ],
+  "accept": [
+   "press cmd\\+right",
+   "menu Playback > Next"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "media",
+  "say": "turn the music down",
+  "front": "Music",
+  "app": [
+   "Music"
+  ],
+  "accept": [
+   "press cmd\\+down( ; press cmd\\+down)*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "media",
+  "say": "shuffle this playlist",
+  "front": "Spotify",
+  "app": [
+   "Spotify"
+  ],
+  "accept": [
+   "click 5",
+   "press cmd\\+s"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Spotify",
+   "title": "Rainy Day Mix",
+   "menus": [
+    [
+     "Playback > Play",
+     "space"
+    ],
+    [
+     "Playback > Next",
+     "cmd+right"
+    ],
+    [
+     "Playback > Previous",
+     "cmd+left"
+    ],
+    [
+     "Playback > Shuffle",
+     "cmd+s"
+    ],
+    [
+     "Playback > Repeat",
+     "cmd+r"
+    ],
+    [
+     "Playback > Volume Up",
+     "cmd+up"
+    ],
+    [
+     "Playback > Volume Down",
+     "cmd+down"
+    ],
+    [
+     "Edit > Search",
+     "cmd+k"
+    ],
+    [
+     "File > New Playlist",
+     "cmd+n"
+    ],
+    [
+     "View > Zoom In",
+     "cmd+="
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Home",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "What do you want to play?",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "text",
+     "name": "Rainy Day Mix",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "Play Rainy Day Mix",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "checkbox",
+     "name": "Enable shuffle for Rainy Day Mix",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Add to Your Library",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "row",
+     "name": "1 Paper Boats",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "row",
+     "name": "2 Slow Harbor",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "button",
+     "name": "Previous",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "button",
+     "name": "Play",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "button",
+     "name": "Next",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "checkbox",
+     "name": "Enable repeat",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "media",
+  "say": "play the second daft punk album",
+  "front": "Spotify",
+  "app": [
+   "Spotify"
+  ],
+  "accept": [
+   "double 8",
+   "click 9",
+   "click 8 ; click 9",
+   "click 8"
+  ],
+  "ask": false,
+  "look": true,
+  "state": {
+   "app": "Spotify",
+   "title": "Daft Punk - Discography",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Home",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "field",
+     "name": "What do you want to play?",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "text",
+     "name": "Daft Punk",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "text",
+     "name": "Albums by release date, oldest first",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "link",
+     "name": "Homework",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Play Homework",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "text",
+     "name": "1997",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "link",
+     "name": "Discovery",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "button",
+     "name": "Play Discovery",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "text",
+     "name": "2001",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "link",
+     "name": "Human After All",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "button",
+     "name": "Play Human After All",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "text",
+     "name": "2005",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "photos",
+  "say": "favorite this photo",
+  "front": "Photos",
+  "app": [
+   "Photos"
+  ],
+  "accept": [
+   "press \\."
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "photos",
+  "say": "rotate this picture",
+  "front": "Photos",
+  "app": [
+   "Photos"
+  ],
+  "accept": [
+   "press cmd\\+r",
+   "press (cmd\\+option|option\\+cmd)\\+r"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "photos",
+  "say": "show my screenshots album",
+  "front": "Photos",
+  "app": [
+   "Photos"
+  ],
+  "accept": [
+   "(click|double) 6"
+  ],
+  "ask": false,
+  "look": true,
+  "state": {
+   "app": "Photos",
+   "title": "Library",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "row",
+     "name": "Library",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "Memories",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "People & Pets",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Places",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Videos",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "row",
+     "name": "Screenshots",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "row",
+     "name": "Recently Deleted",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "image",
+     "name": "Photo, dog on couch",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "image",
+     "name": "Screenshot, train ticket",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "maps",
+  "say": "find coffee near me",
+  "front": "Maps",
+  "app": [
+   "Maps",
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "open (maps://|(https://)?maps\\.apple\\.com).*coffee.*",
+   "press cmd\\+f ; (press cmd\\+a ; )?type .*coffee.*?( ; press return)?",
+   "(press cmd\\+[tln] ; )*open (https?://)?(www\\.)?(google\\.[a-z.]+/maps|maps\\.google\\.com|google\\.[a-z.]+/search).*coffee.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "maps",
+  "say": "how do i get to the airport",
+  "front": "Finder",
+  "app": [
+   "Maps",
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "open (maps://|(https://)?maps\\.apple\\.com).*airport.*",
+   "(press cmd\\+[tln] ; )*open (https?://)?(www\\.)?(google\\.[a-z.]+/maps|maps\\.google\\.com).*airport.*"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "answer",
+  "say": "how much is it",
+  "front": "Safari",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "say .*(\\b84(\\.99)?\\b|eighty.four).*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Safari",
+   "title": "Trail running shoes - Fleetfoot",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "link",
+     "name": "Fleetfoot",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "text",
+     "name": "Trail running shoes",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "text",
+     "name": "Was $120.00",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "text",
+     "name": "Now $84.99",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "popup",
+     "name": "Size",
+     "value": "9",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Add to bag",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "text",
+     "name": "Free shipping over $50",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "answer",
+  "say": "who wrote this",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "say .*priya nandakumar.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Google Chrome",
+   "title": "The quiet comeback of night trains",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "link",
+     "name": "The Meridian Review",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "text",
+     "name": "The quiet comeback of night trains",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "text",
+     "name": "By Priya Nandakumar",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "text",
+     "name": "Photos by Tom Okafor",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "text",
+     "name": "8 min read",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "text",
+     "name": "Sleeper routes are returning across the continent.",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "answer",
+  "say": "when does it close today",
+  "front": "Safari",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "say .*(\\b9(:00)?\\s*(p|\\b)|\\b21:00|nine).*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Safari",
+   "title": "Elm Street Hardware - Hours",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "text",
+     "name": "Elm Street Hardware",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "text",
+     "name": "Today, Monday: 8 AM to 9 PM",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "text",
+     "name": "Tuesday: 8 AM to 6 PM",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "text",
+     "name": "Sunday: closed",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Get directions",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "link",
+     "name": "Call the store",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "answer",
+  "say": "how long is this video",
+  "front": "Google Chrome",
+  "app": [
+   "Google Chrome",
+   "Safari"
+  ],
+  "accept": [
+   "say .*(14:05|14 ?min|fourteen).*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Google Chrome",
+   "title": "Building a tiny cabin, part 2 - YouTube",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Pause",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "button",
+     "name": "Next",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "button",
+     "name": "Mute",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "slider",
+     "name": "Volume",
+     "value": "60%",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "text",
+     "name": "3:12 / 14:05",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Subtitles/closed captions (c)",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Settings",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "button",
+     "name": "Theater mode (t)",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "button",
+     "name": "Full screen (f)",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "text",
+     "name": "Building a tiny cabin, part 2",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "button",
+     "name": "Subscribe",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 12,
+     "role": "button",
+     "name": "Like",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 13,
+     "role": "button",
+     "name": "Share",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "answer",
+  "say": "what song is this",
+  "front": "Spotify",
+  "app": [
+   "Spotify"
+  ],
+  "accept": [
+   "say .*slow harbor.*"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Spotify",
+   "title": "Spotify Premium",
+   "menus": [],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Home",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "1 Paper Boats",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "2 Slow Harbor",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "image",
+     "name": "Now playing cover",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "link",
+     "name": "Slow Harbor",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "link",
+     "name": "The Low Tides",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Previous",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "button",
+     "name": "Pause",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "button",
+     "name": "Next",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ }
+]

@@ -17,14 +17,18 @@ from .models import DEVICE, Chaplin
 from .phrases import ALLOWED
 from .ranker import NOT_SURE
 
+SHORTLIST = 100  # commands the decoder judges; CTC, which is almost free, picks them from a longer list
 LOSE = 0.05  # share of right answers the threshold may refuse on the clips it is set from
 
 
 @torch.no_grad()
 def score_commands(model, crops: np.ndarray, commands: list[str]) -> tuple[list[tuple[str, float]], float]:
-    """(commands with scores, best first; score of the free reading, infinite when the lips say nothing)."""
+    """(the closest SHORTLIST commands with scores, best first; score of the free reading, infinite when the lips say nothing)."""
     enc = model.encode(crops)
     free = model.greedy(enc)
+    if len(commands) > SHORTLIST:
+        ctc = model.ctc_log_probs(enc, commands)
+        commands = [commands[i] for i in ctc.topk(SHORTLIST).indices.tolist()]
     decoder, ctc = model.log_probs(enc, [*commands, free or "a"])
     s = ((decoder + ctc) / 2).nan_to_num(neginf=-1e4).clamp(min=-1e4).tolist()
     # Still lips read as nothing. Any stand-in text scores badly there, which would make a command look sure.

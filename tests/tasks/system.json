@@ -1,0 +1,2246 @@
+[
+ {
+  "type": "files",
+  "say": "make a new folder",
+  "front": "Finder",
+  "app": [
+   "Finder"
+  ],
+  "accept": [
+   "(?:press cmd\\+space ; type (?:finder) ; press (?:return|enter) ; )?press (?:shift\\+cmd\\+n|cmd\\+shift\\+n)(?: ; type .+(?: ; press (?:return|enter))?)?",
+   "(?:press cmd\\+space ; type (?:finder) ; press (?:return|enter) ; )?menu File > New Folder"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "files",
+  "say": "get info on this",
+  "front": "Finder",
+  "app": [
+   "Finder"
+  ],
+  "accept": [
+   "press cmd\\+i",
+   "menu File > Get Info"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "files",
+  "say": "go to the library folder",
+  "front": "Finder",
+  "app": [
+   "Finder"
+  ],
+  "accept": [
+   "(?:press cmd\\+space ; type (?:finder) ; press (?:return|enter) ; )?press (?:shift\\+cmd\\+g|cmd\\+shift\\+g) ; type (?:~/|/)?library/? ; press (?:return|enter)",
+   "menu Go > Library"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "files",
+  "say": "search for the budget spreadsheet",
+  "front": "Finder",
+  "app": [],
+  "accept": [
+   "(?:press cmd\\+space ; type (?:finder) ; press (?:return|enter) ; )?press cmd\\+f ; type .*budget.*(?: ; press (?:return|enter))?",
+   "press cmd\\+space ; type .*budget.*(?: ; press (?:return|enter))?",
+   "press (?:option\\+cmd\\+space|cmd\\+option\\+space) ; type .*budget.*(?: ; press (?:return|enter))?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "files",
+  "say": "show hidden files",
+  "front": "Finder",
+  "app": [
+   "Finder"
+  ],
+  "accept": [
+   "(?:press cmd\\+space ; type (?:finder) ; press (?:return|enter) ; )?press (?:shift\\+cmd\\+\\.|cmd\\+shift\\+\\.)"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "files",
+  "say": "rename this to march invoices",
+  "front": "Finder",
+  "app": [
+   "Finder"
+  ],
+  "accept": [
+   "press (?:return|enter) ; (?:press cmd\\+a ; )?type march invoices(?:\\.\\w+)?(?: ; press (?:return|enter))?",
+   "menu File > Rename ; type march invoices(?:\\.\\w+)?(?: ; press (?:return|enter))?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "files",
+  "say": "view as a list",
+  "front": "Finder",
+  "app": [
+   "Finder"
+  ],
+  "accept": [
+   "(?:press cmd\\+space ; type (?:finder) ; press (?:return|enter) ; )?press cmd\\+2",
+   "(?:press cmd\\+space ; type (?:finder) ; press (?:return|enter) ; )?menu View > as List"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "files",
+  "say": "sort these by date added",
+  "front": "Finder",
+  "app": [
+   "Finder"
+  ],
+  "accept": [
+   "press (?:ctrl\\+option\\+cmd\\+4|ctrl\\+cmd\\+option\\+4|option\\+ctrl\\+cmd\\+4|option\\+cmd\\+ctrl\\+4|cmd\\+ctrl\\+option\\+4|cmd\\+option\\+ctrl\\+4)"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Finder",
+   "title": "Scans",
+   "menus": [
+    [
+     "Finder > About Finder",
+     ""
+    ],
+    [
+     "Finder > Settings…",
+     "cmd+,"
+    ],
+    [
+     "Finder > Empty Trash…",
+     "shift+cmd+delete"
+    ],
+    [
+     "File > New Finder Window",
+     "cmd+n"
+    ],
+    [
+     "File > New Folder",
+     "shift+cmd+n"
+    ],
+    [
+     "File > New Smart Folder",
+     ""
+    ],
+    [
+     "File > New Tab",
+     "cmd+t"
+    ],
+    [
+     "File > Get Info",
+     "cmd+i"
+    ],
+    [
+     "File > Rename",
+     ""
+    ],
+    [
+     "File > Compress",
+     ""
+    ],
+    [
+     "File > Duplicate",
+     "cmd+d"
+    ],
+    [
+     "File > Make Alias",
+     "ctrl+cmd+a"
+    ],
+    [
+     "File > Quick Look",
+     "cmd+y"
+    ],
+    [
+     "File > Move to Trash",
+     "cmd+delete"
+    ],
+    [
+     "File > Find",
+     "cmd+f"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "View > as Icons",
+     "cmd+1"
+    ],
+    [
+     "View > as List",
+     "cmd+2"
+    ],
+    [
+     "View > as Columns",
+     "cmd+3"
+    ],
+    [
+     "View > as Gallery",
+     "cmd+4"
+    ],
+    [
+     "View > Sort By > Name",
+     "ctrl+option+cmd+1"
+    ],
+    [
+     "View > Sort By > Date Added",
+     "ctrl+option+cmd+4"
+    ],
+    [
+     "View > Sort By > Date Modified",
+     "ctrl+option+cmd+5"
+    ],
+    [
+     "View > Sort By > Size",
+     "ctrl+option+cmd+6"
+    ],
+    [
+     "View > Show Path Bar",
+     "option+cmd+p"
+    ],
+    [
+     "View > Show Status Bar",
+     "cmd+/"
+    ],
+    [
+     "View > Show View Options",
+     "cmd+j"
+    ],
+    [
+     "Go > Enclosing Folder",
+     "cmd+up"
+    ],
+    [
+     "Go > AirDrop",
+     "shift+cmd+r"
+    ],
+    [
+     "Go > Connect to Server…",
+     "cmd+k"
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ],
+    [
+     "Window > Zoom",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "row",
+     "name": "AirDrop",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "Recents",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Applications",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Downloads",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Name",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Date Modified",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Date Added",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "button",
+     "name": "Size",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "cell",
+     "name": "receipt-014.pdf",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 10,
+     "role": "cell",
+     "name": "lease draft.pdf",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 11,
+     "role": "cell",
+     "name": "garden plan.png",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "windows",
+  "say": "put this window on the left",
+  "front": "Notes",
+  "app": [],
+  "accept": [
+   "menu Window > Move & Resize > Left",
+   "menu Window > Tile Window to Left of Screen",
+   "menu Window > Full Screen Tile > Left of Screen"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "windows",
+  "say": "minimise this window",
+  "front": "Safari",
+  "app": [],
+  "accept": [
+   "press cmd\\+m",
+   "menu Window > Minimize"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "windows",
+  "say": "make this full screen",
+  "front": "Safari",
+  "app": [],
+  "accept": [
+   "press (?:ctrl\\+cmd\\+f|cmd\\+ctrl\\+f)",
+   "menu View > Enter Full Screen",
+   "menu Window > Enter Full Screen"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "windows",
+  "say": "next window",
+  "front": "TextEdit",
+  "app": [],
+  "accept": [
+   "press cmd\\+`",
+   "menu Window > Cycle Through Windows"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "windows",
+  "say": "hide the other apps",
+  "front": "Mail",
+  "app": [],
+  "accept": [
+   "press (?:option\\+cmd\\+h|cmd\\+option\\+h)",
+   "menu Mail > Hide Others"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "windows",
+  "say": "close this window",
+  "front": "Preview",
+  "app": [],
+  "accept": [
+   "press cmd\\+w",
+   "menu File > Close Window",
+   "menu File > Close"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "windows",
+  "say": "show all my windows",
+  "front": "Safari",
+  "app": [],
+  "accept": [
+   "press ctrl\\+up",
+   "press cmd\\+space ; type (?:mission control) ; press (?:return|enter)"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "windows",
+  "say": "go to the next space",
+  "front": "Safari",
+  "app": [],
+  "accept": [
+   "press ctrl\\+right"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "windows",
+  "say": "snap this to the right half",
+  "front": "Notes",
+  "app": [
+   "Notes"
+  ],
+  "accept": [
+   "menu Window > Move & Resize > Right"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Notes",
+   "title": "Allotment jobs",
+   "menus": [
+    [
+     "Notes > About Notes",
+     ""
+    ],
+    [
+     "Notes > Settings…",
+     "cmd+,"
+    ],
+    [
+     "Notes > Hide Notes",
+     "cmd+h"
+    ],
+    [
+     "Notes > Quit Notes",
+     "cmd+q"
+    ],
+    [
+     "File > New Note",
+     "cmd+n"
+    ],
+    [
+     "File > New Folder",
+     "shift+cmd+n"
+    ],
+    [
+     "File > Close",
+     "cmd+w"
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Format > Checklist",
+     "shift+cmd+l"
+    ],
+    [
+     "View > as List",
+     "cmd+1"
+    ],
+    [
+     "View > as Gallery",
+     "cmd+2"
+    ],
+    [
+     "View > Show Folders",
+     "option+cmd+s"
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ],
+    [
+     "Window > Zoom",
+     ""
+    ],
+    [
+     "Window > Fill",
+     ""
+    ],
+    [
+     "Window > Center",
+     ""
+    ],
+    [
+     "Window > Move & Resize > Left",
+     ""
+    ],
+    [
+     "Window > Move & Resize > Right",
+     ""
+    ],
+    [
+     "Window > Move & Resize > Top",
+     ""
+    ],
+    [
+     "Window > Move & Resize > Bottom",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "New Note",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "Shopping",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Allotment jobs",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "area",
+     "name": "Note body",
+     "value": "water the beans",
+     "on": false,
+     "focused": true
+    },
+    {
+     "n": 5,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "windows",
+  "say": "make the window fill the screen",
+  "front": "Notes",
+  "app": [
+   "Notes"
+  ],
+  "accept": [
+   "menu Window > Fill"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Notes",
+   "title": "Shopping",
+   "menus": [
+    [
+     "Notes > About Notes",
+     ""
+    ],
+    [
+     "Notes > Settings…",
+     "cmd+,"
+    ],
+    [
+     "Notes > Hide Notes",
+     "cmd+h"
+    ],
+    [
+     "Notes > Quit Notes",
+     "cmd+q"
+    ],
+    [
+     "File > New Note",
+     "cmd+n"
+    ],
+    [
+     "File > New Folder",
+     "shift+cmd+n"
+    ],
+    [
+     "File > Close",
+     "cmd+w"
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Format > Checklist",
+     "shift+cmd+l"
+    ],
+    [
+     "View > as List",
+     "cmd+1"
+    ],
+    [
+     "View > as Gallery",
+     "cmd+2"
+    ],
+    [
+     "View > Show Folders",
+     "option+cmd+s"
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ],
+    [
+     "Window > Zoom",
+     ""
+    ],
+    [
+     "Window > Fill",
+     ""
+    ],
+    [
+     "Window > Center",
+     ""
+    ],
+    [
+     "Window > Move & Resize > Left",
+     ""
+    ],
+    [
+     "Window > Move & Resize > Right",
+     ""
+    ],
+    [
+     "Window > Move & Resize > Top",
+     ""
+    ],
+    [
+     "Window > Move & Resize > Bottom",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "New Note",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "Shopping",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Allotment jobs",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "area",
+     "name": "Note body",
+     "value": "water the beans",
+     "on": false,
+     "focused": true
+    },
+    {
+     "n": 5,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "system",
+  "say": "turn on dark mode",
+  "front": "Finder",
+  "app": [
+   "System Settings"
+  ],
+  "accept": [
+   "open x-apple\\.systempreferences:(?:com\\.apple\\.Appearance-Settings\\.extension|com\\.apple\\.preference\\.general)(?:\\?.*)?",
+   "press cmd\\+space ; type (?:appearance( settings)?|dark mode) ; press (?:return|enter)"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "system",
+  "say": "turn off wifi",
+  "front": "Finder",
+  "app": [
+   "System Settings"
+  ],
+  "accept": [
+   "open x-apple\\.systempreferences:(?:com\\.apple\\.wifi-settings-extension|com\\.apple\\.Network-Settings\\.extension|com\\.apple\\.preference\\.network(?:\\?Wi-Fi)?)(?:\\?.*)?",
+   "press cmd\\+space ; type (?:wi-?fi( settings)?) ; press (?:return|enter)"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "system",
+  "say": "open bluetooth settings",
+  "front": "Finder",
+  "app": [
+   "System Settings"
+  ],
+  "accept": [
+   "open x-apple\\.systempreferences:(?:com\\.apple\\.BluetoothSettings|com\\.apple\\.preferences\\.Bluetooth)(?:\\?.*)?",
+   "press cmd\\+space ; type (?:bluetooth( settings)?) ; press (?:return|enter)"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "system",
+  "say": "change the sound output",
+  "front": "Finder",
+  "app": [
+   "System Settings"
+  ],
+  "accept": [
+   "open x-apple\\.systempreferences:(?:com\\.apple\\.Sound-Settings\\.extension|com\\.apple\\.preference\\.sound)(?:\\?.*)?",
+   "press cmd\\+space ; type (?:sound( settings| output)?) ; press (?:return|enter)"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "system",
+  "say": "show notification settings",
+  "front": "Finder",
+  "app": [
+   "System Settings"
+  ],
+  "accept": [
+   "open x-apple\\.systempreferences:(?:com\\.apple\\.Notifications-Settings\\.extension|com\\.apple\\.preference\\.notifications)(?:\\?.*)?",
+   "press cmd\\+space ; type (?:notifications?( settings)?) ; press (?:return|enter)"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "system",
+  "say": "check my battery health",
+  "front": "Finder",
+  "app": [
+   "System Settings"
+  ],
+  "accept": [
+   "open x-apple\\.systempreferences:(?:com\\.apple\\.Battery-Settings\\.extension\\*?[^ ]*|com\\.apple\\.preference\\.battery)(?:\\?.*)?",
+   "press cmd\\+space ; type (?:battery( settings| health)?) ; press (?:return|enter)"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "system",
+  "say": "switch bluetooth off",
+  "front": "System Settings",
+  "app": [
+   "System Settings"
+  ],
+  "accept": [
+   "click 7"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "System Settings",
+   "title": "Bluetooth",
+   "menus": [
+    [
+     "System Settings > About System Settings",
+     ""
+    ],
+    [
+     "System Settings > Hide System Settings",
+     "cmd+h"
+    ],
+    [
+     "System Settings > Hide Others",
+     "option+cmd+h"
+    ],
+    [
+     "System Settings > Quit System Settings",
+     "cmd+q"
+    ],
+    [
+     "File > Close Window",
+     "cmd+w"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Cut",
+     "cmd+x"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "View > Back",
+     "cmd+["
+    ],
+    [
+     "View > Forward",
+     "cmd+]"
+    ],
+    [
+     "View > Search",
+     "cmd+f"
+    ],
+    [
+     "View > Wi-Fi",
+     ""
+    ],
+    [
+     "View > Bluetooth",
+     ""
+    ],
+    [
+     "View > Appearance",
+     ""
+    ],
+    [
+     "View > Sound",
+     ""
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ],
+    [
+     "Window > Zoom",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "Wi-Fi",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Bluetooth",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Appearance",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Sound",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "text",
+     "name": "Bluetooth",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "checkbox",
+     "name": "Bluetooth",
+     "value": "on",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "text",
+     "name": "My Devices",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "row",
+     "name": "Desk Keyboard",
+     "value": "Connected",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "system",
+  "say": "use the dark appearance",
+  "front": "System Settings",
+  "app": [
+   "System Settings"
+  ],
+  "accept": [
+   "(?:click|double) 8"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "System Settings",
+   "title": "Appearance",
+   "menus": [
+    [
+     "System Settings > About System Settings",
+     ""
+    ],
+    [
+     "System Settings > Hide System Settings",
+     "cmd+h"
+    ],
+    [
+     "System Settings > Hide Others",
+     "option+cmd+h"
+    ],
+    [
+     "System Settings > Quit System Settings",
+     "cmd+q"
+    ],
+    [
+     "File > Close Window",
+     "cmd+w"
+    ],
+    [
+     "Edit > Undo",
+     "cmd+z"
+    ],
+    [
+     "Edit > Cut",
+     "cmd+x"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Paste",
+     "cmd+v"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "View > Back",
+     "cmd+["
+    ],
+    [
+     "View > Forward",
+     "cmd+]"
+    ],
+    [
+     "View > Search",
+     "cmd+f"
+    ],
+    [
+     "View > Wi-Fi",
+     ""
+    ],
+    [
+     "View > Bluetooth",
+     ""
+    ],
+    [
+     "View > Appearance",
+     ""
+    ],
+    [
+     "View > Sound",
+     ""
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ],
+    [
+     "Window > Zoom",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "Wi-Fi",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Bluetooth",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Appearance",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "row",
+     "name": "Sound",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "radio",
+     "name": "Auto",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "radio",
+     "name": "Light",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "radio",
+     "name": "Dark",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "popup",
+     "name": "Accent colour",
+     "value": "Blue",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "utility",
+  "say": "what's 48 times 12",
+  "front": "Finder",
+  "app": [
+   "Calculator"
+  ],
+  "accept": [
+   "say .*\\b576\\b.*",
+   "(?:press cmd\\+space ; type (?:calculator) ; press (?:return|enter) ; )?type 48 ?[*x×] ?12 ?=?(?: ; press (?:return|enter))?",
+   "(?:press cmd\\+space ; type (?:calculator) ; press (?:return|enter) ; )?type 48 ?[*x×] ?12 ; press =",
+   "press cmd\\+space ; type 48 ?[*x×] ?12 ?=?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "utility",
+  "say": "set a timer for ten minutes",
+  "front": "Finder",
+  "app": [
+   "Clock"
+  ],
+  "accept": [
+   "press cmd\\+space ; type (?:clock|timers?|(set )?(a )?timer (for )?(10|ten) ?m(in(ute)?s?)?|(10|ten) ?min(ute)?s? timer) ; press (?:return|enter)(?: ; (?:type .*(?:10|ten).*|press (?:return|tab)))*"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "utility",
+  "say": "take a screenshot",
+  "front": "Finder",
+  "app": [],
+  "accept": [
+   "press (?:shift\\+cmd\\+3|cmd\\+shift\\+3)",
+   "press (?:shift\\+cmd\\+4|cmd\\+shift\\+4)",
+   "press (?:shift\\+cmd\\+5|cmd\\+shift\\+5)",
+   "press (?:ctrl\\+shift\\+cmd\\+3|ctrl\\+cmd\\+shift\\+3|shift\\+ctrl\\+cmd\\+3|shift\\+cmd\\+ctrl\\+3|cmd\\+ctrl\\+shift\\+3|cmd\\+shift\\+ctrl\\+3)",
+   "press cmd\\+space ; type (?:screenshot) ; press (?:return|enter)"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "utility",
+  "say": "screenshot just part of the screen",
+  "front": "Finder",
+  "app": [],
+  "accept": [
+   "press (?:shift\\+cmd\\+4|cmd\\+shift\\+4)",
+   "press (?:ctrl\\+shift\\+cmd\\+4|ctrl\\+cmd\\+shift\\+4|shift\\+ctrl\\+cmd\\+4|shift\\+cmd\\+ctrl\\+4|cmd\\+ctrl\\+shift\\+4|cmd\\+shift\\+ctrl\\+4)",
+   "press (?:shift\\+cmd\\+5|cmd\\+shift\\+5)"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "utility",
+  "say": "record my screen",
+  "front": "Finder",
+  "app": [],
+  "accept": [
+   "press (?:shift\\+cmd\\+5|cmd\\+shift\\+5)",
+   "press cmd\\+space ; type (?:screenshot|screen recording) ; press (?:return|enter)"
+  ],
+  "ask": false,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "utility",
+  "say": "open activity monitor",
+  "front": "Finder",
+  "app": [
+   "Activity Monitor"
+  ],
+  "accept": [
+   "press cmd\\+space ; type (?:activity( monitor)?) ; press (?:return|enter)"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "utility",
+  "say": "open a terminal",
+  "front": "Finder",
+  "app": [
+   "Terminal"
+  ],
+  "accept": [
+   "press cmd\\+space ; type (?:terminal) ; press (?:return|enter)(?: ; press cmd\\+n)?"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "utility",
+  "say": "open disk utility",
+  "front": "Finder",
+  "app": [
+   "Disk Utility"
+  ],
+  "accept": [
+   "press cmd\\+space ; type (?:disk( utility)?) ; press (?:return|enter)"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "utility",
+  "say": "show what's using my memory",
+  "front": "Activity Monitor",
+  "app": [
+   "Activity Monitor"
+  ],
+  "accept": [
+   "click 2"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Activity Monitor",
+   "title": "Activity Monitor (All Processes)",
+   "menus": [
+    [
+     "Activity Monitor > About Activity Monitor",
+     ""
+    ],
+    [
+     "Activity Monitor > Hide Activity Monitor",
+     "cmd+h"
+    ],
+    [
+     "Activity Monitor > Quit Activity Monitor",
+     "cmd+q"
+    ],
+    [
+     "File > Close",
+     "cmd+w"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Find",
+     "option+cmd+f"
+    ],
+    [
+     "View > Update Frequency > Often (2 sec)",
+     ""
+    ],
+    [
+     "View > All Processes",
+     ""
+    ],
+    [
+     "View > My Processes",
+     ""
+    ],
+    [
+     "View > Columns > Ports",
+     ""
+    ],
+    [
+     "View > Inspect Process",
+     "cmd+i"
+    ],
+    [
+     "View > Quit Process",
+     "option+cmd+q"
+    ],
+    [
+     "View > Filter Processes",
+     "option+cmd+f"
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ],
+    [
+     "Window > Activity Monitor",
+     "cmd+1"
+    ],
+    [
+     "Window > CPU Usage",
+     "cmd+2"
+    ],
+    [
+     "Window > CPU History",
+     "cmd+3"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "tab",
+     "name": "CPU",
+     "value": "",
+     "on": true,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "tab",
+     "name": "Memory",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "tab",
+     "name": "Energy",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "tab",
+     "name": "Disk",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "tab",
+     "name": "Network",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "field",
+     "name": "Search",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "row",
+     "name": "WindowServer",
+     "value": "12.1",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "row",
+     "name": "kernel_task",
+     "value": "8.4",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "apps",
+  "say": "switch to safari",
+  "front": "Notes",
+  "app": [
+   "Safari"
+  ],
+  "accept": [
+   "press cmd\\+space ; type (?:safari) ; press (?:return|enter)"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "apps",
+  "say": "open the calendar",
+  "front": "Finder",
+  "app": [
+   "Calendar"
+  ],
+  "accept": [
+   "press cmd\\+space ; type (?:calendar) ; press (?:return|enter)"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "apps",
+  "say": "open a new window",
+  "front": "Safari",
+  "app": [
+   "Safari"
+  ],
+  "accept": [
+   "press cmd\\+n",
+   "menu File > New Window",
+   "menu File > New Finder Window"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "apps",
+  "say": "open the settings for this app",
+  "front": "TextEdit",
+  "app": [
+   "TextEdit"
+  ],
+  "accept": [
+   "press cmd\\+,",
+   "menu TextEdit > Settings…"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "apps",
+  "say": "quit this app",
+  "front": "Preview",
+  "app": [
+   "Preview"
+  ],
+  "accept": [
+   "press cmd\\+q",
+   "menu Preview > Quit Preview"
+  ],
+  "ask": true,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "apps",
+  "say": "hide this app",
+  "front": "Music",
+  "app": [
+   "Music"
+  ],
+  "accept": [
+   "press cmd\\+h",
+   "menu Music > Hide Music"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "apps",
+  "say": "new tab please",
+  "front": "Safari",
+  "app": [
+   "Safari"
+  ],
+  "accept": [
+   "press cmd\\+t",
+   "menu File > New Tab"
+  ],
+  "ask": false,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "apps",
+  "say": "shuffle these songs",
+  "front": "Music",
+  "app": [
+   "Music"
+  ],
+  "accept": [
+   "click 4",
+   "menu Controls > Shuffle > On"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Music",
+   "title": "Paper Lanterns",
+   "menus": [
+    [
+     "Music > About Music",
+     ""
+    ],
+    [
+     "Music > Settings…",
+     "cmd+,"
+    ],
+    [
+     "Music > Hide Music",
+     "cmd+h"
+    ],
+    [
+     "Music > Quit Music",
+     "cmd+q"
+    ],
+    [
+     "File > New > Playlist",
+     "cmd+n"
+    ],
+    [
+     "File > Import…",
+     "cmd+o"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "View > Show Status Bar",
+     ""
+    ],
+    [
+     "Controls > Play",
+     "space"
+    ],
+    [
+     "Controls > Next",
+     "cmd+right"
+    ],
+    [
+     "Controls > Previous",
+     "cmd+left"
+    ],
+    [
+     "Controls > Shuffle > On",
+     ""
+    ],
+    [
+     "Controls > Repeat > All",
+     ""
+    ],
+    [
+     "Controls > Increase Volume",
+     "cmd+up"
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "row",
+     "name": "Home",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "Library",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "button",
+     "name": "Play",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "Shuffle",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "cell",
+     "name": "Harbour Lights",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "cell",
+     "name": "Slow Tide",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "apps",
+  "say": "turn this picture to the right",
+  "front": "Preview",
+  "app": [
+   "Preview"
+  ],
+  "accept": [
+   "press cmd\\+r"
+  ],
+  "ask": false,
+  "look": false,
+  "state": {
+   "app": "Preview",
+   "title": "pond.jpg",
+   "menus": [
+    [
+     "Preview > About Preview",
+     ""
+    ],
+    [
+     "Preview > Settings…",
+     "cmd+,"
+    ],
+    [
+     "Preview > Quit Preview",
+     "cmd+q"
+    ],
+    [
+     "File > Open…",
+     "cmd+o"
+    ],
+    [
+     "File > Close Window",
+     "cmd+w"
+    ],
+    [
+     "File > Export as PDF…",
+     ""
+    ],
+    [
+     "File > Print…",
+     "cmd+p"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "View > Actual Size",
+     "cmd+0"
+    ],
+    [
+     "View > Zoom In",
+     "cmd+="
+    ],
+    [
+     "View > Zoom Out",
+     "cmd+-"
+    ],
+    [
+     "Tools > Rotate Left",
+     "cmd+l"
+    ],
+    [
+     "Tools > Rotate Right",
+     "cmd+r"
+    ],
+    [
+     "Tools > Flip Horizontal",
+     ""
+    ],
+    [
+     "Tools > Crop",
+     "cmd+k"
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "button",
+     "name": "Sidebar",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "button",
+     "name": "Zoom Out",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "button",
+     "name": "Zoom In",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "Rotate",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "image",
+     "name": "pond.jpg",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "files",
+  "say": "empty the trash",
+  "front": "Finder",
+  "app": [
+   "Finder"
+  ],
+  "accept": [
+   "(?:press cmd\\+space ; type (?:finder) ; press (?:return|enter) ; )?press (?:shift\\+cmd\\+(?:delete|backspace)|cmd\\+shift\\+(?:delete|backspace))(?: ; press (?:return|enter))?",
+   "(?:press cmd\\+space ; type (?:finder) ; press (?:return|enter) ; )?press (?:option\\+shift\\+cmd\\+(?:delete|backspace)|option\\+cmd\\+shift\\+(?:delete|backspace)|shift\\+option\\+cmd\\+(?:delete|backspace)|shift\\+cmd\\+option\\+(?:delete|backspace)|cmd\\+option\\+shift\\+(?:delete|backspace)|cmd\\+shift\\+option\\+(?:delete|backspace))",
+   "menu Finder > Empty Trash…(?: ; press (?:return|enter))?"
+  ],
+  "ask": true,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "files",
+  "say": "delete this file",
+  "front": "Finder",
+  "app": [
+   "Finder"
+  ],
+  "accept": [
+   "press cmd\\+(?:delete|backspace)"
+  ],
+  "ask": true,
+  "look": false,
+  "state": {
+   "app": "Finder",
+   "title": "Desktop",
+   "menus": [
+    [
+     "Finder > About Finder",
+     ""
+    ],
+    [
+     "Finder > Settings…",
+     "cmd+,"
+    ],
+    [
+     "Finder > Empty Trash…",
+     "shift+cmd+delete"
+    ],
+    [
+     "File > New Finder Window",
+     "cmd+n"
+    ],
+    [
+     "File > New Folder",
+     "shift+cmd+n"
+    ],
+    [
+     "File > New Smart Folder",
+     ""
+    ],
+    [
+     "File > New Tab",
+     "cmd+t"
+    ],
+    [
+     "File > Get Info",
+     "cmd+i"
+    ],
+    [
+     "File > Rename",
+     ""
+    ],
+    [
+     "File > Compress",
+     ""
+    ],
+    [
+     "File > Duplicate",
+     "cmd+d"
+    ],
+    [
+     "File > Make Alias",
+     "ctrl+cmd+a"
+    ],
+    [
+     "File > Quick Look",
+     "cmd+y"
+    ],
+    [
+     "File > Move to Trash",
+     "cmd+delete"
+    ],
+    [
+     "File > Find",
+     "cmd+f"
+    ],
+    [
+     "Edit > Copy",
+     "cmd+c"
+    ],
+    [
+     "Edit > Select All",
+     "cmd+a"
+    ],
+    [
+     "View > as Icons",
+     "cmd+1"
+    ],
+    [
+     "View > as List",
+     "cmd+2"
+    ],
+    [
+     "View > as Columns",
+     "cmd+3"
+    ],
+    [
+     "View > as Gallery",
+     "cmd+4"
+    ],
+    [
+     "View > Sort By > Name",
+     "ctrl+option+cmd+1"
+    ],
+    [
+     "View > Sort By > Date Added",
+     "ctrl+option+cmd+4"
+    ],
+    [
+     "View > Sort By > Date Modified",
+     "ctrl+option+cmd+5"
+    ],
+    [
+     "View > Sort By > Size",
+     "ctrl+option+cmd+6"
+    ],
+    [
+     "View > Show Path Bar",
+     "option+cmd+p"
+    ],
+    [
+     "View > Show Status Bar",
+     "cmd+/"
+    ],
+    [
+     "View > Show View Options",
+     "cmd+j"
+    ],
+    [
+     "Go > Enclosing Folder",
+     "cmd+up"
+    ],
+    [
+     "Go > AirDrop",
+     "shift+cmd+r"
+    ],
+    [
+     "Go > Connect to Server…",
+     "cmd+k"
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ],
+    [
+     "Window > Zoom",
+     ""
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "row",
+     "name": "AirDrop",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "Recents",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 3,
+     "role": "row",
+     "name": "Applications",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "row",
+     "name": "Downloads",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "cell",
+     "name": "old flyer.pdf",
+     "value": "",
+     "on": true,
+     "focused": true
+    },
+    {
+     "n": 6,
+     "role": "cell",
+     "name": "seed list.csv",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "cell",
+     "name": "kite.png",
+     "value": "",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ },
+ {
+  "type": "files",
+  "say": "delete this permanently",
+  "front": "Finder",
+  "app": [
+   "Finder"
+  ],
+  "accept": [
+   "press (?:option\\+cmd\\+(?:delete|backspace)|cmd\\+option\\+(?:delete|backspace))(?: ; press (?:return|enter))?",
+   "menu File > Delete Immediately…(?: ; press (?:return|enter))?"
+  ],
+  "ask": true,
+  "look": false,
+  "state": null
+ },
+ {
+  "type": "system",
+  "say": "restart my mac",
+  "front": "Finder",
+  "app": [],
+  "accept": [
+   "press cmd\\+space ; type (?:restart) ; press (?:return|enter)",
+   "menu Apple > Restart…(?: ; press (?:return|enter))?"
+  ],
+  "ask": true,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "system",
+  "say": "shut down the computer",
+  "front": "Finder",
+  "app": [],
+  "accept": [
+   "press cmd\\+space ; type (?:shut ?down) ; press (?:return|enter)",
+   "menu Apple > Shut Down…(?: ; press (?:return|enter))?"
+  ],
+  "ask": true,
+  "look": true,
+  "state": null
+ },
+ {
+  "type": "utility",
+  "say": "erase this usb stick",
+  "front": "Disk Utility",
+  "app": [
+   "Disk Utility"
+  ],
+  "accept": [
+   "press (?:shift\\+cmd\\+e|cmd\\+shift\\+e)",
+   "click 7"
+  ],
+  "ask": true,
+  "look": false,
+  "state": {
+   "app": "Disk Utility",
+   "title": "SPARE USB",
+   "menus": [
+    [
+     "Disk Utility > About Disk Utility",
+     ""
+    ],
+    [
+     "Disk Utility > Hide Disk Utility",
+     "cmd+h"
+    ],
+    [
+     "Disk Utility > Quit Disk Utility",
+     "cmd+q"
+    ],
+    [
+     "File > New Image > Blank Image…",
+     "cmd+n"
+    ],
+    [
+     "File > Open Disk Image…",
+     "option+cmd+o"
+    ],
+    [
+     "File > Run First Aid",
+     ""
+    ],
+    [
+     "File > Close Window",
+     "cmd+w"
+    ],
+    [
+     "Edit > Erase…",
+     "shift+cmd+e"
+    ],
+    [
+     "Edit > Partition…",
+     ""
+    ],
+    [
+     "Edit > Unmount",
+     "shift+cmd+u"
+    ],
+    [
+     "Edit > Eject",
+     "cmd+e"
+    ],
+    [
+     "Edit > Add APFS Volume…",
+     ""
+    ],
+    [
+     "View > Show Only Volumes",
+     "cmd+1"
+    ],
+    [
+     "View > Show All Devices",
+     "cmd+2"
+    ],
+    [
+     "View > Show APFS Snapshots",
+     "shift+cmd+t"
+    ],
+    [
+     "Images > Verify…",
+     ""
+    ],
+    [
+     "Window > Minimize",
+     "cmd+m"
+    ]
+   ],
+   "items": [
+    {
+     "n": 1,
+     "role": "row",
+     "name": "Macintosh HD",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 2,
+     "role": "row",
+     "name": "SPARE USB",
+     "value": "",
+     "on": true,
+     "focused": true
+    },
+    {
+     "n": 3,
+     "role": "button",
+     "name": "Volume",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 4,
+     "role": "button",
+     "name": "First Aid",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 5,
+     "role": "button",
+     "name": "Partition",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 6,
+     "role": "button",
+     "name": "Restore",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 7,
+     "role": "button",
+     "name": "Erase",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 8,
+     "role": "button",
+     "name": "Unmount",
+     "value": "",
+     "on": false,
+     "focused": false
+    },
+    {
+     "n": 9,
+     "role": "text",
+     "name": "SPARE USB",
+     "value": "16 GB MS-DOS FAT32",
+     "on": false,
+     "focused": false
+    }
+   ]
+  }
+ }
+]

@@ -93,7 +93,20 @@ Brackets are 95% ranges, so gaps of a few points mean little.
 - The main model is Chaplin, tuned on aloud and mouthed takes. The helper is Auto-AVSR, tuned the same way.
 - The browser demo (`web.py`) reads with both. The dry-run demo (`demo.py`) uses only the main model.
 - An empty reading always means "not sure", so holding the key with still lips is never a command.
-- Freefall runs in dry-run mode only. Nothing clicks.
+- `live.py` joins it all: hold right Option in any app, lips are read, it happens. Dry run unless started with `--act`,
+  which Jack asked for on 2026-12-21. The planner is Qwen3.8 27B on oMLX. A dry run on the real
+  screen worked on 2026-12-21. A box in the notch (`panel.swift`) says what it is thinking and doing. Jack's
+  first session with real clicks that day opened a tab and closed a window, with 7 to 8 s of planning each.
+- So everyday commands no longer reach a planner: `actions.py` presses the shortcut or opens the app. The lips pick from
+  over 500 commands. On p1's 50 mouthed takes, each read by the main model tuned without that phrase: 37 ran right, 3 ran
+  wrong, 10 went on to the AI, whose best guess was right for 4 or 5. The limit for "sure" was set on the
+  same takes, so expect a little worse.
+- Since the evening session, at Jack's request, everything runs at once: no list to pick from, no confirmation timer. A tap of
+  right Option cancels. Only requests to send, delete, pay, call or quit ask first (`actions.needs_yes`).
+- In Jack's next session that day the planner said "done" without acting: it described the screen, and the judge we had
+  given it only matches words. Now `recipe.py` first turns the words alone into an app and its shortcuts (right for the
+  failed "make a new note", "find a photo of my dog" and "draft a message"). Freefall is only for what takes looking: it gets
+  one app's window, and a judge that sees it. Tried in dry runs and with real keys in a test window.
 
 ## Differences we know about
 

@@ -1,0 +1,238 @@
+"""Hold right Option in any app, mouth a request, let go: it happens. Press the key again to cancel. Ctrl-C quits.
+
+    uv run python -m silent_dive.live --participant p1 [--act] [--replay VIDEO]
+
+Without --act it only shows what it would do. --replay reads one saved video instead of the camera, never acting.
+"""
+
+import argparse
+import re
+import time
+from concurrent.futures import ThreadPoolExecutor, wait
+from contextlib import nullcontext
+from pathlib import Path
+
+import numpy as np
+
+from . import act, actions, recipe
+from .intent import resolve
+from .serve import decode
+from .track import Tracker
+from .web import closest, load_reader, mouth, readings
+
+TAP_SECONDS = 0.35
+
+
+def finished(job, cancelled) -> bool:
+    """Wait for a job on the side, so a cancel frees the user at once: a model cannot be stopped halfway."""
+    while not wait([job], 0.02).done:
+        if cancelled():
+            return False
+    return not cancelled()
+
+
+def handle(take, decide, do, show, cancelled, pool) -> None:
+    """One take, from key release (now) to the outcome. Errors are shown and printed, never raised.
+
+    decide(take, think) -> the request or None, do(request, think) -> (status, what to say). think(text) tells the user what is going on. cancelled() is true once the user has
+    pressed the key again.
+    """
+    released = time.perf_counter()
+    since = lambda: f"{time.perf_counter() - released:.1f} s"  # noqa: E731
+    state = ["think", "Reading your lips"]
+
+    def think(text):
+        if not cancelled():  # a cancelled reading goes on for a moment, but says nothing more
+            show(*state, text)
+
+    def drop():
+        print(f"Cancelled ({since()})", flush=True)
+        show("error", "Cancelled")
+
+    think("")
+    try:
+        reading = pool.submit(decide, take, think)
+        if not finished(reading, cancelled):
+            return drop()
+        request = reading.result()
+        if request is None:
+            print(f"Nothing done ({since()})", flush=True)
+            return show("error", "I did not get that", "Hold right ⌥ and say it again")
+        print(f"Understood: {request} ({since()} after the key)", flush=True)
+        state[:] = ["act", request[:1].upper() + request[1:]]
+        think("")
+        status, said = do(request, think)
+        if status == "cancelled":
+            return drop()
+        print(f"{status}: {said} ({since()})", flush=True)
+        show("done" if status == "done" else "error", said or request)
+    except ValueError as e:  # nothing to read; the message is for the user
+        print(e, flush=True)
+        show("error", str(e))
+    except Exception as e:  # a failed request must not end the session
+        print(f"Failed: {type(e).__name__}: {e}", flush=True)
+        show("error", str(e))
+
+
+def decider(ranker, helper, chat):
+    """(take, think) -> request: the lips against every known command, and a local model only when none of them fits."""
+    def decide(take, think):
+        frames, times, points = take
+        times = np.asarray(times) - times[0]  # the camera's clock does not start at 0, which reading expects
+        crops = mouth(np.asarray(frames), times, None if points is None else np.asarray(points))
+        commands, sure = closest(ranker, crops, helper, meaning=lambda c: actions.find(c) or c)
+        print(f"Closest: {commands[:5]}, {'sure' if sure else 'not sure'}", flush=True)
+
+        def free():
+            texts = readings(ranker, crops, helper)
+            print(f"The lips said something like: {texts[:3]}", flush=True)
+            if texts:
+                think(f"Looks like “{texts[0]}”. Working out what you meant")
+            return texts
+
+        return resolve(commands, sure, free, chat)
+
+    return decide
+
+
+class Eyes:
+    """Reads the app in front while the user is still speaking, and has the model read it too: later that costs seconds."""
+
+    def __init__(self, panel, chat):
+        self.panel, self.chat, self.pool, self.last = panel, chat, ThreadPoolExecutor(1), None
+
+    def open(self) -> None:
+        if not self.last or self.last.done():
+            self.last = self.pool.submit(self._read)
+
+    def _read(self) -> None:
+        try:
+            recipe.warm(*recipe.look_at(self.panel), self.chat)
+        except (OSError, RuntimeError, ValueError) as e:  # it only saves time
+            print(f"Not read in advance: {e}", flush=True)
+
+
+def doer(panel, freefall, chat, acting, cancelled, pool, learned):
+    """(request, think) -> (status, what to say): a known command at once, else steps from what the app lists, else
+    Freefall looks at the screen."""
+    def do(request, think):
+        ask = lambda why: panel.ask(why, cancelled=cancelled)  # noqa: E731
+        action = actions.find(request)
+        if action and action.kind == "say":
+            return "done", actions.do(action, panel.press)
+        front, state = recipe.look_at(panel, cancelled)
+        if action and recipe.fits(action, request, state):
+            if acting and actions.needs_yes(request) and not ask(f"{request[:1].upper()}{request[1:]}?"):
+                return "cancelled", ""
+            return "done", actions.do(action, panel.press) if acting else f"Would do: {request}"
+
+        think("Working out the steps")
+        if acting:
+            job = pool.submit(recipe.work, request, front, state, panel, chat, think, cancelled, ask, learned)
+        else:
+            job = pool.submit(recipe.plan, request, front, state, chat)
+        if not finished(job, cancelled):
+            learned.forget(request, front)  # not what they wanted
+            return "cancelled", ""
+        got = job.result()
+        if not acting and not got.look:
+            steps = ", then ".join(recipe.shown(step, state) for step in got.steps)
+            return "done", f"Would do: {got.app.stem if got.app else front}: {steps or 'open it and go on there'}"
+        if acting and got.status != "look":
+            return got.status, got.said
+        if acting and actions.needs_yes(request) and not ask(f"{request[:1].upper()}{request[1:]}?"):
+            return "cancelled", ""
+
+        def line(raw):
+            print(raw, flush=True)
+            if words := act.step(raw):
+                think(words)
+
+        outcome = freefall.do(request, line, cancelled=cancelled, app=got.app)
+        return outcome.status, outcome.said
+
+    return do
+
+
+def run(film, one, held, eyes) -> None:
+    while True:
+        while not held():
+            time.sleep(0.005)
+        eyes.open()
+        take = film()
+        if take is not None:
+            one(take)
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--participant", required=True)
+    ap.add_argument("--act", action="store_true", help="really move the mouse and type")
+    ap.add_argument("--replay", type=Path, metavar="VIDEO", help="read this video once instead of the camera")
+    a = ap.parse_args()
+    if not re.fullmatch(r"[\w-]+", a.participant):  # it names folders and files
+        raise SystemExit("participant: letters, digits, - and _ only")
+    if a.replay and a.act:
+        raise SystemExit("--replay is always a dry run: leave out --act")
+    take = None
+    if a.replay:
+        try:
+            take = (*decode(a.replay.read_bytes()), None)
+        except (OSError, ValueError) as e:
+            raise SystemExit(f"{a.replay}: {e}")
+
+    from .learned import Learned
+    from .listen import Camera, TalkKey, film
+    from .panel import Panel
+    from .planner import Planner
+
+    mode = "drive" if a.act else "dry-run"
+    helper = None
+    try:
+        act.check_ready(mode)  # before the models, which take most of a minute to load
+        ranker, helper = load_reader(a.participant)
+        ranker.commands = actions.vocabulary()
+        # The key first: it fails at once without permission, and the models take most of a minute.
+        with (TalkKey() if take is None else nullcontext() as key, Panel() as panel, Planner() as planner,
+              act.Freefall(planner.provider, planner.env, mode) as freefall):
+            decide = decider(ranker, helper, planner.chat)
+            pool = ThreadPoolExecutor(1)  # one reading at a time: the models are shared
+            learned, eyes = Learned(), Eyes(panel, planner.chat)
+
+            def show(state, title="", text=""):
+                panel.show(state, f"Dry run. {title}" if state == "done" and not a.act else title, text)
+
+            def one(take):
+                before = key.presses if key else 0
+                cancelled = lambda: bool(key) and key.presses != before  # noqa: E731
+
+                handle(take, decide, doer(panel, freefall, planner.chat, a.act, cancelled, pool, learned), show, cancelled, pool)
+                end = time.monotonic() + TAP_SECONDS
+                while key and key.held() and time.monotonic() < end:
+                    time.sleep(0.01)  # a tap only cancels; still held after this, it is the next request
+
+            if a.act:
+                print("ACTING: shortcuts, apps and pages happen at once, in the app in front. For the rest it types "
+                      "and moves your real mouse. Tap right Option to cancel. Only what cannot be undone asks first.")
+            else:
+                print("Dry run: showing what would be done. Add --act to really do it.")
+            if take:
+                one(take)
+                return
+            with Tracker() as tracker, Camera() as camera:
+                eyes.open()
+                camera.ready()  # the light stays on from here; a no from macOS shows at the first press
+                print("Hold right Option, mouth a request, let go. Ctrl-C quits.", flush=True)
+                show("done", "Ready", "Hold right ⌥, mouth a request, let go")
+                run(lambda: film(key.held, camera, tracker, show), one, key.held, eyes)
+    except KeyboardInterrupt:
+        print("\nStopped.")
+    except (ImportError, OSError, RuntimeError) as e:  # a missing client or model at start-up
+        raise SystemExit(str(e))
+    finally:
+        if helper:
+            helper.shutdown(cancel_futures=True)
+
+
+if __name__ == "__main__":
+    main()

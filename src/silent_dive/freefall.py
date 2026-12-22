@@ -42,14 +42,16 @@ def _python() -> Path:
 class Brain:
     """A Freefall brain on loopback that lives as long as the `with` block."""
 
-    def __init__(self):
+    def __init__(self, provider: str = "fake", decider: str = "fake", env: dict[str, str] | None = None):
         python = _python()
-        # A throwaway HOME (short, for the unix socket) and a bare environment: no user config, no API keys.
+        # A throwaway HOME (short, for the unix socket) and a bare environment: no user config, only the keys in `env`.
         self._home = tempfile.mkdtemp(prefix="sd-", dir="/tmp")
         self._proc = None
         try:
             script = Path(self._home, "script.txt")
             script.write_text(NO_INSTANT_LINE + "\n")  # what the fake planner says if no instant command matched
+            # Only for "fake": the file would also replace the script of "fake:demo".
+            fake = {"FREEFALL_FAKE_SCRIPT_FILE": str(script)} if provider == "fake" else {}
             with socket.socket() as s:
                 s.bind(("127.0.0.1", 0))
                 port = s.getsockname()[1]
@@ -58,11 +60,11 @@ class Brain:
                 # EXIT_WITH_APP: the brain quits when our end of stdin closes, even if we are killed.
                 self._proc = subprocess.Popen(
                     [str(python), "-m", "freefall", "serve", "--host", "127.0.0.1", "--port", str(port),
-                     "--provider", "fake", "--decider", "fake"],
+                     "--provider", provider, "--decider", decider],
                     cwd=self._home, stdin=subprocess.PIPE, stdout=log, stderr=log,
+                    start_new_session=True,  # Ctrl-C stops a request, not the brain kept for the next one
                     env={"HOME": self._home, "PATH": os.environ.get("PATH", ""), "PYTHONPATH": str(REPO / "src"),
-                         "PYTHONDONTWRITEBYTECODE": "1", "FREEFALL_EXIT_WITH_APP": "1",
-                         "FREEFALL_FAKE_SCRIPT_FILE": str(script)})
+                         "PYTHONDONTWRITEBYTECODE": "1", "FREEFALL_EXIT_WITH_APP": "1", **fake, **(env or {})})
             self._wait(port)
         except BaseException:
             self.close()

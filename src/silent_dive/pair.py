@@ -5,6 +5,7 @@ The helper needs its own process, because the upstream packages clash (see model
 """
 
 import multiprocessing
+import signal
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
@@ -22,6 +23,7 @@ _helper = None  # set in the helper's process only
 
 def _load(weights: Path) -> None:
     global _helper
+    signal.signal(signal.SIGINT, signal.SIG_IGN)  # Ctrl-C is for the main process, which then stops this one
     _helper = AutoAvsr()
     _helper.model.load_state_dict(torch.load(weights, map_location="cpu", weights_only=True), strict=False)
 
@@ -46,16 +48,28 @@ def _suggest(crops):
     return suggest(_helper, crops)
 
 
-def _judge(crops, texts, commands):
-    return judge(_helper, crops, texts) if texts else [], score_commands(_helper, crops, commands)[0]
+def _score(crops, commands):
+    return score_commands(_helper, crops, commands)
 
 
-def read_together(ranker, helper, crops: np.ndarray, ranked: list[tuple[str, float]]) -> tuple[str, list[str]]:
-    """(what the lips said, commands best first). ranked: the main model's scores for the commands."""
+def _judge(crops, texts):
+    return judge(_helper, crops, texts)
+
+
+def rank_together(ranker, helper, crops: np.ndarray, texts: list[str]) -> tuple[list[tuple[str, float]], float]:
+    """score_commands by both models at once: best first by their sum, each with the main model's score."""
+    theirs = helper.submit(_score, crops, texts)
+    ranked, free = score_commands(ranker.model, crops, texts)
+    other = dict(theirs.result()[0])
+    return sorted(ranked, key=lambda x: -(x[1] + other.get(x[0], -1e4))), free
+
+
+def read_together(ranker, helper, crops: np.ndarray) -> list[str]:
+    """What the lips may have said, in free text, best first."""
     theirs = helper.submit(_suggest, crops)
     texts = sorted({*suggest(ranker.model, crops), *theirs.result()})
-    theirs = helper.submit(_judge, crops, texts, ranker.commands)
-    mine = judge(ranker.model, crops, texts) if texts else []
-    judged, both = theirs.result()[0], dict(theirs.result()[1])
-    text = max(zip(mine, judged, texts), key=lambda x: x[0] + x[1])[2] if texts else ""
-    return text, [c for c, s in sorted(ranked, key=lambda x: -(x[1] + both[x[0]]))]
+    if not texts:
+        return []
+    theirs = helper.submit(_judge, crops, texts)
+    both = judge(ranker.model, crops, texts) + theirs.result()
+    return [texts[i] for i in np.argsort(-both)]

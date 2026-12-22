@@ -2,7 +2,7 @@
 
 Hold a key, mouth a command without making a sound, and an AI agent does it on your Mac.
 
-**Status: MVP, run from the command line, with web pages for recording and trying it.** It answers one question: can an open lip-reading model understand silent commands well enough to be useful? The plan is in [plan/PLAN.md](plan/PLAN.md). Freefall runs in dry-run mode, so nothing is clicked.
+**Status: MVP, run from the command line, with web pages for recording and trying it. It can now control the Mac for real, if you ask it to.** It answers one question: can an open lip-reading model understand silent commands well enough to be useful? The plan is in [plan/PLAN.md](plan/PLAN.md). Without `--act` nothing is clicked.
 
 Needs an Apple silicon Mac, [uv](https://docs.astral.sh/uv/) and about 12 GB of disk.
 
@@ -26,6 +26,32 @@ uv run python -m silent_dive.web
 Open http://localhost:8766, turn the camera on, hold Space and mouth a phrase. The page shows what it read, the closest of 100 commands, and the full list. It runs on this Mac, records no sound and saves nothing. After tuning (below), add `--participant p1`: two models tuned to you then read together.
 
 Already tuned before the second model was added? Run `uv run python -m silent_dive.tune --participant p1 --only-helper` (about 2 minutes).
+
+## Let it control your Mac
+
+Needs a tuned participant (below), [oMLX](https://github.com/jundot/omlx) and the model `lmstudio-community/Qwen3.8-27B-MLX-4bit` in LM Studio's model folder (16 GB of memory while it runs). Lips, planning and clicking all stay on this Mac.
+
+1. In System Settings > Privacy & Security, turn on Terminal under Screen & System Audio Recording and Accessibility, then quit and reopen Terminal. macOS asks for the camera the first time you start it: allow it.
+2. Try it as a dry run, which only prints what it would do:
+   ```bash
+   uv run python -m silent_dive.live --participant p1
+   ```
+3. Let it act:
+   ```bash
+   uv run python -m silent_dive.live --participant p1 --act
+   ```
+
+Hold **right Option** in any app, mouth a request, and let go. A box drops out of the notch and says what it is thinking and doing. While it runs, other apps do not see that key; they get it back when you quit.
+
+It knows over 500 commands: every installed app, common websites, shortcuts, volume and brightness (`src/silent_dive/actions.py` lists them). One it is sure of runs in under a second, in the app in front, with no AI involved. So bring the app you want to control to the front first: "close this tab" closes a tab there.
+
+When none fits, a local AI turns the reading into a real request and names the app and its shortcuts: "find a photo of my dog" opens Photos, presses Command-F and types "dog", in 2 to 5 seconds. It does this from the words alone (`src/silent_dive/recipe.py`), and types only once that app is in front.
+
+If a request takes looking ("open the second message"), Freefall works in that app's window with your real mouse, at 4 to 8 seconds a step. The AI then checks on screen that it is really done.
+
+**Tap right Option to cancel**, at any moment, or hold it to say something else instead. Clicks and typing do not ask first. Only a request to send, delete, pay, call or quit an app does: Return for yes, Esc for no. A message or email is left as a draft for you to send. This goes by the words of the request, so watch the box, and close your password manager first: when no app fits, it sees the whole screen.
+
+The camera and its light stay on while the program runs, so filming starts at once. Pictures are only read while you hold the key.
 
 ## Find out how well it reads you
 
