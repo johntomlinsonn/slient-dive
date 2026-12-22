@@ -6,6 +6,8 @@
 #
 # Both use the opt-in command set too (--more-commands: pause music, desktops, settings, more sites and shortcuts).
 # Set FEWER=1 for the default list only.
+# Without --planner it also writes and searches from your own free reading (--free-text): mouth "type hello world"
+# or "search youtube for cats"; the words are shown and run only after you press Return (Esc says no).
 #
 # Hold right Option, mouth a request, let go. Tap right Option to cancel. Ctrl-C quits.
 # Only what cannot be undone (and quitting an app) asks first.
@@ -36,7 +38,7 @@ if (( planner )); then
   fi
   args=(--act)
 else
-  args=(--act --no-planner)
+  args=(--act --no-planner --free-text)
 fi
 [[ ${FEWER:-0} == 1 ]] || args+=(--more-commands)
 

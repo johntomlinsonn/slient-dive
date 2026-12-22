@@ -430,6 +430,13 @@ def find(request: str) -> Action | None:
     return None
 
 
+def from_words(action: Action | None) -> bool:
+    """Whether the action carries words read freely from the lips (typing, a search, a translation), which can be
+    misread, so the user sees them before it runs."""
+    links = (*LOOKUPS.values(), "https://www.google.com/search?q=", "https://translate.google.com/")
+    return bool(action) and (action.kind == "type" or action.kind == "open" and action.value.startswith(links))
+
+
 def open_it(target: str) -> None:
     done = subprocess.run(["open", target], capture_output=True, text=True, timeout=30)
     if done.returncode:

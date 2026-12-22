@@ -1,6 +1,6 @@
 """Hold right Option in any app, mouth a request, let go: it happens. Press the key again to cancel. Ctrl-C quits.
 
-    uv run python -m silent_dive.live --participant p1 [--act] [--more-commands] [--replay VIDEO]
+    uv run python -m silent_dive.live --participant p1 [--act] [--more-commands] [--free-text] [--replay VIDEO]
 
 Without --act it only shows what it would do. --replay reads one saved video instead of the camera, never acting.
 """
@@ -74,7 +74,13 @@ def handle(take, decide, do, show, cancelled, pool) -> None:
         show("error", str(e))
 
 
-def decider(ranker, helper, chat):
+def written(texts: list[str]) -> str | None:
+    """--free-text without a planner: the best of the first three free readings that find()'s own rules turn into
+    typing or a search ("type ...", "search youtube for ..."). No model guesses what was meant."""
+    return next((text for text in texts[:3] if actions.from_words(actions.find(text))), None)
+
+
+def decider(ranker, helper, chat, free_text=False):
     """(take, think) -> request: the lips against every known command, and a local model only when none of them fits."""
     def decide(take, think):
         frames, times, points = take
@@ -90,8 +96,10 @@ def decider(ranker, helper, chat):
                 think(f"Looks like “{texts[0]}”. Working out what you meant")
             return texts
 
-        if chat is NoPlanner.chat:  # no model to hand the free reading to: do not spend seconds on it
-            return commands[0] if sure else None
+        if chat is NoPlanner.chat:  # no model to hand the free reading to: spend seconds on it only if asked
+            if sure or not free_text:
+                return commands[0] if sure else None
+            return written(free())
         return resolve(commands, sure, free, chat)
 
     return decide
@@ -146,6 +154,13 @@ def doer(panel, freefall, chat, acting, cancelled, pool, learned, has_planner=Tr
         ask = lambda why: panel.ask(why, cancelled=cancelled)  # noqa: E731
         action = actions.find(request)
         if action and action.kind == "say":
+            return "done", actions.do(action, panel.press)
+        if not has_planner and actions.from_words(action):  # read freely, so maybe misread: the user checks the words
+            if not acting:
+                return "done", f"Would do: {action.said}"
+            title = f"Type “{action.value}”?" if action.kind == "type" else f"{request[:1].upper()}{request[1:]}?"
+            if not ask(title):
+                return "cancelled", ""
             return "done", actions.do(action, panel.press)
         here, state = recipe.look_at(panel, cancelled)
         if cancelled():  # a tap while the app was being read: the read comes back empty and would pass as "fits"
@@ -203,6 +218,9 @@ def main() -> None:
     ap.add_argument("--replay", type=Path, metavar="VIDEO", help="read this video once instead of the camera")
     ap.add_argument("--no-planner", action="store_true",
                     help="no local model and no Freefall: only known commands run, anything else is refused")
+    ap.add_argument("--free-text", action="store_true",
+                    help="with --no-planner: when no command fits, read freely; 'type ...' and 'search ... for ...' "
+                         "run after you confirm the words")
     ap.add_argument("--more-commands", action="store_true",
                     help="let the lips pick from the opt-in set too (actions.EXTRA_*): more commands, more misreads")
     a = ap.parse_args()
@@ -233,7 +251,7 @@ def main() -> None:
         with (TalkKey() if take is None else nullcontext() as key, Panel() as panel,
               (NoPlanner() if a.no_planner else Planner()) as planner,
               (NoPlanner() if a.no_planner else act.Freefall(planner.provider, planner.env, mode)) as freefall):
-            decide = decider(ranker, helper, planner.chat)
+            decide = decider(ranker, helper, planner.chat, a.free_text)
             pool = ThreadPoolExecutor(1)  # one reading at a time: the models are shared
             learned, eyes = Learned(), (NoEyes() if a.no_planner else Eyes(panel, planner.chat))
 
