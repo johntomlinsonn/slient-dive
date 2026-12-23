@@ -211,7 +211,15 @@ class World:
             items.append({"n": n, "role": w.role, "name": w.name, "value": value, "on": w.on,
                           "focused": self.focus.get(name) == self._key(w)})
         menus = [] if name in self.dialogs else [[p, k] for p, k in self._menus(name)]
-        return {"app": name, "title": self._title(name), "menus": menus, "items": items}
+        return {"app": name, "title": self._title(name), "menus": menus, "items": items, **self._web(name)}
+
+    def _web(self, name: str) -> dict:
+        """What panel.swift says about a web page. While it loads its address is the one asked for: a redirect shows later."""
+        tab = self._tab() if name == "Google Chrome" else None
+        if not tab:
+            return {"web": False, "url": "", "loading": False}
+        loading = self.now < tab["ready"]
+        return {"web": not loading, "url": tab["asked"] if loading else tab["url"], "loading": loading}
 
     def act(self, app: Path, strokes: list[list[int]] | None = None, text: str = "",
             cancelled: Callable[[], bool] = lambda: False, paste: bool = False) -> None:
@@ -846,6 +854,7 @@ class World:
     def _load(self, tab: dict, url: str, instantly: bool = False) -> None:
         tab.setdefault("back", [])
         tab.setdefault("forward", [])
+        tab["asked"] = url
         parts = urlsplit(url)
         if parts.netloc == "docs.google.com" and parts.path.startswith("/document/create"):
             self.data["docs"].append({"title": "Untitled document", "text": ""})

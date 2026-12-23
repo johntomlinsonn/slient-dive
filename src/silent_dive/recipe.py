@@ -44,7 +44,7 @@ Rules:
 - A checkbox marked (on) is already on. If it is already as they want, only "say" so.
 - Do exactly what was asked with as few steps as possible, and nothing more. Never guess a name, address or text they did not give.
 - Numbers are only good until the screen changes. When you must see the result before going on, stop there and set "again" to true.
-- To use another app, name it in "app". When its well-known shortcuts and names are all it takes, give those steps at once ("press cmd+n", "type ..."). Else no steps and "again" true: you then get its menus. Use the app they name, else the app in front if it can do it, else the best installed one. A page or a web search needs no other app: use "open", never the address bar (a new Google Doc is "open https://docs.google.com/document/create").
+- To use another app, name it in "app". When its well-known shortcuts and names are all it takes, give those steps at once ("press cmd+n", "type ..."). Else no steps and "again" true: you then get its menus. Use the app they name, else the app in front if it can do it, else the best installed one. A page or a web search needs no other app: use "open", never the address bar (a new Google Doc is "open https://docs.google.com/document/create", nothing after it; to title it, stop there with "again" true, then set its "Rename" field and press return).
 - Text to write goes in "type" or "set", in their words, tidied like normal writing.
 - Set "risky" to true when a step sends or posts something to other people, deletes, pays, charges or calls. Do that only when they asked for it. Drafting, opening and searching are not risky.
 - Shortcuts that no menu lists: Mac: ctrl+up all windows, ctrl+left and ctrl+right other space, cmd+` next window, shift+cmd+3 screenshot, shift+cmd+4 part of the screen, shift+cmd+5 record the screen. Finder: return renames the selected file, a new name (also of a new folder) ends with return, space previews it, shift+cmd+. hidden files, cmd+delete to the trash. A web video: space play, f full screen, c captions, m mute, j and l back and ahead 10 seconds, shift+n next. Browser: cmd+l address, option+cmd+i developer tools. A search or a form ends with "press return".
@@ -717,7 +717,9 @@ def final(steps, state: dict | None, app: str, pointed: dict | None = None) -> l
                          if listed and frozenset(listed.split("+")) == keys), "")
             role = focus["role"] if focus else ""
             if what in ("return", "space", "ctrl+m", "ctrl+j"):
-                search = searching or role == "field" and (SEARCHES.search(focus["name"]) or app.lower() in TALKS and TO.match(focus["name"]))
+                search = searching or role == "field" and (
+                    SEARCHES.search(focus["name"]) or app.lower() in TALKS and TO.match(focus["name"])
+                    or focus["name"] == "Rename" and _host(state) == "docs.google.com")  # only ends the title
                 if focus and _grave(focus, state):
                     out.append(focus["name"])
                 elif what != "space" and not search and (
@@ -1874,7 +1876,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 front = here.stem
                 kept["app"] = front
                 continue
-        if now.again and front.lower() in BROWSERS and now.steps[-1] == ("press", "return"):
+        if now.again and front.lower() in BROWSERS and now.steps[-1] == ("press", "return") and (
+                _host(state) != "docs.google.com"):  # there Return only ends a line or the title
             _page_open(panel, state, "", cancelled)  # it may load a page
             ahead = b""
         typed = any(kind == "type" for kind, _ in now.steps)

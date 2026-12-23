@@ -1985,3 +1985,20 @@ def test_each_message_gets_its_own_question(work, monkeypatch, rounds):
     replies = [reply("Messages", *steps, again=n + 1 < len(rounds)) for n, steps in enumerate(rounds)]
     _, _, asked, *_ = work(*replies, panel=Panel(SENT), state=SENT)
     assert asked == ["Press Return?", "Press Return?"]
+
+
+@pytest.mark.parametrize("url, asks", [("https://docs.google.com/document/d/1", []), ("https://example.com/x", ["Press Return"])])
+def test_return_in_a_google_docs_title_asks_nothing(url, asks):
+    state = screen(item(1, "field", "Rename")) | {"url": url}
+    assert recipe.final([("set", "1 Bake sale"), ("press", "return")], state, "Google Chrome") == asks
+
+
+@pytest.mark.parametrize("url, waits", [("https://docs.google.com/document/d/1", 0), ("https://example.com/x", 1)])
+def test_return_waits_for_a_page_but_not_in_a_google_doc(work, monkeypatch, url, waits):
+    chrome = Path("/A/Google Chrome.app")
+    monkeypatch.setitem(APPS, "google chrome", chrome)
+    monkeypatch.setitem(APPS, "notes", chrome)
+    page, seen = screen(item(1, "field", "Rename")) | {"url": url}, []
+    monkeypatch.setattr(recipe, "_page_open", lambda panel, old, target, cancelled: seen.append(target) or (chrome, page))
+    got, *_ = work(reply("Google Chrome", "set 1 Rota", "press return", again=True), *[reply("Google Chrome", "press cmd+s", last=True)] * 2, state=page, screens=(page,))
+    assert got.status == "done" and seen == [""] * waits
