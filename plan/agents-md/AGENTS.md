@@ -84,3 +84,6 @@ Add one line each, with the source. Fix or remove lines that turn out to be wron
 - Work on the box in a git worktree with its own `vendor/`: a build in the shared one breaks the pictures of a live session that is running. (`step-12-skydive-features.md`, done this way 2026-12-22)
 
 - Test the Mac distribution with `macos/check.sh` after `macos/build.sh`. Its isolated dry replay uses no personal videos (step-12-dock.md).
+- In recipe.work, use Panel.compose for missing details and keep action approval separate. A planner wait refreshes the window without spending an active round. Test both with the fake Clock and Panel in tests/test_recipe.py (step-7-long-tasks).
+- A tab switch can change the whole screenshot and still repeat a route. Track source pages and named destinations across rounds, including controls whose numbers change (tests/test_recipe.py, step-7-progress).
+- In `recipe.work`, `TaskGraph` (`src/silent_dive/task_graph.py`) separates graph control messages (`graph`/`check`) from actions so every Mac action still runs through ordinary `_step`/`doubt`/`ask` checks, supports forward branches plus bounded `retry` loops (max 2 retries per node), preserves prior evidence across retries, and resets per-node duplicate/approval state on transitions (tests/test_recipe.py, step-7-route-graph).

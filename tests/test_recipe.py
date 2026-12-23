@@ -1226,3 +1226,345 @@ def test_an_aimed_click_that_shows_nothing_is_not_done_twice(work, real_size):
     _, log, *_ = work(LOOK, reply("Notes", "at 500 500 Start"), reply("Notes", "at 500 498 Start"), OK, OK,
                       panel=Mute(START), state=STATE, screens=(STATE,))
     assert log == [("at", 500, 515, 1)]
+
+
+def test_long_task_checks_the_outcome_after_more_than_twelve_rounds(work):
+    batch = [reply("Notes", f"type line {n}", again=True) for n in range(15)]
+    got, log, _, prompts, _ = work(*batch, reply("Notes", "type end"), OK)
+    assert got.status == "done" and len(log) == 16
+    assert "type end" in prompts[-1] and "Elapsed:" in prompts[-1]
+
+
+def test_exhaustion_is_not_completion(work, monkeypatch):
+    monkeypatch.setattr(recipe, "ACTIVE_LIMIT", 2)
+    got, log, *_ = work(reply("Notes", "type one", again=True), reply("Notes", "type two", again=True))
+    assert got.status == "failed" and len(log) == 2
+
+
+def test_wait_checks_again_without_spending_actions(work, monkeypatch):
+    clock = Clock(monkeypatch)
+    monkeypatch.setattr(recipe, "ACTIVE_LIMIT", 3)
+    polling = reply("Notes", "wait 5 until export finishes")
+    panel = Panel(STATE, STATE, STATE, screen(item(1, "button", "Finished")))
+    got, log, _, prompts, end = work(reply("Notes", "press cmd+n", left=["check export"]),
+                                    polling, polling, polling, reply("Notes", "say finished", last=True), panel=panel)
+    assert got.status == "done" and log == [CMD_N] and not end.steps
+    assert clock.now == 15 and "Elapsed: 15.0" in prompts[-1]
+    assert "Finished" in prompts[-1] and "Still left: check export" in prompts[-1]
+
+
+def test_cancel_during_wait(work, monkeypatch):
+    clock = Clock(monkeypatch)
+    got, log, *_ = work(reply("Notes", "wait 600"), cancelled=lambda: clock.now >= 1)
+    assert got.status == "cancelled" and not log and clock.now < 1.2
+
+
+def test_question_stays_in_task_and_never_approves_sending(work):
+    panel = Panel(STATE)
+    panel.compose = lambda title, cancelled: "Sam"
+    got, log, asked, prompts, _ = work(reply("Notes", "ask Who is it for?"), reply("Notes", "click 1"),
+                                       panel=panel, yes=False)
+    assert got.status == "cancelled" and not log and asked == ["Send?"]
+    assert "Sam" in prompts[-1] and "Who is it for?" in prompts[-1]
+
+
+def test_answer_is_used_but_not_replayed(work, monkeypatch):
+    clock = Clock(monkeypatch)
+    panel = Panel(STATE)
+    panel.compose = lambda title, cancelled: clock.sleep(3600) or "Peaches"
+    got, log, _, prompts, end = work(reply("Notes", "ask Which fruit?"), reply("Notes", "type Peaches"), OK, panel=panel)
+    assert got.status == "done" and log == [("act", "Notes", "Peaches")] and not end.steps
+    assert "Elapsed: 3600.0" in prompts[1] and "Peaches" in prompts[1]
+
+
+def test_closing_question_cancels_task(work):
+    panel = Panel(STATE)
+    panel.compose = lambda title, cancelled: ""
+    got, log, *_ = work(reply("Notes", "ask Which fruit?"), panel=panel)
+    assert got.status == "cancelled" and not log
+
+
+@pytest.mark.parametrize("steps", [("wait 0",), ("wait -1",), ("wait 86401",), ("wait nan",),
+                                  ("ask",), ("ask Who?", "click 1"), ("click 1", "wait 5")])
+def test_invalid_pauses_do_not_run_actions(steps):
+    assert not plan(*steps).steps
+
+
+def test_omitting_the_checklist_does_not_clear_unfinished_work(work):
+    got, log, _, prompts, _ = work(reply("Notes", "press cmd+n", left=["write title"]), OK,
+                                   reply("Notes", "type Title"))
+    assert got.status == "done" and len(log) == 2 and "Still left: write title" in prompts[-1]
+
+
+def test_slow_page_is_not_acted_on_while_loading(work, monkeypatch):
+    clock = Clock(monkeypatch)
+    panel = Panel()
+    panel.front = lambda: Path("/A/Safari.app")
+    panel.read = lambda app, cancelled=None: page(DOCS, loading=clock.now < 17)
+    got, log, _, prompts, _ = work(reply("Notes", DOC, again=True), reply("Safari", "type hi"), panel=panel)
+    assert got.status == "done" and clock.now >= 17 and log[-1] == ("act", "Safari", "hi")
+    assert len(prompts) == 2
+
+
+def test_ask_then_wait_then_finish_the_same_task(work, monkeypatch):
+    clock = Clock(monkeypatch)
+    panel = Panel(STATE, STATE, screen(item(2, "field", "Ready")), STATE)
+    panel.compose = lambda title, cancelled: clock.sleep(70) or "Peaches"
+    got, log, _, prompts, end = work(reply("Notes", "press cmd+n", left=["fill in fruit"]),
+                                    reply("Notes", "ask Which fruit?"), reply("Notes", "wait 10 for the field"),
+                                    reply("Notes", "type Peaches"), reply("Notes", "say filled in", last=True),
+                                    panel=panel, request="Make a note then ask me which fruit to enter when ready")
+    assert got.status == "done" and not end.steps and log == [CMD_N, ("act", "Notes", "Peaches")]
+    assert all(word in prompts[3] for word in ("Ready", "Peaches", "Elapsed: 80.0", "fill in fruit", "press cmd+n"))
+
+
+def tab_switches():
+    menus = (("Tab > Whiteboard", ""),)
+    source = screen(item(1, "tab", "Whiteboard"), menus=menus, title="Source")
+    board = screen(item(2, "tab", "Source"), menus=menus, title="Whiteboard")
+    renumbered = screen(item(7, "tab", "Source"), menus=menus, title="Whiteboard")
+    panel = Panel(board, source, renumbered, source, source)
+    panel.menu = lambda app, path, cancelled: panel.log.append(("menu", path))
+    switch = reply("Notes", "menu Tab > Whiteboard", again=True)
+    return panel, source, [switch, reply("Notes", "click 2", again=True), switch, reply("Notes", "click 7", again=True)]
+
+
+def test_progress_review_blocks_a_third_trip_even_when_tabs_are_renumbered(work):
+    panel, source, route = tab_switches()
+    got, log, _, prompts, _ = work(*route, route[0], route[0], panel=panel, state=source)
+    assert len(log) == 4 and got.status == "failed" and "Repeated navigation" in got.said
+    assert "Repeated route blocked" in prompts[4] and "Whiteboard" in prompts[4]
+    assert work.pictures[-1]
+
+
+def test_progress_review_can_recover_and_retain_findings(work):
+    panel, source, route = tab_switches()
+    got, log, _, prompts, _ = work(*route, reply("Notes", "type outline", progress="Source reviewed"), OK,
+                                   state=source, panel=panel)
+    assert got.status == "done" and len(log) == 5 and log[-1][-1] == "outline"
+    assert "Source reviewed" in prompts[-1]
+
+
+def test_progress_review_is_periodic_on_distinct_pages(work):
+    pages = [screen(item(5, "button", "Next"), title=str(n)) for n in range(10)]
+    steps = [reply("Notes", "click 5" if n % 2 else "press pagedown", again=True) for n in range(10)]
+    got, log, _, prompts, _ = work(*steps, OK, screens=pages)
+    assert got.status == "done" and len(log) == 10
+    assert [n for n, prompt in enumerate(prompts) if "Progress review:" in prompt] == [5, 10]
+    assert all("Repeated route blocked" not in prompt for prompt in prompts)
+
+
+def test_one_final_return_to_the_work_tab_requires_findings_and_remaining_work(work):
+    panel, source, route = tab_switches()
+    panel.screens[-1] = panel.screens[0]
+    back = reply("Notes", "menu Tab > Whiteboard", progress="Read the source", left=["write outline"])
+    got, log, _, prompts, _ = work(*route, back, reply("Notes", "type outline"), OK, panel=panel, state=source)
+    assert got.status == "done" and len(log) == 6 and log[-1][-1] == "outline"
+    assert "Read the source" in prompts[5] and "Still left: write outline" in prompts[5]
+    assert "Repeated route blocked" in prompts[5] and "return once" not in prompts[5]
+
+
+def graph_reply(**body):
+    return f"```json\n{json.dumps(body)}\n```"
+
+
+@pytest.mark.parametrize("bad", [
+    [{"goal": "Only one", "test": "Done", "retry": 1}],
+    [{"goal": f"Step {n}", "test": "Done", "retry": n} for n in range(1, 14)],
+    [{"goal": " ", "test": "Done", "retry": 1}, {"goal": "Two", "test": "Done", "retry": 2}],
+    [{"goal": "One", "test": "Done", "retry": 0}, {"goal": "Two", "test": "Done", "retry": 2}],
+    [{"goal": "One", "test": "Done", "retry": 2}, {"goal": "Two", "test": "Done", "retry": 2}],
+    [{"goal": "One", "test": "Done", "retry": 1, "next": 1}, {"goal": "Two", "test": "Done", "retry": 2}],
+    [{"goal": "One", "test": "Done", "retry": 1}, {"goal": "Two", "test": "Done", "retry": 2, "next": 2}],
+    [{"goal": "One", "test": "Done", "retry": 1, "next": 3},
+     {"goal": "Unreachable", "test": "Done", "retry": 2},
+     {"goal": "Three", "test": "Done", "retry": 3}],
+    [{"goal": "One", "test": "Done", "retry": 1, "next": 2, "branches": {"a": 2, "b": 3}},
+     {"goal": "Two", "test": "Done", "retry": 2},
+     {"goal": "Three", "test": "Done", "retry": 3}],
+    [{"goal": "One", "test": "Done", "retry": 1, "branches": {"only": 2}},
+     {"goal": "Two", "test": "Done", "retry": 2}],
+    [{"goal": "One", "test": "Done", "retry": 1, "branches": {"a": 2, "A": 3}},
+     {"goal": "Two", "test": "Done", "retry": 2},
+     {"goal": "Three", "test": "Done", "retry": 3}],
+    [{"goal": "One", "test": "Done", "retry": 1, "branches": {"a": 1, "b": 2}},
+     {"goal": "Two", "test": "Done", "retry": 2}],
+])
+def test_task_graph_validation_rejects_bad_graphs(bad):
+    from silent_dive.task_graph import TaskGraph
+
+    with pytest.raises(ValueError):
+        TaskGraph.parse(bad)
+
+
+def test_task_graph_branch_retry_and_completion(work):
+    diagram_graph = [
+        {"goal": "Check whether repo is open", "test": "Repo state seen", "retry": 1,
+         "branches": {"already open": 3, "open repo": 2}},
+        {"goal": "Open the repo", "test": "Repo visible", "retry": 2, "next": 3},
+        {"goal": "Create diagram", "test": "Diagram visible", "retry": 3, "next": 4},
+        {"goal": "Verify diagram", "test": "Matches all repo modules", "retry": 3},
+    ]
+    got, log, _, prompts, end = work(
+        graph_reply(graph=diagram_graph),
+        graph_reply(check="pass", node=1, branch="already open", evidence="Repo already open with 3 modules"),
+        reply("Notes", "type draft"),
+        graph_reply(check="pass", node=3, evidence="Draft diagram has 2 modules"),
+        graph_reply(check="retry", node=4, evidence="Missing third module"),
+        reply("Notes", "type draft"),  # repeating previous step after retry transition is allowed
+        graph_reply(check="pass", node=3, evidence="Added third module"),
+        graph_reply(check="pass", node=4, evidence="Verified all 3 modules in diagram"),
+        request="Analyze this repo and create a diagram",
+    )
+    assert got.status == "done" and got.said == "Verified all 3 modules in diagram"
+    assert not end.steps and log == [("act", "Notes", "draft"), ("act", "Notes", "draft")]
+    assert "Active node 3." in prompts[2] and "Open the repo" not in prompts[2].split("Active node 3.")[1]
+    assert '"prior": "Draft diagram has 2 modules"' in prompts[5]
+    assert "Check 4 failed: Missing third module" in prompts[5]
+    assert "Check 4 failed: Missing third module" in prompts[7]
+
+
+def test_task_graph_retry_limit_stops_unfinished(work):
+    simple = [
+        {"goal": "Read source", "test": "Facts listed", "retry": 1},
+        {"goal": "Verify output", "test": "Matches facts", "retry": 2},
+    ]
+    got, log, *_ = work(
+        graph_reply(graph=simple),
+        graph_reply(check="pass", node=1, evidence="3 facts"),
+        graph_reply(check="retry", node=2, evidence="Missing fact 1"),
+        graph_reply(check="retry", node=2, evidence="Missing fact 2"),
+        graph_reply(check="retry", node=2, evidence="Still missing fact 3"),
+        request="Research the topic and summarize it",
+    )
+    assert got.status == "failed" and "still failed after two retries" in got.said and not log
+
+
+def test_task_graph_rejects_mixed_or_invalid_graphs_without_acting(work):
+    valid = [
+        {"goal": "Gather facts", "test": "Facts read", "retry": 1},
+        {"goal": "Confirm result", "test": "Result verified", "retry": 1},
+    ]
+    got, log, _, prompts, _ = work(
+        graph_reply(graph=valid, steps=["click 1"]),
+        graph_reply(graph=[{"goal": "Only one", "test": "Done", "retry": 1}]),
+        graph_reply(graph=valid),
+        graph_reply(check="pass", node=1, evidence="Read facts"),
+        graph_reply(check="pass", node=2, evidence="All confirmed"),
+        request="Continue working on the report",
+    )
+    assert got.status == "done" and got.said == "All confirmed" and not log
+    assert "Graph rejected: Separate graph messages from actions" in prompts[1]
+
+    bad, bad_log, *_ = work(
+        reply("Notes", "click 1"),
+        reply("Notes", "click 1"),
+        reply("Notes", "click 1"),
+        request="Continue working on the report",
+    )
+    assert bad.status == "failed" and "Could not validate the task graph" in bad.said and not bad_log
+
+
+def test_task_graph_keeps_safety_checks_and_blocks_premature_say(work):
+    two_sends = [
+        {"goal": "Check branch", "test": "Branch picked", "retry": 1, "branches": {"go": 2, "alt": 3}},
+        {"goal": "Send first", "test": "First sent", "retry": 2, "next": 3},
+        {"goal": "Send second and verify", "test": "Second sent", "retry": 3},
+    ]
+    got, log, asked, prompts, end = work(
+        graph_reply(graph=two_sends),
+        graph_reply(check="pass", node=1, branch="nope", evidence="bad choice"),
+        graph_reply(check="pass", node=1, branch="go", evidence="going to 2"),
+        reply("Notes", "say all done"),
+        graph_reply(graph=two_sends),
+        reply("Notes", "click 1"),
+        graph_reply(check="pass", node=2, evidence="First sent"),
+        reply("Notes", "click 1"),
+        graph_reply(check="pass", node=3, evidence="Both sent and verified"),
+        screens=(STATE, STATE),
+        request="Review the draft and send updates",
+    )
+    assert got.status == "done" and got.said == "Both sent and verified"
+    assert asked == ["Send?", "Send?"] and end.asked is True and len(log) == 2
+    assert "Unknown branch" in prompts[2]
+    assert "Report a node check with evidence" in prompts[4]
+    assert "Follow the active graph" in prompts[5]
+
+
+def test_task_graph_supports_ask_and_wait_without_leaking_wait_notice(work, monkeypatch):
+    clock = Clock(monkeypatch)
+    panel = Panel(STATE, STATE, STATE, screen(item(1, "button", "Exported")))
+    panel.compose = lambda title, cancelled: clock.sleep(30) or "Quarterly"
+    steps_graph = [
+        {"goal": "Ask title and wait for export", "test": "Exported visible", "retry": 1},
+        {"goal": "Verify final state", "test": "Title and export confirmed", "retry": 2},
+    ]
+    got, log, _, prompts, end = work(
+        graph_reply(graph=steps_graph),
+        reply("Notes", "ask Which report title?"),
+        reply("Notes", "wait 5 for export"),
+        graph_reply(check="pass", node=1, evidence="Quarterly export visible"),
+        graph_reply(check="pass", node=2, evidence="Confirmed Quarterly export"),
+        panel=panel,
+        request="Investigate the export and finish the report",
+    )
+    assert got.status == "done" and got.said == "Confirmed Quarterly export" and not log and not end.steps
+    assert "Just waited 5 seconds for export" in prompts[3]
+    assert "Just waited 5 seconds" not in prompts[4] and "Quarterly" in prompts[4] and clock.now == 35
+
+
+def test_task_graph_opt_in_keeps_repeated_navigation_guard(work):
+    panel, source, route = tab_switches()
+    opt_in = [
+        {"goal": "Collect source details", "test": "Details noted", "retry": 1},
+        {"goal": "Verify output", "test": "Output matches", "retry": 2},
+    ]
+    got, log, _, prompts, _ = work(
+        graph_reply(graph=opt_in),
+        *route,
+        route[0],
+        route[0],
+        panel=panel,
+        state=source,
+        request="Open the source and then write the outline",
+    )
+    assert got.status == "failed" and "Repeated navigation" in got.said and len(log) == 4
+    assert "still left: Collect source details; Verify output" in got.said
+    assert 'set "last": true' not in prompts[5] and "report a graph check" in prompts[5]
+
+
+def test_needs_graph_and_first_question_skip_graph_prompts(tmp_path):
+    from silent_dive.memory import Memory as RealMemory
+    from silent_dive.task_graph import needs_graph
+
+    assert needs_graph("Analyze this repo and make a diagram")
+    assert needs_graph("Open it then check then save")
+    assert needs_graph("Please continue working on that")
+    assert not needs_graph("Make a new note")
+    mem = RealMemory(tmp_path / "m.db")
+    assert recipe.first_question("Analyze this repo and draw it", APPS["notes"], STATE, mem, "") is None
+    assert recipe.first_question("Open notes and write a title", APPS["notes"], STATE, mem, "") is None
+    assert recipe.first_question("Write a poem about clouds", APPS["notes"], STATE, mem, "") is not None
+
+
+def test_task_graph_retry_can_switch_branches_and_clears_correction_after_recovery():
+    from silent_dive.task_graph import TaskGraph
+
+    g = TaskGraph.parse([
+        {"goal": "Choose route", "test": "Route chosen", "retry": 1, "branches": {"fast": 2, "fallback": 3}},
+        {"goal": "Try fast route", "test": "Fast done", "retry": 2, "next": 4},
+        {"goal": "Use fallback route", "test": "Fallback done", "retry": 3, "next": 4},
+        {"goal": "Verify result", "test": "Result confirmed", "retry": 1},
+    ])
+    assert not g.check({"check": "pass", "node": 1, "branch": "fast", "evidence": "Tried fast"})
+    assert g.current == 2 and g.remaining() == ("Try fast route", "Verify result")
+    assert not g.check({"check": "pass", "node": 2, "evidence": "Fast output"})
+    assert g.current == 4
+    assert not g.check({"check": "retry", "node": 4, "evidence": "Fast output incomplete"})
+    assert g.current == 1 and g.prior[2] == "Fast output" and "Check 4 failed" in g.correction
+    assert not g.check({"check": "pass", "node": 1, "branch": "FALLBACK", "evidence": "Switching to fallback"})
+    assert g.current == 3 and g.remaining() == ("Use fallback route", "Verify result") and "Check 4 failed" in g.correction
+    assert not g.check({"check": "pass", "node": 3, "evidence": "Fallback output"})
+    assert g.current == 4 and "Check 4 failed" in g.correction
+    assert g.check({"check": "pass", "node": 4, "evidence": "Fallback verified"})
+    assert g.correction == "" and g.last_evidence == "Fallback verified"

@@ -31,7 +31,7 @@ CORRECTION = re.compile(
     r"(no\b \S.*|not (that|this|the)\b.*|undo that\b.*|i (meant|mean|said|wanted|asked for)\b.*|actually\b.*|instead\b.*"
     r"|.*\binstead|(that|this)( i|')?s (wrong|not)\b.*|that was (wrong|not)\b.*|(you got (it|that) )?wrong( one| app| thing)?\b.*"
     r"|go back\b.*\b(i (wanted|meant|said)|instead)\b.*)")
-CONTINUE = re.compile(r"(please )?(keep going|continue|carry on|go on|finish( it| that| the job)?|resume)( please)?")
+CONTINUE = re.compile(r"(please )?(keep going|continue( working)?|carry on|go on|finish( it| that| the job)?|resume)( please)?")
 FORGET_ALL = re.compile(
     r"(please )?(forget (everything|it all)( i (said|asked|told you))?|(clear|erase|wipe) (your |the )?memory)( please)?")
 FORGET_LAST = re.compile(

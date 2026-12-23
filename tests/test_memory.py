@@ -169,6 +169,7 @@ def test_context_session_lines_unfinished_and_search(path, clock):
     assert "/tmp/dogs.html" in context and "d" * 100 not in context
     assert "UNFINISHED, got as far as: press cmd+n" in context
     assert "UNFINISHED" in Memory(path, clock).begin("keep going", "Pages").context()
+    assert "UNFINISHED" in Memory(path, clock).begin("continue working", "Pages").context()
     for i in range(8):
         did(memory, f"request number {i} " + "long " * 30, ["type " + "z" * 90] * 5)
     context = memory.begin("something else", "Notes").context()
