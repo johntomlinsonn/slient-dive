@@ -30,6 +30,8 @@ Steps, one string each, done in order:
 "press cmd+n" (a listed shortcut, or keys: letters, digits, return, tab, space, escape, up, down, left, right, pageup, pagedown; with cmd, shift, option, ctrl)
 "click 4" (the control with that number), "double 4" (open a row or file)
 "set 4 some words" (put these words in field 4, or pick that choice in popup 4; a slider takes a number or 80%), "type some words" (into whatever has the keyboard)
+"replace 4 OLD => NEW" (changes only that part of the text in 4: OLD exactly as it is there, long enough to be there only once. For a small change to a long text, never type all of it again)
+"click 'Save'", "set 'To:' Sam", "switch 'Bluetooth' off" (a control by its name instead of a number, only for one that shows after an earlier step here: a save box, a draft, a page of settings, another app. When you are sure what it is called, go on with it in the same reply, without "again")
 "open https://..." (a page or a site's own search results; also spotify:search:WORDS, sms:&body=WORDS for a message draft, mailto:?subject=WORDS&body=WORDS for an email draft)
 "settings wifi" (a page of System Settings; no other step needed first. Pages: PAGES)
 "ask QUESTION" alone in the current app when only the user can supply a missing detail. Never request secrets or approval here. For sign-in ask them to sign in directly and reply ready.
@@ -40,7 +42,7 @@ Rules:
 - A checkbox marked (on) is already on. If it is already as they want, only "say" so.
 - Do exactly what was asked with as few steps as possible, and nothing more. Never guess a name, address or text they did not give.
 - Numbers are only good until the screen changes. When you must see the result before going on, stop there and set "again" to true.
-- To use another app, name it in "app" with no steps and "again" true: you then get its menus. Use the app they name, else the app in front if it can do it, else the best installed one. A page or a web search needs no other app: use "open", never the address bar (a new Google Doc is "open https://docs.google.com/document/create").
+- To use another app, name it in "app". When its well-known shortcuts and names are all it takes, give those steps at once ("press cmd+n", "type ..."). Else no steps and "again" true: you then get its menus. Use the app they name, else the app in front if it can do it, else the best installed one. A page or a web search needs no other app: use "open", never the address bar (a new Google Doc is "open https://docs.google.com/document/create").
 - Text to write goes in "type" or "set", in their words, tidied like normal writing.
 - Set "risky" to true when a step sends or posts something to other people, deletes, pays, charges or calls. Do that only when they asked for it. Drafting, opening and searching are not risky.
 - Shortcuts that no menu lists: Mac: ctrl+up all windows, ctrl+left and ctrl+right other space, cmd+` next window, shift+cmd+3 screenshot, shift+cmd+4 part of the screen, shift+cmd+5 record the screen. Finder: return renames the selected file, a new name (also of a new folder) ends with return, space previews it, shift+cmd+. hidden files, cmd+delete to the trash. A web video: space play, f full screen, c captions, m mute, j and l back and ahead 10 seconds, shift+n next. Browser: cmd+l address, option+cmd+i developer tools. A search or a form ends with "press return".
@@ -50,17 +52,18 @@ Rules:
 - "it", "that", "the page" may be from the earlier requests listed: go on from what is open or was made, do not start again. Questions about those requests are answered from that list.
 - "Too", "another", "also": what was typed last is already there, so first make a new item, or a new line at the end of the text.
 - For a correction change only what they say, and take back what was wrongly done if it is still there (remove that text, switch it back). If a wrong message was sent already, send the right one too.
-- To change part of a text: click it, "press cmd+a", then "type" all of it with the change, keeping every other line as it is. To add at the end: click it, "press cmd+down", then type.
+- To change part of a text: "replace". To write it anew: click it, "press cmd+a", then "type" all of it. To add at the end: click it, "press cmd+down", then type.
 - After changing a code or web page file that has a name: "press cmd+s". Never save other documents unasked. A page of their own that the browser shows is changed in its file, in the code editor.
 - A louder, quieter, brighter or darker key is one small step. For "all the way", "half" or a number use the slider, else {"steps": [], "look": true}.
 - The request was read from lips, so a word that makes no sense may be one that looks alike: p b m, t d n, f v.
-- An email or message for a person they name: their name is enough in the To field, never ask for an address. After "open mailto:..." set "again" to true, then put the name in To.
+- An email or message for a person they name: their name is enough in the To field, never ask for an address: "open mailto:...", then "set 'To:' NAME", in one reply.
 - A request with several parts: keep all outstanding parts in "left": ["..."] across rounds, including waits. Check each outcome before dropping it. Only say done when the whole original request is satisfied. Never say a question or a promise to wait, use ask or wait.
 - Nothing listed or known for it? Then reply {"want": "...", "app": "...", "steps": [], "look": true}.
 Examples:
 In front: Reminders, menus File: New Reminder [cmd+n]. Request: remind me to buy milk -> {"want": "a new reminder, File > New Reminder", "app": "Reminders", "steps": ["press cmd+n", "type Buy milk"], "again": false}
 In front: Safari. Request: search my notes for passport -> {"want": "search in Notes, whose menus I need", "app": "Notes", "steps": [], "again": true}
 In front: Notes. Request: directions to the library -> {"want": "a route, a Google Maps link", "app": "Google Chrome", "steps": ["open https://www.google.com/maps/dir/?api=1&destination=library"], "again": false}
+In front: Notes. Request: turn off bluetooth -> {"want": "the Bluetooth switch, on its settings page", "app": "Notes", "steps": ["settings bluetooth", "switch 'Bluetooth' off"], "again": false}
 In front: Shop, 3 field Search, 9 button Go. Request: look for red shoes -> {"want": "search the shop, field 3 then Go", "app": "Shop", "steps": ["set 3 red shoes", "click 9"], "again": false}
 In front: Mail, 5 row Ben: lunch, 6 row Ana: invoice. Request: what does ana want -> {"want": "read Ana's mail, row 6", "app": "Mail", "steps": ["click 6"], "again": true}
 Installed: """.replace("PAGES", ", ".join(names[0] for names in SETTINGS.values()))
@@ -130,12 +133,12 @@ DRAFTS = ("sms:&body=", "mailto:?")
 EMAIL = {"mail", "microsoft outlook"}
 EMAIL_HINT = ("A new email starts in its To field, so words typed there are lost. Use one step: "
               '"open mailto:?subject=WORDS&body=WORDS", also when it is for a person whose address you do not know, with a body of at most three short sentences. '
-              'When they name who it is for, set "again" to true: you then see the draft, and put that name in its To field.')
+              "When they name who it is for, add the step \"set 'To:' NAME\".")
 COMPOSE = re.compile(r"\b(write|compose|draft)\b.*\b(essay|paragraph|poem|story|article|summary|letter|about|on)\b", re.I)
 COMPOSE_HINT = ('They want you to write it yourself: at most 250 words, in one "type" step after clicking where it goes, into what is '
                 'open in front (also a Google Docs page in a browser), with \\n between paragraphs.')
 EDITOR_HINT = ('Code goes in one "type" step: the whole file, with \\n and its indentation. It is pasted as it is. To change what is '
-               'in a file: click its text, "press cmd+a", "type" the whole file with the change, "press cmd+s". To show an HTML file of theirs in the browser, once it is '
+               'in a file: "replace", or for a large change click its text, "press cmd+a", "type" the whole file. Then "press cmd+s". To show an HTML file of theirs in the browser, once it is '
                'saved: "open index.html", with its own file name. Asked only to show it, that is the only step: change nothing, and "app" is still this '
                'editor, also when they name the browser.')
 PLACE = re.compile(r"(?:check|open|show|see|look|log|sign|go|get|view|read|find)\b.* (?:on|in|from) (?:my |the )?(\w+)$")  # "check my grades on canvas"
@@ -170,6 +173,7 @@ SLOW = 8  # the most for one that says it is still loading
 OPENING = 0.6  # the most to wait for a window that is still opening; a video never stops
 STEADY = 1.5  # the most to wait for a window to stop moving after a step
 APP = 1  # for a settings page or a draft, whose app may be in front already
+APPEARS = 1.2  # the most to wait for a control the model named before it was there: asking again takes about as long
 SETTLE = 0.35  # an app needs a moment to put the cursor in the new note or search field
 QUEUED = 0.1  # for a key after which the next one goes to the same place: an app takes keys in order
 IN_PLACE = {"cmd+a", "cmd+up", "cmd+down", "cmd+c", "cmd+x", "delete", "tab", *("up", "down", "left", "right")}
@@ -192,6 +196,7 @@ class Plan:
     control: dict | None = field(default=None, compare=False)
     progress: str = field(default="", compare=False)  # evidence to carry between reviews
     refused: str = field(default="", compare=False)  # the step this may not take
+    then: tuple[str, ...] = ()  # steps, as the model wrote them, for what only shows after these: see _later
 
 
 def fits(action, request: str, state: dict | None) -> bool:
@@ -333,6 +338,57 @@ def _spot(what: str, count: int, size: tuple[int, int] = (1000, 1000)) -> list[i
     if len(numbers) != count or not all(0 <= n <= 1000 for n in numbers):
         raise ValueError(what)
     return numbers
+
+
+BY_NAME = re.compile(r"""(click|double|set|switch) ["“'](.+?)["”'](?: (.*))?""", re.S)
+plain = lambda text: " ".join(re.sub(r"[^\w%+&' ]", " ", text.casefold()).split())  # noqa: E731  # how names are compared
+
+
+def _numbered(raw: str, state: dict | None) -> list[str]:
+    """A step with a name or a part of a text in it, as steps with numbers. ValueError when that is not there, or more than once."""
+    items = (state or {"items": []})["items"]
+    if m := BY_NAME.fullmatch(raw.strip()):
+        kind, name, text = m[1], plain(m[2]), m[3] or ""
+        roles = {"set": ("field", "area", "popup", "slider"), "switch": ("checkbox", "radio")}.get(kind)
+        found = [i for i in items if plain(i["name"]) == name and (i["role"] in roles if roles else i["role"] not in ("text", "image"))]
+        if len(found) != 1 or not name:
+            raise ValueError(raw)
+        if kind != "switch":
+            return [f"{kind} {found[0]['n']} {text}".strip()]
+        if text not in ("on", "off") or found[0]["role"] == "radio" and text == "off":
+            raise ValueError(raw)
+        return [f"click {found[0]['n']}"] if found[0]["on"] != (text == "on") else [f"say {found[0]['name']} is {text} already"]
+    if raw.strip().startswith("replace "):
+        n, _, change = raw.strip().removeprefix("replace ").partition(" ")
+        old, arrow, new = change.partition(" => ")
+        i = _item(state, n)
+        if not arrow or not old or i["value"].count(old) != 1 or i["role"] not in ("area", "field") or (
+                len(i["value"]) >= (TEXT if i["role"] == "area" else 120)):  # then the end of it was cut off
+            raise ValueError(raw)
+        text = i["value"].replace(old, new)
+        return [f"set {n} {text}"] if i["role"] == "field" else [f"click {n}", "press cmd+a", f"type {text}"]
+    return [raw]
+
+
+def _later(waiting: tuple[str, ...], here: Path, state: dict | None, asked: Plan) -> Plan | None:
+    """The steps the model gave for what was not there yet, now that it is. None when it is not what the model thought: then it
+    is asked again. Numbers belong to the old screen, places to an old picture, so neither is taken."""
+    steps: tuple = ()
+    for n, raw in enumerate(waiting):
+        kind, _, what = raw.strip().partition(" ")
+        try:
+            if kind not in ("click", "double", "set", "switch", "press", "type", "menu", "say") or (
+                    kind in ("click", "double", "set", "switch") and not BY_NAME.fullmatch(raw.strip())):
+                raise ValueError(raw)
+            if kind == "press" and not steps and what not in ("return", "tab", "escape") and not any(
+                    keys and set(keys.split("+")) == set(what.lower().split("+")) for _, keys in (state or {"menus": []})["menus"]):
+                raise ValueError(raw)  # the app has no such shortcut
+            if kind == "type" and not steps and not any(i["focused"] and i["role"] in ("field", "area") for i in (state or {"items": []})["items"]):
+                raise ValueError(raw)  # nobody knows where that would go
+            steps += tuple(_step(s, state) for s in _numbered(raw, state))
+        except (ValueError, KeyError):
+            return replace(asked, app=here, steps=steps, then=waiting[n:]) if steps else None
+    return replace(asked, app=here, steps=steps, then=())
 
 
 def _step(raw: str, state: dict | None, picture: tuple[int, int] | None = None) -> tuple[str, str]:
@@ -503,16 +559,23 @@ def plan(request: str, here: Path, state: dict | None, chat: Callable[..., str],
         if any(str(raw).strip().partition(" ")[0] in ("wait", "ask") for raw in found["steps"]):
             if len(found["steps"]) != 1 or app != here:
                 return Plan(here, look=True, left=left, refused="ask or wait must be alone in the current app")
-        steps = ()
-        for raw in map(str, found["steps"]):
+        steps, raws = (), [str(s) for s in found["steps"]]
+        flags = {"risky": bool(found.get("risky")), "left": left, "last": found.get("last") is True}
+        if app and app != here and raws and not any(raw.startswith(("open ", "say ", "settings ")) for raw in raws):
+            return Plan(app, again=bool(found.get("again")), then=tuple(raws), **flags)  # checked once its menus are read
+        for n, raw in enumerate(raws):
             # A page of their own is looked up by name, so only once it is saved: before that an older one is found. And a
             # new file's name goes in the save box, which has to be seen: typed blindly it ends as name.html.html.
             if steps and (re.fullmatch(r"open (?![a-z-]+:(?!///)).*\.html?", raw.strip(), re.I)
                           or steps[-1] == ("press", "cmd+s") and raw.startswith("type ")):
                 return Plan(app, steps, again=True, risky=bool(found.get("risky")), left=left)
             try:
-                steps += (_step(raw, state, size),)
+                if n and BY_NAME.fullmatch(raw.strip()):  # it may be on the screen now too, but another one is meant
+                    raise ValueError(raw)
+                steps += tuple(_step(s, state, size) for s in _numbered(raw, state))
             except (ValueError, KeyError):
+                if steps and BY_NAME.fullmatch(raw.strip()):
+                    return Plan(app, steps, again=bool(found.get("again")), then=tuple(raws[n:]), **flags)
                 return Plan(here, look=True, left=left, refused=raw[:200])
         # Clicks and drags in a row stay: each is checked against the picture before it is done.
         row = next((n for n, (kind, _) in enumerate(steps) if kind not in ("at", "drag")), len(steps))
@@ -524,7 +587,7 @@ def plan(request: str, here: Path, state: dict | None, chat: Callable[..., str],
             return Plan(app, steps[:later], again=True, risky=bool(found.get("risky")), left=left)
         if email and app == here and len(steps) > 1 and (
                 steps[0] == ("press", "cmd+n") or steps[0][0] == "menu" and re.search(r" > New (Message|Email)", steps[0][1])):
-            return Plan(app, steps[:1], again=True, left=left)  # then it sees the fields, and fills them by number
+            return Plan(app, steps[:1], again=True, left=left)  # then it sees the fields, and fills them
         return Plan(app, steps, bool(found.get("again")), not steps and not found.get("again"), bool(found.get("risky")), left,
                     found.get("last") is True, progress=str(found.get("progress") or "")[:600])
     except (ValueError, KeyError, TypeError, IndexError):  # not JSON, or a step it may not take
@@ -844,7 +907,26 @@ def _pause(panel, app: Path, step: tuple[str, str], after: tuple[str, str], canc
         time.sleep(SETTLE)
 
 
+def _is_draft(link: str, state: dict | None) -> bool:
+    """Whether the draft of this link is what shows, by its own words. True for any other link."""
+    if not link.startswith(DRAFTS):
+        return True
+    words = [plain(unquote(part.partition("=")[2])) for part in re.split(r"[?&]", link)[1:]]
+    there = [plain(text) for text in ((state or {}).get("title", ""), *(i["value"] for i in (state or {"items": []})["items"]))]
+    return any(w and any(w[:60] in t for t in there) for w in words)
+
+
+def _found(asked: Plan, here: Path, state: dict | None, panel, cancelled) -> tuple[Plan | None, dict | None]:
+    """Its next steps as soon as what they name is there, and the screen they go by. A box may still be sliding in."""
+    end = time.monotonic() + APPEARS
+    while not (now := _later(asked.then, here, state, asked)) and not cancelled() and time.monotonic() < end:
+        time.sleep(0.1)
+        state = panel.read(here, cancelled=cancelled) or None
+    return now, state
+
+
 NAMES = re.compile(r"\s*(?:please )?(?:click|press|tap|hit|push|choose|select)(?: on)? (?:the )?(.+?)[.!]?\s*", re.I)
+OPENS = re.compile(r"\s*(?:please )?(?:open|launch|start|switch to|go to|bring up)(?: up)?(?: the| my)? (\w+(?: \w+)?)(?: app)?\W*", re.I)
 A_KIND = re.compile(r" (button|link|tab|option|menu item)$", re.I)
 WIPES_OUT = re.compile(r"\b(clear|empty|reset|revert|discard|close all)\b", re.I)
 
@@ -854,7 +936,6 @@ def direct(request: str, here: Path, state: dict | None) -> Plan | None:
     than one thing has that name, or when it might be hard to take back."""
     if not state or needs_yes(request) or FINAL.search(request) or WIPES_OUT.search(request) or PARTS.search(request):
         return None
-    plain = lambda text: " ".join(re.sub(r"[^\w%+&' ]", " ", text.casefold()).split())  # noqa: E731
     asked = NAMES.fullmatch(request)
     name = asked[1] if asked else request
     for words in dict.fromkeys((plain(name), plain(A_KIND.sub("", name)))):
@@ -982,6 +1063,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
     strays = 0
     made: list[str] = []
     kept["made"] = made
+    waiting = None  # a plan whose last steps are for what shows now
 
     def done(said="", keep=True):
         # Numbers and places belong to one reading of the screen, so only what names neither is replayed.
@@ -1013,12 +1095,18 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             continue
         turn += 1
         now, picture, asked_at = None, None, time.time()
+        if waiting:
+            now, state = _found(waiting, here, state, panel, cancelled)
+            if not now:
+                log.append(f'"{waiting.then[0]}" is not there, or there are several: go on from what is on the screen')
+            waiting = None
+        queued = bool(now)
         cycle = _cycle(navigation)
         if not cycle:
             blocked = 0
             returned = False
         review = bool(cycle) or len(rounds) >= next_review
-        if (not building and not graph and not did and not paused and task.relation not in ("repeat", "correction")
+        if (not now and not building and not graph and not did and not paused and task.relation not in ("repeat", "correction")
                 and (old := memory.recall(request, front, state))):
             try:
                 now = Plan(here, tuple(_step(s, state) for s in old))
@@ -1219,6 +1307,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             think(f"Opening {now.app.stem}")  # these steps were made without knowing its menus
             carried = _carried(front, state) or carried
             here, front = now.app, now.app.stem
+            waiting = now if now.then else None
             kept["app"] = front
             navigation.clear()
             open_it(str(here))
@@ -1229,6 +1318,9 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             state = panel.read(here, cancelled=cancelled) or None
             log.append(f"opened {front}")
             task.note(log[-1])
+            if not did and not waiting and not pending and not graph and state and (m := OPENS.fullmatch(request)) and get_close_matches(
+                    m[1].lower(), (front.lower(), front.lower().split()[-1]), 1, 0.7):  # that was all they asked for
+                return done(f"Opened {front}", keep=False)
             eyes, seen, ahead, blind = at_once(), b"", b"", at_once()
             looked = looked or eyes
             continue
@@ -1269,7 +1361,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
         if first == "say":
             verified = not cycle or (now.last and now.progress)
             if verified and not now.left and not now.again and (not pending or now.last):
-                return done(what if question or not did else "")
+                return done(what if question or queued or not did else "")
             pending = now.left or pending
             if stalled >= 3:
                 return could_not()
@@ -1307,9 +1399,10 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
         verify = bool(graph or paused or active > ROUNDS or cycle)
         pending = now.left
         opens = next((n for n, (kind, what) in enumerate(now.steps) if kind == "open" and (
-            now.again or what.startswith("spotify:") and PLAY.match(request) or any(later != "say" for later, _ in now.steps[n + 1:]))), None)
+            now.again or now.then or what.startswith("spotify:") and PLAY.match(request) or any(later != "say" for later, _ in now.steps[n + 1:]))), None)
         if opens is not None:  # the page has to open first; then it plans, and asks about, the rest from what is there
-            now = replace(now, steps=now.steps[: opens + 1], again=True)
+            now = replace(now, steps=now.steps[: opens + 1])
+        goal, now = now, replace(now, again=now.again or opens is not None or bool(now.then), last=now.last and not now.then)
         skip = 0
         if picture and quiet and now.steps[0][0] == quiet[0] and _same_target(quiet, now.steps[0]):
             if len(now.steps) > 1:
@@ -1320,7 +1413,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 nudged, seen = True, b""  # nothing was done, so the same picture is no failure
                 log.append("that is clicked already; say it is done, or do something else")
                 continue
-        elif not node_changed and rounds and len(rounds[-1][1]) == len(now.steps) and all(map(_near, rounds[-1][1], now.steps)):  # it wants the same again, so it sees nothing left to do
+        elif not queued and not node_changed and rounds and len(rounds[-1][1]) == len(now.steps) and all(map(_near, rounds[-1][1], now.steps)):  # it wants the same again, so it sees nothing left to do
             if picture:
                 if any(kind in ("type", "open") for kind, _ in now.steps) or repeats == 0 and now.steps[0][0] == "at":
                     # Never twice. A click may be repeated, when it still wants to after this.
@@ -1467,6 +1560,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                     time.sleep(0.05)
                 else:
                     _pause(panel, here, step, now.steps[n], cancelled)
+        else:  # all of them were done
+            waiting = goal if goal.then and now.again else None
         if cancelled():
             break
         if log[-1].endswith("try another way"):
@@ -1507,11 +1602,16 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 web, ahead = target.startswith(("https://", "file://")), b""
                 waits = lambda: web and panel.front() == before and before.stem.lower() not in BROWSERS  # noqa: E731, B023
                 end = time.monotonic() + (3 * PAGE if web else APP)
-                while not cancelled() and time.monotonic() < end and (not web or waits()):
+                while not cancelled() and time.monotonic() < end and (not web and not (waiting and panel.front() != before) or web and waits()):
                     time.sleep(0.05)
                 if waits():  # or it would type the rest into the app from before
                     return Result("cancelled") if cancelled() else Result("failed", "The page did not open", here)
                 here, state = _page_open(panel, state, target, cancelled) if web else look_at(panel, cancelled)
+                while waiting and not _is_draft(target, state) and not cancelled() and time.monotonic() < end + APPEARS:
+                    time.sleep(0.1)  # never into an older draft that is still open
+                    here, state = look_at(panel, cancelled)
+                if not _is_draft(target, state):
+                    waiting = None
                 front = here.stem
                 kept["app"] = front
                 continue

@@ -1636,3 +1636,91 @@ def test_return_waits_for_the_contact_it_is_to_pick(monkeypatch):
     for app in ("Mail", "Notes"):
         recipe._pause(None, APPS[app.lower()], ("type", "Sam"), ("press", "return"), None)
     assert slept == [0.35, 0.1]
+
+
+DRAFT = screen(item(1, "field", "To:"), {**item(2, "field", "Subject:"), "value": "Lunch"}, item(3, "button", "Send"), title="Lunch")
+SAVE_BOX = screen(item(8, "field", "Save As:"), item(9, "button", "Save"), title="Save")
+PANE = screen({**item(4, "checkbox", "Bluetooth"), "on": True}, item(5, "row", "Bluetooth"), title="Bluetooth")
+
+
+def test_controls_that_show_later_are_used_by_name_without_asking_again(work):
+    got, log, _, prompts, _ = work(reply("Notes", "press cmd+s", "set 'Save As:' rain", 'click "Save"'), screens=[SAVE_BOX, screen(title="rain")])
+    assert got.status == "done" and len(prompts) == 1
+    assert log[1:] == [("set", 8, "rain"), ("click", 9, 1)]
+
+
+def test_what_is_not_there_after_all_is_planned_again(work, monkeypatch):
+    monkeypatch.setattr(recipe, "APPEARS", 0)
+    got, log, _, prompts, _ = work(reply("Notes", "press cmd+s", "click 'Keep Both'"), OK, screens=[SAVE_BOX])
+    assert got.status == "done" and log == [("act", "Notes", [[1, 1 << 20]])] and "'Keep Both'\" is not there" in prompts[1]
+
+
+def test_a_name_that_two_have_or_an_old_number_is_never_taken():
+    two = screen(item(1, "button", "Edit"), item(2, "button", "Edit"), item(3, "button", "Send"))
+    asked = Plan(APPS["notes"])
+    for raw in ("click 'Edit'", "click 3", "at 10 10 Send", "open https://google.com", "click ''", "press cmd+j", "type hello"):
+        assert recipe._later((raw,), APPS["notes"], two, asked) is None
+    assert recipe._later(("click 'Send'", "click 3"), APPS["notes"], two, asked) == Plan(APPS["notes"], (("click", "3"),), then=("click 3",))
+
+
+def test_what_is_named_later_still_asks_before_it_sends(work):
+    got, log, asked, *_ = work(reply("Notes", "press cmd+n", "click 'Send'"), yes=False, screens=[DRAFT])
+    assert got.status == "cancelled" and asked == ["Send?"] and log == [CMD_N]
+
+
+def test_the_steps_for_another_app_wait_for_its_menus(work):
+    photos = screen(menus=[("Image > Rotate", "cmd+r")], title="pics")
+    got, log, _, prompts, _ = work(reply("Photos", "press cmd+r"), screens=[photos, {**photos, "title": "rotated"}])
+    assert got.status == "done" and len(prompts) == 1
+    assert log == [("open", "/A/Photos.app"), ("act", "Photos", [[15, 1 << 20]])]
+
+
+def test_a_shortcut_the_other_app_does_not_list_is_not_pressed(work, monkeypatch):
+    monkeypatch.setattr(recipe, "APPEARS", 0)
+    got, log, _, prompts, _ = work(reply("Photos", "press cmd+y"), OK, screens=[screen(title="pics")])
+    assert log == [("open", "/A/Photos.app")] and len(prompts) == 2
+
+
+@pytest.mark.parametrize("wanted, on, log", [("off", True, [("click", 4, 1)]), ("off", False, []), ("on", True, [])])
+def test_a_switch_is_only_pressed_when_it_is_the_other_way(work, monkeypatch, wanted, on, log):
+    monkeypatch.setattr(recipe, "APP", 0)
+    pane = {**PANE, "items": [{**PANE["items"][0], "on": on}, PANE["items"][1]]}
+    got, done, _, prompts, _ = work(reply("Notes", "settings bluetooth", f"switch 'Bluetooth' {wanted}"), screens=[pane, screen(title="after")])
+    assert got.status == "done" and len(prompts) == 1 and done[1:] == log
+    assert log or got.said == f"Bluetooth is {wanted} already"
+
+
+def test_a_name_goes_into_the_new_draft_and_never_into_an_older_one(work, monkeypatch):
+    monkeypatch.setattr(recipe, "APP", 0)
+    monkeypatch.setattr(recipe, "APPEARS", 0.05)
+    monkeypatch.setattr(Panel, "front", lambda self: APPS["notes"])
+    write = reply("Notes", "open mailto:?subject=Lunch&body=Noon", "set 'To:' Sam")
+    got, log, _, prompts, _ = work(write, screens=[DRAFT, screen(title="done")])
+    assert log[1:] == [("set", 1, "Sam")] and len(prompts) == 1
+    old = {**DRAFT, "title": "Rent", "items": [DRAFT["items"][0], {**DRAFT["items"][1], "value": "Rent"}]}
+    got, log, _, prompts, _ = work(write, OK, screens=[old])
+    assert len(log) == 1 and len(prompts) == 2
+
+
+LONG = {**item(1, "area", "Body"), "value": "Milk\nBread and milk\nEggs"}
+
+
+@pytest.mark.parametrize("raw, steps", [
+    ("replace 1 Eggs => Tea", (("click", "1"), ("press", "cmd+a"), ("type", "Milk\nBread and milk\nTea"))),
+    ("replace 1 ilk => x", None),  # there twice
+    ("replace 1 Jam => x", None), ("replace 1 Eggs", None), ("replace 2 a => b", None), ("replace 9 a => b", None),
+])
+def test_a_part_of_a_text_is_replaced(raw, steps):
+    got = plan(raw, state=screen(LONG, item(2, "button", "a")))
+    assert got.steps == (steps or ()) and got.look == (not steps)
+
+
+def test_a_text_whose_end_was_cut_off_is_never_written_back():
+    cut = {**LONG, "value": "Eggs" + "x" * (recipe.TEXT - 4)}
+    assert plan("replace 1 Eggs => Tea", state=screen(cut)).look
+
+
+@pytest.mark.parametrize("request_, calls", [("open photo", 1), ("go to my photos", 1), ("open the trip in photos", 2)])
+def test_only_opening_an_app_needs_no_second_look(work, request_, calls):
+    got, log, _, prompts, _ = work(reply("Photos", again=True), OK, request=request_)
+    assert got.status == "done" and len(prompts) == calls and log == [("open", "/A/Photos.app")]
