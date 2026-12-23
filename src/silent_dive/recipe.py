@@ -54,6 +54,7 @@ Rules:
 - "it", "that", "the page" may be from the earlier requests listed: go on from what is open or was made, do not start again. Questions about those requests are answered from that list.
 - "Too", "another", "also": what was typed last is already there, so first make a new item, or a new line at the end of the text.
 - The day or time of a reminder goes in its own date field, never only in its words. When that field is not listed yet, stop after the title and set "again" to true: you then see it.
+- "The same" for somebody else, after a correction: one message with the corrected words, not both.
 - For a correction change only what they say, and take back what was wrongly done if it is still there (remove that text, switch it back). If a wrong message was sent already, send the right one too.
 - To change part of a text: "replace". To write it anew: click it, "press cmd+a", then "type" all of it. To add at the end: click it, "press cmd+down", then type.
 - After changing a code or web page file that has a name: "press cmd+s". Never save other documents unasked. A page of their own that the browser shows is changed in its file, in the code editor.
@@ -1198,6 +1199,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
     kept["made"] = made
     waiting = None  # a plan whose last steps are for what shows now
     switched: set[tuple[str, str]] = set()  # (app, switch): a second click would undo the first
+    pressed = False  # Return went to a message app: a yes to that message is not a yes to the next one
     brew = None  # the general plan, on its way
     other = ready = None  # the app behind that they may mean, and a plan made for it before it was opened
     elsewhere = False  # it was told to look for the answer in other apps too
@@ -1655,6 +1657,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             seen = b""  # nothing was done, so the same picture is no failure
             log.append(f'"{again["name"]}" was switched already and is now {"on" if again["on"] else "off"}, so it was not clicked again: go on, or say it is done')
             continue
+        if pressed and any(kind in ("type", "set") for kind, _ in now.steps):
+            approved.discard("Press Return")
         # A yes to "Reply ok and send it?" covers the Send button it needs, not a Delete button.
         said = {w.lower() for w in FINAL.findall(request)} if request in approved else set()
         why = [w for w in doubt(now, state, request, pointed) if w not in approved
@@ -1795,6 +1799,10 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 navigation = navigation[-12:]
             else:
                 navigation.clear()
+            if pressed and step[0] in ("type", "set"):
+                approved.discard("Press Return")
+                pressed = False
+            pressed = pressed or step == ("press", "return") and front.lower() in TALKS
             if step[0] == "click" and (item := _item(live, step[1]))["role"] == "checkbox":
                 switched.add((front, item["name"]))
             did.append(words)

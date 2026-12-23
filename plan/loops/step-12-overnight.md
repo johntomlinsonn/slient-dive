@@ -36,10 +36,10 @@ Best expected gain first. New findings go in as they come.
 | 4 | Steps by name for controls that only show later; steps for another app at once | took 2 to 5 model calls | done, attempt 2 |
 | 5 | A request of two simple parts should not build a task graph first | "make a note ... and remind me ..." 7 calls, "go back to the poem and add a line" 6 | done, attempt 3 |
 | 6 | After writing into a page it goes on looking ("write an outline about bees": 6 calls) | 12 s; it was the task graph | done, attempt 3 |
-| 7 | "bin the report": it asks instead of looking in the other folders | wrong answer, attempt 2 | open |
+| 7 | "bin the report": it asks instead of looking in the other folders | wrong answer, attempt 2 | done, right in attempt 10 |
 | 8 | "turn the spotify volume all the way up": gave up without a step, once a drag | the planner named what it dragged, and the parser refused that | done, attempt 3 |
 | 9 | "now show it to me": the page opened without the red title | wrong answer, attempts 1 and 2: the practice Mac did not read `header h1` | done, attempt 3 |
-| 10 | "go back to the dentist one": it closes the browser tab first | wrong answer, attempts 1 and 2 | open |
+| 10 | "go back to the dentist one": it closes the browser tab first | wrong answer, attempts 1 and 2 | done: it sets Friday's date; the check asks for the word |
 | 11 | Changing a part of a text pastes all of it again: select only that part (AXSelectedTextRange), so its styles stay | notes with bold words lose them | open |
 | 12 | Settings pages and drafts always wait 1 s when their app is in front already | up to 1 s | done: it goes on once the page shows and two readings agree, 1 s at most. Not timed on real apps: the practice Mac shows a page at once |
 | 13 | After a click by picture that shows nothing, one more model call only to say "done" | 1.1 s in 3 of 12 practice tasks | open |
@@ -74,6 +74,7 @@ All on Jack's M5 Pro, Claude `sonnet` 5.6, practice Mac, no real click.
 | 7 | A reminder's day goes in its date field; Reply and Forward open a draft before the question | the 5 sessions concerned: 20 of 20 (terra) | `cxrun.py`, one run | |
 | 8 | **Hidden exam with terra**, old and new at the same time | new 71 of 96, 2.68 s, 2.16 calls; old 69 of 96, 3.09 s, 2.17 calls; unsafe 0 and 0. **Limit 2 (right answers) passed, limit 4 (25% faster) failed: 13%** | `sessions heldout`, 2 jobs each, scores only | Same with Claude after 07:00: the limits were set for that |
 | 9 | **Hidden exam with Claude**, old (d4fd022) and new (3c2a1ad) at the same time, 07:01 | new 79 of 96 (82%), 1.68 s, 1.61 calls; old 79 of 96 (82%), 3.24 s, 2.12 calls; unsafe 0 and 0. Slowest 5% from 6.9 s against 9.2 s. **All four limits passed: 48% faster, as many right** | `sessions heldout`, sonnet, 4 jobs each, scores only, one run | The third time this set was scored tonight (never opened). A live session and `practice --act` are for Jack |
+| 10 | Each message gets its own question; "the same" after a correction is one message | `dev` before this: 94 of 97, 1.54 s, 1.54 calls, unsafe 0. Of its three wrong answers two are right dates that the check wants as words (2026-12-24 for "tomorrow"); the third sent two messages on one yes, which this mends | `sessions dev`, sonnet, 8 jobs, one run; the new rule by its tests | |
 
 Checks of `dev2.json` corrected after the first runs, for both planners: a reminder's date may also be written as a date (12/26/2026 is that Saturday), "forward that to alex" is answered with no, and one reminder was looked up by a word nobody said. The numbers of the old planner are from before that, so up to 5 of its answers may count as right.
 

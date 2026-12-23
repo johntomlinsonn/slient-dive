@@ -1974,3 +1974,14 @@ def test_a_forwarded_mail_is_seen_before_the_question(work, monkeypatch):
     draft = screen(item(2, "field", "To:"), item(3, "button", "Send"), menus=(("Message > Forward", "shift+cmd+f"),))
     got, log, asked, *_ = work(reply("Mail", "press shift+cmd+f", "set 'To:' Alex", "click 'Send'", risky=True), state=start, screens=(draft,), yes=False)
     assert got.status == "cancelled" and asked == ["Send?"] and ("set", 2, "Alex") in log and not any(x[0] == "click" for x in log)
+
+
+@pytest.mark.parametrize("rounds", [
+    [["set 2 hi there", "press return", "set 2 sorry", "press return"]],
+    [["set 2 hi there", "press return"], ["set 2 sorry", "press return"]]])
+def test_each_message_gets_its_own_question(work, monkeypatch, rounds):
+    """dev, "and ask samira the same": one yes had covered two messages."""
+    monkeypatch.setitem(APPS, "notes", APPS["messages"])
+    replies = [reply("Messages", *steps, again=n + 1 < len(rounds)) for n, steps in enumerate(rounds)]
+    _, _, asked, *_ = work(*replies, panel=Panel(SENT), state=SENT)
+    assert asked == ["Press Return?", "Press Return?"]
