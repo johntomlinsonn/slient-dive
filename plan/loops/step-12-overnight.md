@@ -49,7 +49,7 @@ Best expected gain first. New findings go in as they come.
 | 17 | Try Codex `gpt-6.1-terra` as the brain, at most 3 at once (Jack's idea). Its 5-hour limit is used up until 05:20 on 2026-12-23 | speed, and tests without Claude's limit | done, attempt 6: as good as sonnet, slower. A full set takes about 20% of its 5-hour limit |
 | 18 | The general plan on and off, several runs each: does it help? It costs one more call a request | not measured | done, attempt 6: no gain on short requests |
 | 19 | A reminder's day goes in its date field, not only in the title | 2 of 7 wrong in `dev2` | done, attempt 7 |
-| 20 | The slowest 5% take 8 to 30 s: find out what they do, on `dev2` | the median hides it | open |
+| 20 | The slowest 5% take 8 to 30 s: mostly web pages. The practice Mac never says that a page has loaded, so each costs the full `PAGE` of 3 s; a real browser does say so. Let `world.py` say it too, with a loading time measured on a real page | the exam makes web requests look slower than they are, for both planners | open, after the hidden exam with Claude |
 | 21 | "call that folder porto instead": it first moves the file again, which the request before had asked | wrong with terra in both runs | open |
 
 ## How to test quickly
