@@ -153,6 +153,10 @@ class Panel:
         answer = self._operate(app, "read", cancelled)
         return json.loads(answer) if answer else {}
 
+    def settle(self, app: Path, seconds: float, writing: bool = False, cancelled: Callable[[], bool] = lambda: False) -> None:
+        """Wait until the last step shows and the app is at rest, this long at most. writing: and the keyboard is in a text."""
+        self._request(cancelled, state="settle", app=str(app), seconds=seconds, n=int(writing))
+
     def menu(self, app: Path, path: str, cancelled: Callable[[], bool] = lambda: False) -> None:
         """Press a menu item, as listed by read."""
         self._operate(app, "menu", cancelled, text=path)
@@ -251,6 +255,8 @@ class Panel:
                 answer = self._answer(cancelled)
             if not answer:
                 self._late += 1
+                with contextlib.suppress(OSError):
+                    self._send(state="drop")  # or it would still press the keys once the app comes to the front
             return answer
 
     def _forget(self) -> None:

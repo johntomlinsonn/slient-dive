@@ -210,7 +210,7 @@ def run(sessions: list[dict], chat, new_memory, jobs: int = 4, doer=None) -> lis
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("set", nargs="?", default="dev", choices=["dev", "heldout"])
+    ap.add_argument("set", nargs="?", default="dev", choices=["dev", "dev2", "heldout"])
     ap.add_argument("--brain")
     ap.add_argument("--model")
     ap.add_argument("--no-memory", action="store_true")

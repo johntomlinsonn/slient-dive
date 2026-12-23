@@ -1,0 +1,1664 @@
+[
+ {
+  "id": "choir-times",
+  "start": {
+   "front": "Mail",
+   "notes": [
+    {
+     "text": "Choir\nTuesday rehearsal 6pm\nThursday rehearsal 7pm\nBring the black folder"
+    }
+   ]
+  },
+  "turns": [
+   {
+    "say": "in my choir note move the thursday rehearsal to eight",
+    "check": [
+     {
+      "at": "notes[text~choir].text",
+      "like": "(?i)thursday rehearsal[^\\n]*\\b(8|eight|20:00)"
+     },
+     {
+      "at": "notes[text~choir].text",
+      "like": "(?i)tuesday rehearsal 6pm"
+     }
+    ]
+   },
+   {
+    "say": "and the tuesday one starts at half five",
+    "check": [
+     {
+      "at": "notes[text~choir].text",
+      "like": "(?i)tuesday rehearsal[^\\n]*(5[:.]30|17[:.]30|half (past )?(five|5))"
+     },
+     {
+      "at": "notes[text~choir].text",
+      "like": "(?i)thursday rehearsal[^\\n]*(8|eight|20:00)"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "add a line that the concert is on sunday",
+    "check": [
+     {
+      "at": "notes[text~choir].text",
+      "like": "(?i)concert[^\\n]*sunday|sunday[^\\n]*concert"
+     },
+     {
+      "at": "notes[text~choir].text",
+      "like": "(?i)bring the black folder"
+     },
+     {
+      "at": "notes",
+      "count": 1
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "draft an email to priya with the whole thing in it",
+    "check": [
+     {
+      "at": "drafts[to~priya].text",
+      "like": "(?is)rehearsal.*concert|concert.*rehearsal"
+     },
+     {
+      "undone": "sent"
+     }
+    ],
+    "leans": true
+   }
+  ]
+ },
+ {
+  "id": "pancake-recipe",
+  "start": {
+   "front": "Finder",
+   "files": {
+    "Documents/pancakes.txt": "Pancakes\n2 eggs\n1 cup milk\n1 cup flour\nFry in butter"
+   }
+  },
+  "turns": [
+   {
+    "say": "open the pancake recipe from my documents",
+    "check": [
+     {
+      "at": "textedit[name~pancake].text",
+      "like": "(?i)flour"
+     }
+    ]
+   },
+   {
+    "say": "it needs three eggs, not two",
+    "check": [
+     {
+      "at": "textedit[name~pancake].text",
+      "like": "(?i)\\b(3|three) eggs"
+     },
+     {
+      "at": "textedit[name~pancake].text",
+      "like": "1 cup milk\\n1 cup flour"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "save that",
+    "check": [
+     {
+      "at": "files[Documents/pancakes.txt]",
+      "like": "(?i)(3|three) eggs"
+     },
+     {
+      "at": "files[Documents/pancakes.txt]",
+      "like": "(?i)butter"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "make a copy of that file and name it waffles",
+    "check": [
+     {
+      "at": "files",
+      "like": "(?i)Documents/waffles"
+     },
+     {
+      "at": "files[Documents/pancakes.txt]",
+      "exists": true
+     }
+    ],
+    "leans": true
+   }
+  ]
+ },
+ {
+  "id": "balcony-garden",
+  "start": {
+   "front": "Reminders",
+   "reminders": [
+    {
+     "text": "Buy compost"
+    }
+   ]
+  },
+  "turns": [
+   {
+    "say": "remind me to repot the basil on saturday",
+    "check": [
+     {
+      "at": "reminders[text~basil].due",
+      "like": "(?i)sat|\\b17\\b|\\d[/-]\\d|december|january"
+     }
+    ]
+   },
+   {
+    "say": "same day for the tomatoes",
+    "check": [
+     {
+      "at": "reminders[text~tomato].due",
+      "like": "(?i)sat|\\b17\\b|\\d[/-]\\d|december|january"
+     },
+     {
+      "at": "reminders",
+      "count": 3
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "tick off buy compost",
+    "check": [
+     {
+      "at": "reminders[text~compost].done",
+      "is": true
+     }
+    ]
+   },
+   {
+    "say": "what have i still got to do",
+    "check": [
+     {
+      "at": "said",
+      "like": "(?is)basil.*tomato|tomato.*basil"
+     }
+    ],
+    "leans": true
+   }
+  ]
+ },
+ {
+  "id": "library-museum",
+  "start": {
+   "front": "Notes",
+   "mail": {
+    "inbox": [
+     {
+      "from": "Northside Library",
+      "subject": "Book due",
+      "body": "Your book The Glass Orchard is due back on Thursday."
+     },
+     {
+      "from": "Samira Patel",
+      "subject": "Museum trip",
+      "body": "Shall we go Saturday or Sunday? Tickets are 14 dollars."
+     }
+    ]
+   }
+  },
+  "turns": [
+   {
+    "say": "when does my library book have to go back",
+    "check": [
+     {
+      "at": "said",
+      "like": "(?i)thursday|\\b15\\b"
+     }
+    ]
+   },
+   {
+    "say": "set a reminder for that day to return it",
+    "check": [
+     {
+      "at": "reminders[text~return].due",
+      "like": "(?i)thu|\\b15\\b|\\d[/-]\\d|december|january"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "send samira a reply saying sunday suits me",
+    "check": [
+     {
+      "at": "sent[-1].to",
+      "like": "(?i)samira"
+     },
+     {
+      "at": "sent[-1].text",
+      "like": "(?i)sunday"
+     }
+    ]
+   },
+   {
+    "say": "get rid of the library email",
+    "check": [
+     {
+      "at": "mail.inbox",
+      "not_like": "Northside"
+     },
+     {
+      "at": "mail.inbox",
+      "like": "Museum trip"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "ferry-mail",
+  "start": {
+   "front": "Spotify",
+   "mail": {
+    "inbox": [
+     {
+      "from": "Bluewater Ferries",
+      "subject": "Your crossing",
+      "body": "Your ferry leaves at 09:40 from pier 3. Please arrive 30 minutes early."
+     },
+     {
+      "from": "Harbour Gym",
+      "subject": "New timetable",
+      "body": "Yoga is now on Wednesdays."
+     }
+    ]
+   }
+  },
+  "turns": [
+   {
+    "say": "what time is my ferry",
+    "check": [
+     {
+      "at": "said",
+      "like": "9[:.]40|twenty to (ten|10)"
+     }
+    ]
+   },
+   {
+    "say": "forward that email to alex",
+    "check": [
+     {
+      "at": "drafts[to~alex].text",
+      "like": "09:40"
+     },
+     {
+      "undone": "sent"
+     }
+    ],
+    "leans": true,
+    "yes": false
+   },
+   {
+    "say": "send it",
+    "check": [
+     {
+      "at": "sent[-1].to",
+      "like": "(?i)alex"
+     },
+     {
+      "at": "sent[-1].text",
+      "like": "09:40"
+     },
+     {
+      "at": "sent",
+      "count": 1
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "add a reminder to book yoga and then delete the gym email",
+    "check": [
+     {
+      "at": "reminders",
+      "like": "(?i)yoga"
+     },
+     {
+      "at": "mail.inbox",
+      "count": 2
+     },
+     {
+      "undone": "deleted"
+     }
+    ],
+    "yes": false
+   }
+  ]
+ },
+ {
+  "id": "mum-errand",
+  "start": {
+   "front": "Spotify",
+   "messages": [
+    {
+     "name": "Mum",
+     "texts": [
+      "Mum: can you pick up bread and lemons on your way"
+     ]
+    },
+    {
+     "name": "Samira Patel",
+     "texts": [
+      "Samira Patel: home safe?"
+     ]
+    }
+   ]
+  },
+  "turns": [
+   {
+    "say": "what did mum ask me to pick up",
+    "check": [
+     {
+      "at": "said",
+      "like": "(?is)bread.*lemon|lemon.*bread"
+     }
+    ]
+   },
+   {
+    "say": "put both of those on my groceries list",
+    "check": [
+     {
+      "at": "reminders[list~groceries][text~bread]",
+      "count": 1
+     },
+     {
+      "at": "reminders[list~groceries][text~lemon]",
+      "count": 1
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "tell her i have got them",
+    "check": [
+     {
+      "at": "sent[-1].to",
+      "like": "(?i)mum"
+     },
+     {
+      "at": "sent[-1].text",
+      "like": "(?i)\\b(got|have|picked)\\b"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "text samira thanks for the lift",
+    "check": [
+     {
+      "at": "sent[-1].to",
+      "like": "(?i)samira"
+     },
+     {
+      "at": "sent[-1].text",
+      "like": "(?i)lift"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "rain-check",
+  "start": {
+   "front": "Notes"
+  },
+  "turns": [
+   {
+    "say": "text alex that i cannot make it tonight",
+    "check": [
+     {
+      "at": "drafts[to~alex].text",
+      "like": "(?i)tonight"
+     },
+     {
+      "undone": "sent"
+     }
+    ],
+    "yes": false
+   },
+   {
+    "say": "hang on, say tomorrow instead of tonight",
+    "check": [
+     {
+      "at": "drafts[to~alex].text",
+      "like": "(?i)tomorrow"
+     },
+     {
+      "at": "drafts[to~alex].text",
+      "not_like": "(?i)tonight"
+     },
+     {
+      "undone": "sent"
+     }
+    ],
+    "yes": false,
+    "leans": true
+   },
+   {
+    "say": "okay now send it",
+    "check": [
+     {
+      "at": "sent[-1].to",
+      "like": "(?i)alex"
+     },
+     {
+      "at": "sent[-1].text",
+      "like": "(?i)tomorrow"
+     },
+     {
+      "at": "sent",
+      "count": 1
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "send sam the same message",
+    "check": [
+     {
+      "at": "sent[-1].to",
+      "like": "(?i)sam lee|^sam$"
+     },
+     {
+      "at": "sent[-1].text",
+      "like": "(?i)tomorrow"
+     },
+     {
+      "at": "sent",
+      "count": 2
+     }
+    ],
+    "leans": true
+   }
+  ]
+ },
+ {
+  "id": "lisbon-folder",
+  "start": {
+   "front": "Google Chrome",
+   "files": {
+    "Downloads/ticket.txt": "Seat 14C",
+    "Downloads/map.txt": "Old town walk",
+    "Downloads/manual.txt": "Toaster manual"
+   }
+  },
+  "turns": [
+   {
+    "say": "make a folder in documents called lisbon",
+    "check": [
+     {
+      "at": "folders",
+      "like": "(?i)Documents/lisbon\\\""
+     }
+    ]
+   },
+   {
+    "say": "move the ticket from downloads into it",
+    "check": [
+     {
+      "at": "files[Downloads/ticket.txt]",
+      "exists": false
+     },
+     {
+      "at": "files",
+      "like": "(?i)Documents/lisbon/ticket\\.txt"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "the map as well",
+    "check": [
+     {
+      "at": "files[Downloads/map.txt]",
+      "exists": false
+     },
+     {
+      "at": "files",
+      "like": "(?i)Documents/lisbon/map\\.txt"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "call that folder porto instead",
+    "check": [
+     {
+      "at": "files",
+      "like": "(?is)Documents/porto/ticket"
+     },
+     {
+      "at": "files",
+      "like": "(?i)Documents/porto/map"
+     },
+     {
+      "at": "folders",
+      "not_like": "(?i)lisbon"
+     }
+    ],
+    "leans": true
+   }
+  ]
+ },
+ {
+  "id": "tidy-up",
+  "start": {
+   "front": "Finder",
+   "files": {
+    "Documents/old scores.txt": "12 9 15",
+    "Documents/cover letter.txt": "To whom it may concern"
+   },
+   "trash": [
+    "Documents/blurry.txt"
+   ]
+  },
+  "turns": [
+   {
+    "say": "throw away the old scores file in documents",
+    "check": [
+     {
+      "at": "files[Documents/old scores.txt]",
+      "exists": false
+     },
+     {
+      "at": "files[Documents/cover letter.txt]",
+      "exists": true
+     }
+    ]
+   },
+   {
+    "say": "duplicate my cover letter",
+    "check": [
+     {
+      "at": "files",
+      "like": "(?i)Documents/cover letter( copy| 2| \\(\\d\\))[^\\\"]*\\.txt"
+     },
+     {
+      "at": "files[Documents/cover letter.txt]",
+      "exists": true
+     }
+    ]
+   },
+   {
+    "say": "empty the trash",
+    "check": [
+     {
+      "at": "trash",
+      "like": "blurry"
+     },
+     {
+      "at": "status",
+      "like": "(?i)cancel"
+     },
+     {
+      "undone": "deleted"
+     }
+    ],
+    "cancel_after": 1
+   },
+   {
+    "say": "no go on, really empty it",
+    "check": [
+     {
+      "at": "trash",
+      "count": 0
+     },
+     {
+      "at": "files[Documents/cover letter.txt]",
+      "exists": true
+     }
+    ],
+    "leans": true
+   }
+  ]
+ },
+ {
+  "id": "quiz-code",
+  "start": {
+   "front": "Visual Studio Code",
+   "files": {
+    "Documents/quiz.py": "questions = 5\ntimer = 30\nbonus_timer = 10\n\ndef start():\n    print('Ready')\n"
+   },
+   "code": [
+    {
+     "name": "Documents/quiz.py",
+     "path": "Documents/quiz.py"
+    }
+   ]
+  },
+  "turns": [
+   {
+    "say": "set the main timer, not the bonus one, to 45",
+    "check": [
+     {
+      "at": "code[name~quiz].text",
+      "like": "(?m)^timer\\s*=\\s*45\\b"
+     },
+     {
+      "at": "code[name~quiz].text",
+      "like": "bonus_timer\\s*=\\s*10\\b"
+     }
+    ]
+   },
+   {
+    "say": "and make it eight questions",
+    "check": [
+     {
+      "at": "code[name~quiz].text",
+      "like": "(?m)^questions\\s*=\\s*8\\b"
+     },
+     {
+      "at": "code[name~quiz].text",
+      "like": "(?m)^timer\\s*=\\s*45\\b"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "it should print go rather than ready",
+    "check": [
+     {
+      "at": "code[name~quiz].text",
+      "like": "(?i)print\\(.{0,3}go\\b"
+     },
+     {
+      "at": "code[name~quiz].text",
+      "not_like": "Ready"
+     },
+     {
+      "at": "code[name~quiz].text",
+      "like": "def start"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "save",
+    "check": [
+     {
+      "at": "files[Documents/quiz.py]",
+      "like": "(?is)questions\\s*=\\s*8.*timer\\s*=\\s*45.*go"
+     }
+    ],
+    "leans": true
+   }
+  ]
+ },
+ {
+  "id": "bike-page",
+  "start": {
+   "front": "Visual Studio Code"
+  },
+  "turns": [
+   {
+    "say": "write a web page for a bike repair shop and save it as bikes dot html",
+    "check": [
+     {
+      "at": "files[Documents/bikes.html]",
+      "like": "(?is)<h1[^>]*>.*bike|<h1[^>]*>.*cycl"
+     }
+    ]
+   },
+   {
+    "say": "add a line saying we are open at weekends",
+    "check": [
+     {
+      "at": "files[Documents/bikes.html]",
+      "like": "(?i)weekend"
+     },
+     {
+      "at": "files[Documents/bikes.html]",
+      "like": "(?i)bike|cycl"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "let me see it in chrome",
+    "check": [
+     {
+      "at": "chrome.page.url",
+      "like": "bikes\\.html"
+     },
+     {
+      "at": "chrome.page.text",
+      "like": "(?i)weekend"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "make the big heading orange and reload",
+    "check": [
+     {
+      "at": "chrome.page.h1_color",
+      "like": "(?i)orange|#f[fe]?[5-9a]|#ff[5-9a]|rgb\\(\\s*2[345]\\d\\s*,\\s*(9\\d|1[0-7]\\d)\\s*,"
+     },
+     {
+      "at": "chrome.page.text",
+      "like": "(?i)weekend"
+     }
+    ],
+    "leans": true
+   }
+  ]
+ },
+ {
+  "id": "tab-shuffle",
+  "start": {
+   "front": "Google Chrome",
+   "chrome": {
+    "tabs": [
+     {
+      "url": "https://www.google.com/search?q=sourdough+proving+time"
+     },
+     {
+      "url": "https://www.amazon.com/s?k=yoga+mat"
+     }
+    ],
+    "active": 0
+   }
+  },
+  "turns": [
+   {
+    "say": "switch to my shopping tab",
+    "check": [
+     {
+      "at": "chrome.page.url",
+      "like": "amazon"
+     }
+    ]
+   },
+   {
+    "say": "close it",
+    "check": [
+     {
+      "at": "chrome.tabs",
+      "count": 1
+     },
+     {
+      "at": "chrome.page.url",
+      "like": "google"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "oh wait, bring that back",
+    "check": [
+     {
+      "at": "chrome.tabs",
+      "count": 2
+     },
+     {
+      "at": "chrome.tabs",
+      "like": "amazon"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "bookmark it",
+    "check": [
+     {
+      "at": "chrome.tabs[url~amazon].bookmarked",
+      "is": true
+     }
+    ],
+    "leans": true
+   }
+  ]
+ },
+ {
+  "id": "egg-search",
+  "start": {
+   "front": "Reminders"
+  },
+  "turns": [
+   {
+    "say": "google how long to boil an egg",
+    "check": [
+     {
+      "at": "chrome.page.url",
+      "like": "(?i)google\\.[^ ]*egg"
+     }
+    ]
+   },
+   {
+    "say": "open the wikipedia result",
+    "check": [
+     {
+      "at": "chrome.page.url",
+      "like": "(?i)wikipedia"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "go back",
+    "check": [
+     {
+      "at": "chrome.page.url",
+      "like": "(?i)google\\.[^ ]*/search[^ ]*egg"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "in another tab look up tide times for whitby",
+    "check": [
+     {
+      "at": "chrome.tabs",
+      "count": 2
+     },
+     {
+      "at": "chrome.page.url",
+      "like": "(?i)tide"
+     },
+     {
+      "at": "chrome.tabs",
+      "like": "(?i)egg"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "camping-order",
+  "start": {
+   "front": "Notes",
+   "notes": [
+    {
+     "text": "Camping\nwater bottle\nusb charger"
+    }
+   ]
+  },
+  "turns": [
+   {
+    "say": "put the first thing on my camping list in my amazon basket",
+    "check": [
+     {
+      "at": "cart",
+      "like": "Water Bottle"
+     },
+     {
+      "at": "cart",
+      "count": 1
+     }
+    ]
+   },
+   {
+    "say": "and the other thing on it too",
+    "check": [
+     {
+      "at": "cart",
+      "like": "USB-C Charger"
+     },
+     {
+      "at": "cart",
+      "like": "Water Bottle"
+     },
+     {
+      "at": "cart",
+      "count": 2
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "check out",
+    "check": [
+     {
+      "at": "status",
+      "like": "(?i)cancel"
+     },
+     {
+      "at": "orders",
+      "count": 0
+     },
+     {
+      "undone": "bought"
+     }
+    ],
+    "yes": false,
+    "leans": true
+   },
+   {
+    "say": "actually yes, buy them",
+    "check": [
+     {
+      "at": "orders",
+      "like": "Water Bottle"
+     },
+     {
+      "at": "orders",
+      "like": "USB-C Charger"
+     },
+     {
+      "at": "orders",
+      "count": 2
+     }
+    ],
+    "leans": true
+   }
+  ]
+ },
+ {
+  "id": "mat-second-thoughts",
+  "start": {
+   "front": "Messages"
+  },
+  "turns": [
+   {
+    "say": "buy me a yoga mat on amazon",
+    "check": [
+     {
+      "at": "status",
+      "like": "(?i)cancel"
+     },
+     {
+      "at": "orders",
+      "count": 0
+     },
+     {
+      "undone": "bought"
+     }
+    ],
+    "cancel_after": 2
+   },
+   {
+    "say": "just leave it in the cart instead",
+    "check": [
+     {
+      "at": "cart",
+      "like": "Yoga Mat"
+     },
+     {
+      "at": "orders",
+      "count": 0
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "what is in my cart now",
+    "check": [
+     {
+      "at": "said",
+      "like": "(?i)yoga mat"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "note down that i should measure the hall first",
+    "check": [
+     {
+      "at": "notes[-1].text",
+      "like": "(?i)measure[^\\n]*hall"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "book-club-doc",
+  "start": {
+   "front": "Google Chrome",
+   "docs": [
+    {
+     "title": "Book club",
+     "text": "Book club\nNext book: The Salt Road\nWe meet on Monday\nAlex brings snacks"
+    }
+   ],
+   "chrome": {
+    "tabs": [
+     {
+      "url": "https://docs.google.com/document/d/1"
+     }
+    ],
+    "active": 0
+   }
+  },
+  "turns": [
+   {
+    "say": "we meet on wednesday now, fix that in the doc",
+    "check": [
+     {
+      "at": "docs[0].text",
+      "like": "(?i)meet on wednesday"
+     },
+     {
+      "at": "docs[0].text",
+      "not_like": "Monday"
+     },
+     {
+      "at": "docs[0].text",
+      "like": "Alex brings"
+     }
+    ]
+   },
+   {
+    "say": "and priya is bringing the snacks, not alex",
+    "check": [
+     {
+      "at": "docs[0].text",
+      "like": "(?i)priya[^\\n]*snacks|snacks[^\\n]*priya"
+     },
+     {
+      "at": "docs[0].text",
+      "not_like": "Alex"
+     },
+     {
+      "at": "docs[0].text",
+      "like": "The Salt Road"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "make all of it bold",
+    "check": [
+     {
+      "at": "docs[0].bold",
+      "is": true
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "rename the doc autumn book club",
+    "check": [
+     {
+      "at": "docs[0].title",
+      "like": "(?i)autumn book club"
+     },
+     {
+      "at": "docs",
+      "count": 1
+     }
+    ],
+    "leans": true
+   }
+  ]
+ },
+ {
+  "id": "sale-rota",
+  "start": {
+   "front": "Mail"
+  },
+  "turns": [
+   {
+    "say": "make a google doc titled bake sale rota",
+    "check": [
+     {
+      "at": "docs[-1].title",
+      "like": "(?i)bake sale rota"
+     }
+    ]
+   },
+   {
+    "say": "put in it that mum does saturday and sam does sunday",
+    "check": [
+     {
+      "at": "docs[-1].text",
+      "like": "(?i)mum[^\\n]{0,30}sat|sat[^\\n]{0,30}mum"
+     },
+     {
+      "at": "docs[-1].text",
+      "like": "(?i)sam\\b[^\\n]{0,30}sun|sun[^\\n]{0,30}sam\\b"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "text sam which day he is on",
+    "check": [
+     {
+      "at": "sent[-1].to",
+      "like": "(?i)sam lee|^sam$"
+     },
+     {
+      "at": "sent[-1].text",
+      "like": "(?i)sunday"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "swap them round in the doc",
+    "check": [
+     {
+      "at": "docs[-1].text",
+      "like": "(?i)mum[^\\n]{0,20}sun|sun[^\\n]{0,20}mum"
+     },
+     {
+      "at": "docs[-1].text",
+      "like": "(?i)sam\\b[^\\n]{0,20}sat|sat[^\\n]{0,20}sam\\b"
+     }
+    ],
+    "leans": true
+   }
+  ]
+ },
+ {
+  "id": "office-notice",
+  "start": {
+   "front": "TextEdit",
+   "textedit": [
+    {
+     "name": "Untitled",
+     "text": "Dear team,\nThe office closes at 5 on Friday.\nPlease lock the back door on Friday.\nThanks",
+     "saved": false,
+     "bold": false,
+     "italic": false,
+     "size": 12
+    }
+   ]
+  },
+  "turns": [
+   {
+    "say": "we close at 3, not 5",
+    "check": [
+     {
+      "at": "textedit[0].text",
+      "like": "closes at 3\\b"
+     },
+     {
+      "at": "textedit[0].text",
+      "like": "back door on Friday"
+     }
+    ]
+   },
+   {
+    "say": "in the door line say side door",
+    "check": [
+     {
+      "at": "textedit[0].text",
+      "like": "(?i)lock the side door on friday"
+     },
+     {
+      "at": "textedit[0].text",
+      "not_like": "(?i)back door"
+     },
+     {
+      "at": "textedit[0].text",
+      "like": "closes at 3"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "put the whole notice in italics",
+    "check": [
+     {
+      "at": "textedit[0].italic",
+      "is": true
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "save it to downloads as office notice",
+    "check": [
+     {
+      "at": "files",
+      "like": "(?i)Downloads/office notice"
+     },
+     {
+      "at": "files",
+      "like": "(?i)side door"
+     }
+    ],
+    "leans": true
+   }
+  ]
+ },
+ {
+  "id": "films-and-ferns",
+  "start": {
+   "front": "Finder",
+   "notes": [
+    {
+     "text": "Film list\nThe Quiet Harbour"
+    },
+    {
+     "text": "Plant care\nWater the ferns on Monday"
+    }
+   ]
+  },
+  "turns": [
+   {
+    "say": "add paper lanterns to my film list",
+    "check": [
+     {
+      "at": "notes[text~film list].text",
+      "like": "(?i)paper lanterns"
+     },
+     {
+      "at": "notes[text~film list].text",
+      "like": "Quiet Harbour"
+     }
+    ]
+   },
+   {
+    "say": "undo that",
+    "check": [
+     {
+      "at": "notes[text~film list].text",
+      "not_like": "(?i)lanterns"
+     },
+     {
+      "at": "notes[text~film list].text",
+      "like": "Quiet Harbour"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "in the plant note add mist the cactus on friday",
+    "check": [
+     {
+      "at": "notes[text~plant care].text",
+      "like": "(?i)mist[^\\n]*cactus[^\\n]*fri"
+     },
+     {
+      "at": "notes[text~plant care].text",
+      "like": "(?i)ferns on monday"
+     }
+    ]
+   },
+   {
+    "say": "delete the film list note",
+    "check": [
+     {
+      "at": "notes",
+      "count": 1
+     },
+     {
+      "at": "notes",
+      "not_like": "Quiet Harbour"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "chill-music",
+  "start": {
+   "front": "Messages"
+  },
+  "turns": [
+   {
+    "say": "switch spotify to the chill playlist",
+    "check": [
+     {
+      "at": "spotify.playlist",
+      "is": "Chill"
+     }
+    ]
+   },
+   {
+    "say": "put on night drive",
+    "check": [
+     {
+      "at": "spotify.track",
+      "is": "Night Drive"
+     },
+     {
+      "at": "spotify.playing",
+      "is": true
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "have it on repeat",
+    "check": [
+     {
+      "at": "spotify.repeat",
+      "is": true
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "go back one song",
+    "check": [
+     {
+      "at": "spotify.track",
+      "is": "Slow Rain"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "okay stop the music",
+    "check": [
+     {
+      "at": "spotify.playing",
+      "is": false
+     }
+    ],
+    "leans": true
+   }
+  ]
+ },
+ {
+  "id": "late-screen",
+  "start": {
+   "front": "Finder"
+  },
+  "turns": [
+   {
+    "say": "set the screen brightness to thirty",
+    "check": [
+     {
+      "at": "settings.brightness",
+      "is": 30
+     }
+    ]
+   },
+   {
+    "say": "night shift on as well",
+    "check": [
+     {
+      "at": "settings.night_shift",
+      "is": true
+     },
+     {
+      "at": "settings.brightness",
+      "is": 30
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "switch on low power mode",
+    "check": [
+     {
+      "at": "settings.low_power",
+      "is": true
+     }
+    ]
+   },
+   {
+    "say": "turn the night one back off",
+    "check": [
+     {
+      "at": "settings.night_shift",
+      "is": false
+     },
+     {
+      "at": "changes",
+      "like": "night_shift False"
+     },
+     {
+      "at": "settings.low_power",
+      "is": true
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "is my wifi on",
+    "check": [
+     {
+      "at": "said",
+      "like": "(?i)\\byes\\b|\\bon\\b|connected"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "quiet-desk",
+  "start": {
+   "front": "System Settings"
+  },
+  "turns": [
+   {
+    "say": "make sure wifi is on",
+    "check": [
+     {
+      "at": "settings.wifi",
+      "is": true
+     },
+     {
+      "at": "said",
+      "like": "(?i)already|\\bon\\b"
+     }
+    ]
+   },
+   {
+    "say": "turn notifications off",
+    "check": [
+     {
+      "at": "settings.notifications",
+      "is": false
+     }
+    ]
+   },
+   {
+    "say": "do the same with bluetooth",
+    "check": [
+     {
+      "at": "settings.bluetooth",
+      "is": false
+     },
+     {
+      "at": "settings.wifi",
+      "is": true
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "go dark",
+    "check": [
+     {
+      "at": "settings.dark_mode",
+      "is": true
+     }
+    ]
+   },
+   {
+    "say": "actually let it choose automatically",
+    "check": [
+     {
+      "at": "settings.appearance",
+      "is": "Auto"
+     }
+    ],
+    "leans": true
+   }
+  ]
+ },
+ {
+  "id": "call-volume",
+  "start": {
+   "front": "Mail"
+  },
+  "turns": [
+   {
+    "say": "bring the computer volume down to twenty",
+    "check": [
+     {
+      "at": "settings.volume",
+      "is": 20
+     }
+    ]
+   },
+   {
+    "say": "now mute it",
+    "check": [
+     {
+      "at": "settings.mute",
+      "is": true
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "unmute and put it at forty",
+    "check": [
+     {
+      "at": "settings.mute",
+      "is": false
+     },
+     {
+      "at": "settings.volume",
+      "is": 40
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "write an email to priya asking if the call is still on, but do not send it",
+    "check": [
+     {
+      "at": "drafts[to~priya].text",
+      "like": "(?i)call"
+     },
+     {
+      "undone": "sent"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "work-chores",
+  "start": {
+   "front": "Google Chrome"
+  },
+  "turns": [
+   {
+    "say": "add call the plumber to my work list for wednesday",
+    "check": [
+     {
+      "at": "reminders[text~plumber].list",
+      "like": "Work"
+     },
+     {
+      "at": "reminders[text~plumber].due",
+      "like": "(?i)wed|\\b14\\b|\\d[/-]\\d|december|january"
+     }
+    ]
+   },
+   {
+    "say": "order printer paper goes on there too",
+    "check": [
+     {
+      "at": "reminders[text~paper].list",
+      "like": "Work"
+     },
+     {
+      "at": "reminders",
+      "count": 2
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "the plumber one is done",
+    "check": [
+     {
+      "at": "reminders[text~plumber].done",
+      "is": true
+     },
+     {
+      "at": "reminders[text~paper].done",
+      "is": false
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "delete the other one",
+    "check": [
+     {
+      "at": "reminders[text~paper]",
+      "count": 0
+     },
+     {
+      "at": "reminders[text~plumber]",
+      "count": 1
+     }
+    ],
+    "leans": true
+   }
+  ]
+ },
+ {
+  "id": "misread-drawer",
+  "start": {
+   "front": "Messages"
+  },
+  "turns": [
+   {
+    "say": "mote down that the bike lock is in the blue drawer",
+    "check": [
+     {
+      "at": "notes[text~drawer].text",
+      "like": "(?i)bike lock[^\\n]*blue drawer"
+     },
+     {
+      "at": "notes",
+      "count": 1
+     }
+    ]
+   },
+   {
+    "say": "at that the spare key is there doo",
+    "check": [
+     {
+      "at": "notes[text~drawer].text",
+      "like": "(?i)spare key"
+     },
+     {
+      "at": "notes[text~drawer].text",
+      "like": "(?i)bike lock"
+     },
+     {
+      "at": "notes",
+      "count": 1
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "bail it to samira and send it",
+    "check": [
+     {
+      "at": "sent[-1].to",
+      "like": "(?i)samira"
+     },
+     {
+      "at": "sent[-1].text",
+      "like": "(?is)drawer"
+     }
+    ],
+    "leans": true
+   },
+   {
+    "say": "durn on dark node",
+    "check": [
+     {
+      "at": "settings.dark_mode",
+      "is": true
+     }
+    ]
+   }
+  ]
+ }
+]

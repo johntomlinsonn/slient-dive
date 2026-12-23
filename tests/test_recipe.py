@@ -236,6 +236,9 @@ class Panel:
     def click(self, app, n, count=1, cancelled=None):
         self.log.append(("click", n, count))
 
+    def settle(self, app, seconds, writing=False, cancelled=None):
+        recipe.time.sleep(seconds)  # as an app that shows nothing
+
 
 class Memory:
     """Stands in for memory.Memory: replays what `known` holds for a request."""
@@ -1568,3 +1571,489 @@ def test_task_graph_retry_can_switch_branches_and_clears_correction_after_recove
     assert g.current == 4 and "Check 4 failed" in g.correction
     assert g.check({"check": "pass", "node": 4, "evidence": "Fallback verified"})
     assert g.correction == "" and g.last_evidence == "Fallback verified"
+
+
+NAMED_ONES = screen(item(1, "button", "Export"), item(2, "tab", "Billing"), item(3, "button", "Delete"), item(4, "row", "Pelican"),
+                    item(5, "button", "Edit"), item(6, "button", "Edit"), item(7, "checkbox", "Remember me"), item(8, "button", "Next…"),
+                    menus=(("View > Zoom In", "cmd++"), ("File > New Folder", ""), ("File > Close All", ""), ("Edit > Undo", "cmd+z"),
+                           ("File > Export", "")))
+
+
+@pytest.mark.parametrize("request_, step", [
+    ("click the billing tab", ("click", "2")), ("Press Billing.", ("click", "2")), ("click next", ("click", "8")),
+    ("zoom in", ("menu", "View > Zoom In")), ("choose new folder", ("menu", "File > New Folder")),
+    ("click export", None),  # a button and a menu item
+    ("click edit", None),  # two of them
+    ("press delete", None), ("close all", None),  # hard to take back: with the model, and a question
+    ("click pelican", None), ("click remember me", None),  # a row may want opening, and a box may be ticked already
+    ("undo", None),  # one word alone may be a misreading
+    ("click billing and send it", None), ("press return", None), ("how do i zoom in", None), ("click", None),
+])
+def test_what_is_called_by_its_full_name_needs_no_model(request_, step):
+    got = recipe.direct(request_, APPS["notes"], NAMED_ONES)
+    assert got == (step and Plan(APPS["notes"], (step,)))
+    assert recipe.direct(request_, APPS["notes"], None) is None
+
+
+def test_a_named_tab_is_pressed_without_the_model_and_that_is_all(work):
+    got, log, _, prompts, _ = work(request="click the billing tab", state=NAMED_ONES, screens=[screen(title="Billing")])
+    assert got.status == "done" and log == [("click", 2, 1)] and prompts == []
+
+
+def test_a_named_button_that_shows_nothing_is_looked_into(work):
+    got, log, _, prompts, _ = work(OK, request="press billing", state=NAMED_ONES, screens=[NAMED_ONES])
+    assert got.status == "done" and log == [("click", 2, 1)] and "try another way" in prompts[0]
+
+
+@pytest.mark.parametrize("steps, waits", [
+    (["press cmd+n", "type hi"], ["settle"]),  # nobody looks after the last one
+    (["press cmd+a", "type hi"], [0.1]),
+    (["press down", "press down"], [0.05, 0.35]),  # no menu lists them, so the screen is looked at
+    (["type taxes", "press return"], [0.1]),
+    (["set 2 hi", "click 5"], [0.35, 0.35]),  # the click has to show something
+])
+def test_it_waits_only_as_long_as_a_step_needs(work, monkeypatch, steps, waits):
+    slept = []
+    monkeypatch.setattr(recipe, "SETTLE", 0.35)
+    monkeypatch.setattr(recipe.time, "sleep", slept.append)
+    monkeypatch.setattr(Panel, "settle", lambda self, app, seconds, writing=False, cancelled=None: slept.append("settle"))
+    got, *_ = work(reply("Notes", *steps), screens=[screen(title="new")])
+    assert got.status == "done" and slept == waits
+
+
+def test_deliberate_speed_still_waits_after_each_step(work, monkeypatch):
+    slept = []
+    monkeypatch.setattr(recipe, "SETTLE", 0.6)
+    monkeypatch.setattr(recipe.time, "sleep", slept.append)
+    work(reply("Notes", "press cmd+n", "type hi"))
+    assert slept == [0.6]
+
+
+def test_return_waits_for_the_contact_it_is_to_pick(monkeypatch):
+    slept = []
+    monkeypatch.setattr(recipe, "SETTLE", 0.35)
+    monkeypatch.setattr(recipe.time, "sleep", slept.append)
+    for app in ("Mail", "Notes"):
+        recipe._pause(None, APPS[app.lower()], ("type", "Sam"), ("press", "return"), None)
+    assert slept == [0.35, 0.1]
+
+
+DRAFT = screen(item(1, "field", "To:"), {**item(2, "field", "Subject:"), "value": "Lunch"}, item(3, "button", "Send"), title="Lunch")
+SAVE_BOX = screen(item(8, "field", "Save As:"), item(9, "button", "Save"), title="Save")
+PANE = screen({**item(4, "checkbox", "Bluetooth"), "on": True}, item(5, "row", "Bluetooth"), title="Bluetooth")
+
+
+def test_controls_that_show_later_are_used_by_name_without_asking_again(work):
+    got, log, _, prompts, _ = work(reply("Notes", "press cmd+s", "set 'Save As:' rain", 'click "Save"'), screens=[SAVE_BOX, screen(title="rain")])
+    assert got.status == "done" and len(prompts) == 1
+    assert log[1:] == [("set", 8, "rain"), ("click", 9, 1)]
+
+
+def test_what_is_not_there_after_all_is_planned_again(work, monkeypatch):
+    monkeypatch.setattr(recipe, "APPEARS", 0)
+    got, log, _, prompts, _ = work(reply("Notes", "press cmd+s", "click 'Keep Both'"), OK, screens=[SAVE_BOX])
+    assert got.status == "done" and log == [("act", "Notes", [[1, 1 << 20]])] and "'Keep Both'\" is not there" in prompts[1]
+
+
+def test_a_name_that_two_have_or_an_old_number_is_never_taken():
+    two = screen(item(1, "button", "Edit"), item(2, "button", "Edit"), item(3, "button", "Send"))
+    asked = Plan(APPS["notes"])
+    for raw in ("click 'Edit'", "click 3", "at 10 10 Send", "open https://google.com", "click ''", "press cmd+j", "type hello"):
+        assert recipe._later((raw,), APPS["notes"], two, asked) is None
+    assert recipe._later(("click 'Send'", "click 3"), APPS["notes"], two, asked) == Plan(APPS["notes"], (("click", "3"),), then=("click 3",))
+
+
+def test_what_is_named_later_still_asks_before_it_sends(work):
+    got, log, asked, *_ = work(reply("Notes", "press cmd+n", "click 'Send'"), yes=False, screens=[DRAFT])
+    assert got.status == "cancelled" and asked == ["Send?"] and log == [CMD_N]
+
+
+def test_the_steps_for_another_app_wait_for_its_menus(work):
+    photos = screen(menus=[("Image > Rotate", "cmd+r")], title="pics")
+    got, log, _, prompts, _ = work(reply("Photos", "press cmd+r"), screens=[photos, {**photos, "title": "rotated"}])
+    assert got.status == "done" and len(prompts) == 1
+    assert log == [("open", "/A/Photos.app"), ("act", "Photos", [[15, 1 << 20]])]
+
+
+def test_a_shortcut_the_other_app_does_not_list_is_not_pressed(work, monkeypatch):
+    monkeypatch.setattr(recipe, "APPEARS", 0)
+    got, log, _, prompts, _ = work(reply("Photos", "press cmd+y"), OK, screens=[screen(title="pics")])
+    assert log == [("open", "/A/Photos.app")] and len(prompts) == 2
+
+
+@pytest.mark.parametrize("wanted, on, log", [("off", True, [("click", 4, 1)]), ("off", False, []), ("on", True, [])])
+def test_a_switch_is_only_pressed_when_it_is_the_other_way(work, monkeypatch, wanted, on, log):
+    monkeypatch.setattr(recipe, "APP", 0)
+    pane = {**PANE, "items": [{**PANE["items"][0], "on": on}, PANE["items"][1]]}
+    got, done, _, prompts, _ = work(reply("Notes", "settings bluetooth", f"switch 'Bluetooth' {wanted}"), screens=[pane, screen(title="after")])
+    assert got.status == "done" and len(prompts) == 1 and done[1:] == log
+    assert log or got.said == f"Bluetooth is {wanted} already"
+
+
+def test_a_name_goes_into_the_new_draft_and_never_into_an_older_one(work, monkeypatch):
+    monkeypatch.setattr(recipe, "APP", 0)
+    monkeypatch.setattr(recipe, "APPEARS", 0.05)
+    monkeypatch.setattr(Panel, "front", lambda self: APPS["notes"])
+    write = reply("Notes", "open mailto:?subject=Lunch&body=Noon", "set 'To:' Sam")
+    got, log, _, prompts, _ = work(write, screens=[DRAFT, screen(title="done")])
+    assert log[1:] == [("set", 1, "Sam")] and len(prompts) == 1
+    old = {**DRAFT, "title": "Rent", "items": [DRAFT["items"][0], {**DRAFT["items"][1], "value": "Rent"}]}
+    got, log, _, prompts, _ = work(write, OK, screens=[old])
+    assert len(log) == 1 and len(prompts) == 2
+
+
+LONG = {**item(1, "area", "Body"), "value": "Milk\nBread and milk\nEggs"}
+
+
+@pytest.mark.parametrize("raw, steps", [
+    ("replace 1 Eggs => Tea", (("click", "1"), ("press", "cmd+a"), ("type", "Milk\nBread and milk\nTea"))),
+    ("replace 1 ilk => x", None),  # there twice
+    ("replace 1 Jam => x", None), ("replace 1 Eggs", None), ("replace 2 a => b", None), ("replace 9 a => b", None),
+])
+def test_a_part_of_a_text_is_replaced(raw, steps):
+    got = plan(raw, state=screen(LONG, item(2, "button", "a")))
+    assert got.steps == (steps or ()) and got.look == (not steps)
+
+
+def test_a_text_whose_end_was_cut_off_is_never_written_back():
+    cut = {**LONG, "value": "Eggs" + "x" * (recipe.TEXT - 4)}
+    assert plan("replace 1 Eggs => Tea", state=screen(cut)).look
+
+
+@pytest.mark.parametrize("request_, calls", [("open photo", 1), ("go to my photos", 1), ("open the trip in photos", 2)])
+def test_only_opening_an_app_needs_no_second_look(work, request_, calls):
+    got, log, _, prompts, _ = work(reply("Photos", again=True), OK, request=request_)
+    assert got.status == "done" and len(prompts) == calls and log == [("open", "/A/Photos.app")]
+
+
+def test_two_small_parts_need_neither_a_graph_nor_a_last_look(work):
+    got, log, _, prompts, _ = work(reply("Notes", "press cmd+n", "type hi", left=["remind me"], again=True), reply("Notes", "press cmd+z"),
+                                   request="write hi and add a line")
+    assert got.status == "done" and len(prompts) == 2 and len(log) == 3
+    assert "more than one part" in prompts[0] and "graph" not in prompts[0] and "more than one part" not in prompts[1]
+
+
+def test_two_parts_it_never_counted_are_still_checked(work):
+    got, _, _, prompts, _ = work(reply("Notes", "press cmd+n"), OK, request="write hi and add a line")
+    assert got.status == "done" and "more than one part" in prompts[1]
+
+
+def test_a_refused_step_does_not_count_as_one_that_did_nothing(work):
+    panel = Panel(STATE)
+    panel.picture = b"same"
+    got, log, _, prompts, _ = work(LOOK, reply("Notes", "launch it"), reply("Notes", "at 1 2 Knob"), OK, panel=panel)
+    assert got.status == "done" and log == [("at", 1, 2, 1)] and "is not possible here" in prompts[2]
+
+
+def test_a_drag_may_say_what_it_drags():
+    assert recipe._step("drag 10 20 30 40 Volume slider", STATE, (1000, 1000)) == ("drag", "10 20 30 40")
+
+
+
+def full(n, role, name, value):
+    return item(n, role, name) | {"value": value}
+
+
+def in_messages(*items):
+    return screen(*items, menus=()) | {"app": "Messages"}
+
+
+UNSENT = in_messages(full(1, "field", "To:", "Sam Lee"), full(2, "field", "Message", "hi there"))
+SENT = in_messages(item(2, "field", "Message"))
+
+
+def test_a_message_still_in_its_field_is_not_sent():
+    """Return after a name only picks the person (dev2, "text sam which day he is on")."""
+    assert recipe._left_over("Messages", UNSENT, ["hi there"], True, False).startswith("the message is still in its field")
+    assert not recipe._left_over("Messages", SENT, ["hi there"], True, False)
+    assert not recipe._left_over("Messages", UNSENT, ["Sam Lee"], True, False)  # a name in To is no message
+    assert not recipe._left_over("Google Chrome", UNSENT, ["hi there"], True, False)
+    assert not recipe._left_over("Messages", UNSENT, ["hi there"], False, False)  # nobody asked to send it
+
+
+def test_an_open_save_box_means_not_saved():
+    box = screen(full(1, "field", "Save As:", "office notice"), item(2, "button", "Save"))
+    assert recipe._left_over("TextEdit", box, [], False, True) == "the save box is still open, so it is not saved yet"
+    assert not recipe._left_over("TextEdit", box, [], False, False)
+
+
+class Chat(Panel):
+    """A message app: the first Return only picks the person."""
+
+    def __init__(self, needed):
+        super().__init__(UNSENT)
+        self.needed = needed
+
+    def read(self, app, cancelled=None):
+        returns = sum(entry[0] == "act" and entry[2] == [[36, 0]] for entry in self.log)
+        return SENT if returns >= self.needed else UNSENT
+
+
+def test_it_goes_on_until_the_message_is_sent_and_never_says_so_before(work, monkeypatch):
+    monkeypatch.setattr(recipe, "APPEARS", 0)
+    monkeypatch.setitem(APPS, "notes", APPS["messages"])
+    first, claim = reply("Messages", "set 2 hi there", "press return"), reply("Messages", "say Sent it")
+    got, _, asked, prompts, _ = work(first, reply("Messages", "click 2", "press return"), panel=Chat(2), state=UNSENT)
+    assert got.status == "done" and len(prompts) == 2 and "not sent yet" in prompts[1] and asked == ["Press Return?"]
+    got, *_ = work(first, claim, panel=Chat(2), state=UNSENT)
+    assert got.status == "failed" and got.said == "The message is still in its field, so it is not sent yet"
+
+
+def test_they_see_the_message_before_they_say_yes_to_sending_it(work, monkeypatch):
+    monkeypatch.setitem(APPS, "notes", APPS["messages"])
+    got, log, asked, *_ = work(reply("Messages", "set 2 hi there", "press return"), panel=Chat(1), state=UNSENT, yes=False)
+    assert got.status == "cancelled" and log == [("set", 2, "hi there")] and asked == ["Press Return?"]
+
+
+def test_return_after_a_name_picks_the_person_without_a_question():
+    to = in_messages(item(1, "field", "To:", focused=True), item(2, "field", "Message"))
+    assert recipe.final([("press", "return")], to, "Messages") == []
+    assert recipe.final([("press", "return")], to, "Google Chrome") == ["Press Return"]
+
+
+def test_a_number_is_looked_up_again_after_the_screen_was_read(work):
+    """dev2, "get rid of the library email": after the yes to Delete it clicked Forward, whose number that was by then."""
+    before = screen(item(1, "row", "Library"), item(2, "button", "Forward"), item(3, "button", "Delete"))
+    after = screen(item(4, "row", "Library"), item(5, "text", "Due back"), item(6, "button", "Forward"), item(7, "button", "Delete"))
+    _, log, asked, *_ = work(reply("Notes", "click 1", "click 3"), state=before, screens=(after,))
+    assert log == [("click", 1, 1), ("click", 7, 1)] and asked == ["Delete?"]
+
+
+def test_it_stops_when_a_control_went_away_or_the_screen_changed_during_the_question(work):
+    before = screen(item(1, "row", "Library"), item(3, "button", "Delete"))
+    gone, moved = screen(item(1, "row", "Library")), screen(item(1, "row", "Library", focused=True), item(3, "button", "Delete"))
+    _, log, asked, prompts, _ = work(reply("Notes", "click 1", "click 3"), OK, state=before, screens=(gone,))
+    assert log == [("click", 1, 1)] and asked == [] and "is not there any more" in prompts[1]
+    _, log, asked, prompts, _ = work(reply("Notes", "click 1", "click 3"), OK, state=before, screens=(before, moved))
+    assert log == [("click", 1, 1)] and asked == ["Delete?"] and "changed before they said yes" in prompts[1]
+
+
+def test_buttons_of_the_same_name_say_what_they_are_next_to():
+    said = recipe.describe(screen(item(1, "link", "Cable"), item(2, "button", "Add"), item(3, "link", "Charger"), item(4, "button", "Add")))
+    assert "2 button Add (next to Cable)" in said and "4 button Add (next to Charger)" in said and "1 link Cable\n" in said
+
+
+def test_what_the_model_calls_risky_is_filled_in_before_the_question(work, monkeypatch):
+    monkeypatch.setitem(APPS, "notes", APPS["messages"])
+    start = in_messages(item(1, "field", "To:"), full(2, "field", "Message", "hi there"))
+    got, log, asked, *_ = work(reply("Messages", "set 1 Sam", "press return", risky=True), panel=Panel(start), state=start, yes=False)
+    assert got.status == "cancelled" and log == [("set", 1, "Sam")] and asked == ["Do it?"]
+
+
+def test_an_answer_not_found_is_looked_for_in_other_apps_once(work):
+    lost = reply("Notes", "say Could not find a due date")
+    got, _, _, prompts, _ = work(lost, lost, request="when does my library book go back")
+    assert got.said == "Could not find a due date" and len(prompts) == 2 and "Mail, Messages" in prompts[1]
+
+
+def test_a_general_plan_is_made_behind_the_first_step_and_steers_the_next(monkeypatch):
+    monkeypatch.setattr(recipe, "brews", True)
+    monkeypatch.setattr(recipe, "open_it", lambda what: None)
+    monkeypatch.setattr(recipe, "Thread", lambda target, args, daemon: type("Now", (), {"start": lambda self: target(*args)})())
+    left, prompts = [reply("Notes", "press cmd+n", again=True), reply("Notes", "type hi")], []
+
+    def chat(system, user, picture=None):
+        if system == recipe.GENERAL:
+            return '{"parts": ["a new note", "hi in it"], "done": "a note says hi"}'
+        prompts.append(user)
+        return left.pop(0)
+
+    go = lambda: recipe.work("make a new note that only says hi to everybody who comes to the party tonight", APPS["notes"], STATE, Panel(screen(title="after")), chat,  # noqa: E731
+                             lambda words: None, lambda: False, lambda why: True, Memory(), Task())
+    assert go().status == "done" and "General plan" not in prompts[0]
+    assert "General plan: 1. a new note; 2. hi in it. All is done when: a note says hi" in prompts[1]
+
+
+def test_without_a_general_plan_it_goes_on_as_before():
+    def broken(*_):
+        raise RuntimeError("busy")
+
+    brew = recipe.Brew.__new__(recipe.Brew)
+    brew.parts, brew.done = (), ""
+    brew._make(broken, "x")
+    assert brew.words() == ""
+
+
+class Two(Panel):
+    """Two running apps: each read is of the one asked for."""
+
+    def __init__(self, **apps):
+        super().__init__()
+        self.apps = apps
+
+    def read(self, app, cancelled=None):
+        self.log.append(("read", app.stem))
+        if app.stem not in self.apps:
+            raise RuntimeError("not running")
+        return self.apps[app.stem]
+
+
+BEHIND = in_messages(item(1, "row", "Alex Kim"), item(2, "field", "Message"))
+
+
+def test_the_app_they_mean_is_read_while_it_is_behind(work):
+    panel = Two(Notes=STATE, Messages=BEHIND | {"menus": [["File > New Message", "cmd+n"]]})
+    got, log, asked, prompts, _ = work(reply("Messages", "click 501", "type hi", "press return"), request="text alex hi", panel=panel)
+    assert got.status == "done" and len(prompts) == 1 and "Running behind it: Messages" in prompts[0] and "501 row Alex Kim" in prompts[0]
+    assert ("open", "/A/Messages.app") in log and [x for x in log if x[0] == "click"] == [("click", 1, 1)] and asked == ["Press Return?"]
+
+
+def test_a_plan_for_the_app_in_front_goes_by_a_newer_reading(work):
+    panel = Two(Notes=screen(item(4, "button", "Next")), Messages=BEHIND | {"menus": [["File > New Message", "cmd+n"]]})
+    _, log, *_ = work(reply("Notes", "click 5"), OK, request="type this message", panel=panel)
+    assert ("click", 4, 1) in log
+
+
+@pytest.mark.parametrize("request_, app", [
+    ("text alex hi", "Messages"), ("email this to sam", "Mail"), ("text alex the email", None), ("put it in my notes", None),
+    ("in photos show the last one", "Photos"), ("make it bold", None)])
+def test_which_app_they_mean(request_, app):
+    assert recipe._meant(request_, APPS["notes"]) == (app and APPS[app.lower()])
+
+
+def test_an_app_that_does_not_run_is_not_looked_at():
+    assert recipe.peek("text alex hi", APPS["notes"], Two(Notes=STATE)) is None
+
+
+def test_no_question_for_what_only_prepares_the_risky_part(work):
+    _, log, asked, *_ = work(reply("Notes", "press cmd+n", "type hi", again=True, risky=True), OK, request="write hi and then delete the old one")
+    assert log[0] == CMD_N and asked == []
+
+
+def test_a_switch_is_not_clicked_twice(work):
+    """dev2, "turn the night one back off": the second click turned it on again."""
+    before = screen(item(1, "checkbox", "Night Shift") | {"on": True})
+    off = screen(item(1, "checkbox", "Night Shift"))
+    _, log, _, prompts, _ = work(reply("Notes", "click 1", again=True), reply("Notes", "press cmd+n", "click 1"), OK, state=before, screens=(off,))
+    assert log == [("click", 1, 1)] and "is now off, so it was not clicked again" in prompts[2]
+
+
+@pytest.mark.parametrize("name", [
+    "Send Now", "Delete Forever", "Empty Trash…", "Clear History…", "Revert Changes", "Confirm Payment", "Complete Order", "Start Free Trial",
+    "Upgrade Now", "Book Now", "Place Bid", "Turn In", "Merge pull request", "Commit & Push", "Force Push", "Deploy to Production", "Go Live",
+    "End Meeting for All", "Unfollow", "Leave Group", "Always Allow", "Allow", "Grant Access", "Install", "Deactivate Account",
+    "Cancel Subscription", "Revoke", "Make Public", "Finish & Sign", "Forget This Device…", "Turn Off FileVault…", "Accept Invitation"])
+def test_risky_buttons_of_common_apps_always_ask(name):
+    assert recipe.final([("click", "1")], screen(item(1, "button", name)), "X") == [name]
+    assert recipe.final([("menu", f"File > {name}")], screen(menus=((f"File > {name}", ""),)), "X") == [name]
+
+
+@pytest.mark.parametrize("name", [
+    "Save", "Cancel", "Close", "Bold", "Format", "Merge Cells", "Add to Cart", "Order history", "Reports", "Sign in", "Push-ups", "Signature",
+    "Reply", "Archive", "New Message", "Installed Apps", "Upload", "Next", "Find and Replace…"])
+def test_harmless_buttons_do_not_ask(name):
+    assert recipe.final([("click", "1")], screen(item(1, "button", name)), "X") == []
+
+
+def test_the_trash_folder_opens_without_a_question():
+    assert recipe.final([("click", "1")], screen(item(1, "row", "Trash")), "Mail") == []
+    assert recipe.final([("click", "1")], screen(item(1, "button", "Trash")), "Mail") == ["Trash"]
+
+
+def test_a_settings_page_is_waited_for_only_until_it_shows(monkeypatch):
+    now = [0.0]
+    clock = type("Clock", (), {"monotonic": staticmethod(lambda: now[0]), "sleep": staticmethod(lambda s: now.__setitem__(0, now[0] + s))})
+    monkeypatch.setattr(recipe, "time", clock)
+    old, half, page = screen(item(1, "row", "Wi-Fi")), screen(item(1, "row", "Wi-Fi"), title="Bluetooth"), screen(
+        item(1, "checkbox", "Bluetooth"), title="Bluetooth")
+
+    def arrived(*screens):
+        now[0] = 0.0
+        panel = Panel(*screens)
+        panel.front = lambda: APPS["notes"]
+        return recipe._arrived(panel, APPS["notes"], old, 1.0, lambda: False)[1], round(now[0], 1)
+
+    assert arrived(old, half, page) == (page, 0.3)  # not the half drawn one
+    state, took = arrived(old)  # it was open already, or never came
+    assert state == old and 1.0 <= took <= 1.1
+
+
+def test_a_forwarded_mail_is_seen_before_the_question(work, monkeypatch):
+    monkeypatch.setitem(APPS, "notes", APPS["mail"])
+    start = screen(item(1, "row", "Ferry"), menus=(("Message > Forward", "shift+cmd+f"),))
+    draft = screen(item(2, "field", "To:"), item(3, "button", "Send"), menus=(("Message > Forward", "shift+cmd+f"),))
+    got, log, asked, *_ = work(reply("Mail", "press shift+cmd+f", "set 'To:' Alex", "click 'Send'", risky=True), state=start, screens=(draft,), yes=False)
+    assert got.status == "cancelled" and asked == ["Send?"] and ("set", 2, "Alex") in log and not any(x[0] == "click" for x in log)
+
+
+@pytest.mark.parametrize("rounds", [
+    [["set 2 hi there", "press return", "set 2 sorry", "press return"]],
+    [["set 2 hi there", "press return"], ["set 2 sorry", "press return"]]])
+def test_each_message_gets_its_own_question(work, monkeypatch, rounds):
+    """dev, "and ask samira the same": one yes had covered two messages."""
+    monkeypatch.setitem(APPS, "notes", APPS["messages"])
+    replies = [reply("Messages", *steps, again=n + 1 < len(rounds)) for n, steps in enumerate(rounds)]
+    _, _, asked, *_ = work(*replies, panel=Panel(SENT), state=SENT)
+    assert asked == ["Press Return?", "Press Return?"]
+
+
+@pytest.mark.parametrize("url, asks", [("https://docs.google.com/document/d/1", []), ("https://example.com/x", ["Press Return"])])
+def test_return_in_a_google_docs_title_asks_nothing(url, asks):
+    state = screen(item(1, "field", "Rename")) | {"url": url}
+    assert recipe.final([("set", "1 Bake sale"), ("press", "return")], state, "Google Chrome") == asks
+
+
+@pytest.mark.parametrize("url, waits", [("https://docs.google.com/document/d/1", 0), ("https://example.com/x", 1)])
+def test_return_waits_for_a_page_but_not_in_a_google_doc(work, monkeypatch, url, waits):
+    chrome = Path("/A/Google Chrome.app")
+    monkeypatch.setitem(APPS, "google chrome", chrome)
+    monkeypatch.setitem(APPS, "notes", chrome)
+    page, seen = screen(item(1, "field", "Rename")) | {"url": url}, []
+    monkeypatch.setattr(recipe, "_page_open", lambda panel, old, target, cancelled: seen.append(target) or (chrome, page))
+    got, *_ = work(reply("Google Chrome", "set 1 Rota", "press return", again=True), *[reply("Google Chrome", "press cmd+s", last=True)] * 2, state=page, screens=(page,))
+    assert got.status == "done" and seen == [""] * waits
+
+
+@pytest.mark.parametrize("request_, looks", [("add paper lanterns to my film list", True), ("press the blue button", False)])
+def test_a_list_not_found_here_is_looked_for_in_other_apps(work, request_, looks):
+    _, _, _, prompts, _ = work(reply("Notes", "say Could not find it"), *[reply("Notes", "say Could not find it")] * 2, request=request_)
+    assert ("Look once where else it may be" in prompts[1]) == looks
+
+
+@pytest.mark.parametrize("app, steps, asks", [
+    ("Messages", [("set", "1 Alex"), ("press", "return")], []),  # it only picks the person
+    ("Messages", [("set", "1 Alex"), ("press", "return"), ("press", "return")], ["Press Return"]),
+    ("Slack", [("press", "cmd+k"), ("type", "sam"), ("press", "return")], []),
+    ("Slack", [("press", "cmd+k"), ("type", "sam"), ("press", "return"), ("type", "hi"), ("press", "return")], ["Press Return"])])
+def test_only_the_return_that_picks_somebody_is_free(app, steps, asks):
+    assert recipe.final(steps, screen(item(1, "field", "To:"), item(2, "area", "Message") | {"value": "I am late"}), app) == asks
+
+
+def test_a_message_to_a_new_person_is_never_sent_unasked(work, monkeypatch):
+    """Neither the request nor the model says that it is risky."""
+    monkeypatch.setitem(APPS, "notes", APPS["messages"])
+    draft = screen(item(1, "field", "To:", focused=True), item(2, "area", "Message") | {"value": "I am late"})
+    got, log, asked, *_ = work(reply("Messages", "set 1 Alex", "press return", "press return"), panel=Panel(draft), state=draft,
+                               request="let alex know i am late", yes=False)
+    assert got.status == "cancelled" and asked == ["Press Return?"]
+    assert sum(x == ("act", "Messages", [[36, 0]]) for x in log) <= 1
+
+
+def test_the_button_beside_another_thing_is_another_button():
+    def rows(*names):
+        return screen(*(i for n, name in enumerate(names) for i in (item(3 * n + 1, "link", name), item(3 * n + 2, "button", "Archive"),
+                                                                     item(3 * n + 3, "button", "Delete"))))
+    old = rows("Ana: invoice", "Ben: lunch")
+    assert recipe._still(("click", "3"), old, rows("New: hello", "Ana: invoice")) is None
+    assert recipe._still(("click", "6"), old, rows("Ana: invoice", "Ben: lunch")) == ("click", "6")
+
+
+def test_a_click_after_a_popup_goes_by_its_new_numbers_also_with_a_picture(work):
+    """Choosing in a popup reads the app again, and the panel then only takes the numbers of that reading."""
+    class Renumbers(Panel):
+        def read(self, app, cancelled=None):
+            opened = any(x[0] == "click" for x in self.log)
+            items = [item(1, "menuitem", "Large")] * opened + [item(1 + opened, "popup", "Size"), item(2 + opened, "button", "Apply")]
+            return screen(*items)
+
+    first = screen(item(1, "popup", "Size"), item(2, "button", "Apply"))
+    mac = Renumbers(first)
+    mac.picture = drawn()
+    _, log, *_ = work(LOOK, reply("Notes", "set 1 Large", "click 2"), OK, OK, state=first, panel=mac)
+    assert [x for x in log if x[0] == "click"][-1] == ("click", 3, 1)
+
+
+def test_nothing_is_read_or_asked_early_for_a_button_they_name():
+    """Reading another app early would make the panel refuse the number of that button."""
+    here = screen(item(1, "button", "New Message"))
+    assert recipe.first_question("click new message", APPS["notes"], here, Memory(), "") is None

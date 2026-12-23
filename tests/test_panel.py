@@ -41,6 +41,8 @@ for line in sys.stdin:
         print('["Accessibility", "Screen Recording"]', flush=True)
     elif "app" in m:
         print("ok" if m["text"] == "hi" or m["paste"] and m["text"] == "a\\n\\tb" else "away", flush=True)
+    elif m["state"] == "drop":
+        print("dropped", file=sys.stderr, flush=True)
     if m["state"] == "front":
         print("/A/Google Chrome.app", flush=True)
     if m["state"] == "ask":
@@ -208,3 +210,13 @@ def test_what_we_move_the_pointer_for_is_not_the_users_move(panel, monkeypatch, 
     getattr(p, act)(Path("/A/Notes.app"), *{"drag": (1, 2, 3, 4), "stroke": ([1, 2, 3, 4],), "scroll": (1, 2, 3)}.get(act, (1, 2)))
     p.hands.look()
     assert not p.hands.busy()
+
+
+def test_a_cancelled_step_is_called_off_and_another_is_not(panel, capfd):
+    p = panel("")
+    notes = Path("/A/Notes.app")
+    p.menu(notes, "File > New Note")
+    start = time.monotonic()
+    p.menu(notes, "slow", cancelled=lambda: time.monotonic() - start > 0.05)
+    p.read(notes)
+    assert capfd.readouterr().err.count("dropped") == 1

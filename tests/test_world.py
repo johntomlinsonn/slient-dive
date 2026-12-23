@@ -7,7 +7,7 @@ import pytest
 
 from silent_dive import actions, recipe, sessions
 from silent_dive.panel import Gone
-from silent_dive.world import APPS, World
+from silent_dive.world import page_of, APPS, LOAD, World
 
 DEV = {s["id"]: s for s in json.loads((sessions.SESSIONS / "dev.json").read_text())}
 
@@ -471,3 +471,35 @@ def test_the_live_program_can_ask_in_this_world_too():
     with ThreadPoolExecutor(1) as pool:
         doer(world, None, True, lambda: False, pool, Memory(":memory:"))("forget everything", lambda text: None)
     assert any(line.startswith("ask 'Forget everything") for line in world.trace)
+
+
+def test_a_page_shows_the_colour_of_a_nested_rule():
+    page = "<style>header { color: white } header h1 { color: red }</style><header><h1>Dogs</h1></header>"
+    assert page_of(page, {}, "a.html")[3] == "red"
+
+
+@pytest.mark.parametrize("url, lands", [
+    ("https://www.google.com/search?q=owls", "https://www.google.com/search?q=owls"),
+    ("https://docs.google.com/document/create", "https://docs.google.com/document/d/1")])
+def test_a_page_says_when_it_has_loaded_so_nobody_waits_longer(url, lands):
+    world = make()
+    world.data["docs"].clear()
+    before = read(world, "Google Chrome")
+    assert not before["loading"]
+    world.open_it(url)
+    during = read(world, "Google Chrome")
+    assert during["loading"] and not during["web"] and during["url"] == url
+    start = world.now
+    _, state = recipe._page_open(world, before, url, lambda: False)
+    assert state["url"] == lands and state["web"] and not state["loading"]
+    assert LOAD <= world.now - start < LOAD + 1 < recipe.PAGE
+    assert read(world, "Notes")["url"] == ""
+
+
+def test_a_copy_is_selected_so_renaming_leaves_the_file_it_came_from():
+    world = make({"front": "Finder", "files": {"Documents/pancakes.txt": "flour"}})
+    click(world, "Finder", "pancakes.txt")
+    keys(world, "Finder", "cmd+d")
+    keys(world, "Finder", "return", text="waffles.txt")
+    keys(world, "Finder", "return")
+    assert sorted(p for p in world.data["files"] if p.startswith("Documents/")) == ["Documents/pancakes.txt", "Documents/waffles.txt"]

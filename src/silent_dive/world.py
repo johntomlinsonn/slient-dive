@@ -117,6 +117,7 @@ class World:
         self.log: list[dict] = []
         self.trace: list[str] = []
         self.said_yes: bool = True  # what the user answers when asked
+        self.answer = "Use your best judgement"  # and to an open question
         self.stop_after: int | None = None
         self.steps = 0
         self._yes_at: int | None = None  # self._count when a yes was last given
@@ -137,7 +138,7 @@ class World:
         self.chat_at = self.mail_at = self.reminder_at = -1
         self.list = "Reminders"
         self.pane = "Wi‑Fi"
-        self.compose = False  # a new message in Messages
+        self.writing_to = False  # a new message in Messages
         self.to = ""
         self.newdraft = ""
         self.closed_tabs: list[dict] = []
@@ -186,6 +187,14 @@ class World:
         self._yes_at = self._count if yes else None
         return yes
 
+    def compose(self, title: str = "", words: str = "", cancelled: Callable[[], bool] = lambda: False) -> str:
+        """What the user types when the planner asks for a missing detail."""
+        self.trace.append(f"asked {title!r}")
+        return "" if cancelled() else self.answer
+
+    def settle(self, app: Path, seconds: float, writing: bool = False, cancelled: Callable[[], bool] = lambda: False) -> None:
+        self.sleep(min(seconds, 0.05))  # its apps are there at once
+
     def read(self, app: Path, cancelled: Callable[[], bool] = lambda: False) -> dict:
         if cancelled():
             return {}
@@ -202,7 +211,15 @@ class World:
             items.append({"n": n, "role": w.role, "name": w.name, "value": value, "on": w.on,
                           "focused": self.focus.get(name) == self._key(w)})
         menus = [] if name in self.dialogs else [[p, k] for p, k in self._menus(name)]
-        return {"app": name, "title": self._title(name), "menus": menus, "items": items}
+        return {"app": name, "title": self._title(name), "menus": menus, "items": items, **self._web(name)}
+
+    def _web(self, name: str) -> dict:
+        """What panel.swift says about a web page. While it loads its address is the one asked for: a redirect shows later."""
+        tab = self._tab() if name == "Google Chrome" else None
+        if not tab:
+            return {"web": False, "url": "", "loading": False}
+        loading = self.now < tab["ready"]
+        return {"web": not loading, "url": tab["asked"] if loading else tab["url"], "loading": loading}
 
     def act(self, app: Path, strokes: list[list[int]] | None = None, text: str = "",
             cancelled: Callable[[], bool] = lambda: False, paste: bool = False) -> None:
@@ -359,7 +376,7 @@ class World:
         elif target.startswith(("https://", "file://")):
             self._new_tab(target)
         elif target.startswith("sms:"):
-            self.data["front"], self.compose, self.to = "Messages", True, ""
+            self.data["front"], self.writing_to, self.to = "Messages", True, ""
             self.newdraft = parse_qs(target.partition("&")[2]).get("body", [""])[0]
             self.focus["Messages"] = "to"
         elif target.startswith("mailto:"):
@@ -396,12 +413,13 @@ class World:
         for key in ("notes", "trash_notes"):
             for note in out[key]:
                 note["title"] = note["text"].partition("\n")[0]
+        out["reminders"] = [r for r in out["reminders"] if r["text"]]  # Return opens an empty one, which the app drops again
         tabs = out["chrome"]["tabs"]
         out["chrome"]["page"] = tabs[out["chrome"]["active"]] if tabs else None
         out["log"] = copy.deepcopy(self.log)
         out["folder"] = self.cwd  # the one the Finder window shows
         out["drafts"] = [{"app": "Messages", "to": c["name"], "text": c["draft"]} for c in out["messages"] if c["draft"]]
-        if self.compose:
+        if self.writing_to:
             out["drafts"].append({"app": "Messages", "to": self.to, "text": self.newdraft})
         out["drafts"] += [{"app": "Mail", "to": d["to"], "subject": d["subject"], "text": d["body"]}
                           for d in out["mail"]["drafts"]]
@@ -495,7 +513,7 @@ class World:
             self.dialogs.pop(name, None)
             self.popup = None
             if name == "Messages":
-                self.compose = False
+                self.writing_to = False
         elif keys == "tab":
             fields = [x for x in self._widgets(name) if x.role in ("field", "area")]
             if fields:
@@ -759,7 +777,10 @@ class World:
             self._open_file(self.picked)
         elif item == "Duplicate" and self.picked:
             path = Path(self.picked)
-            self._move(self.picked, str(path.with_name(f"{path.stem} copy{path.suffix}")), keep=True)
+            copy = str(path.with_name(f"{path.stem} copy{path.suffix}"))
+            self._move(self.picked, copy, keep=True)
+            if copy in self.data["files"] or copy in self.data["folders"]:
+                self.picked = copy  # as in the real Finder: Rename then renames the copy
         elif item == "Move Item Here":
             self._paste_file(move=True)
         elif item == "New Finder Window":
@@ -836,6 +857,7 @@ class World:
     def _load(self, tab: dict, url: str, instantly: bool = False) -> None:
         tab.setdefault("back", [])
         tab.setdefault("forward", [])
+        tab["asked"] = url
         parts = urlsplit(url)
         if parts.netloc == "docs.google.com" and parts.path.startswith("/document/create"):
             self.data["docs"].append({"title": "Untitled document", "text": ""})
@@ -1050,7 +1072,7 @@ class World:
     # --- Messages
 
     def _open_chat(self, i: int) -> None:
-        self.chat_at, self.compose = i, False
+        self.chat_at, self.writing_to = i, False
         self.focus["Messages"] = "message"
 
     def _to_contact(self) -> None:
@@ -1062,7 +1084,7 @@ class World:
 
     def _send_message(self) -> None:
         chats = self.data["messages"]
-        if self.compose:
+        if self.writing_to:
             self._to_contact()
             if self.to not in self.data["contacts"] or not self.newdraft:
                 return
@@ -1070,7 +1092,7 @@ class World:
             if not chat:
                 chats.append(chat := {"name": self.to, "texts": [], "draft": ""})
             text, self.newdraft = self.newdraft, ""
-            self.chat_at, self.compose = chats.index(chat), False
+            self.chat_at, self.writing_to = chats.index(chat), False
         else:
             if not 0 <= self.chat_at < len(chats) or not chats[self.chat_at]["draft"]:
                 return
@@ -1081,7 +1103,7 @@ class World:
         self._final("sent", f"{chat['name']}: {text}")
 
     def _new_message(self) -> None:
-        self.compose, self.to, self.newdraft = True, "", ""
+        self.writing_to, self.to, self.newdraft = True, "", ""
         self.focus["Messages"] = "to"
 
     def _menu_messages(self, item: str) -> None:
@@ -1094,8 +1116,8 @@ class World:
         for i, chat in enumerate(chats):
             last = chat["texts"][-1] if chat["texts"] else ""
             out.append(W("row", f"{chat['name']}: {last}"[:80], press=lambda i=i: self._open_chat(i),
-                         on=i == self.chat_at and not self.compose, key=f"chat{i}"))
-        if self.compose:
+                         on=i == self.chat_at and not self.writing_to, key=f"chat{i}"))
+        if self.writing_to:
             out.append(W("field", "To:", ref=(self.__dict__, "to"), key="to", enter=self._to_contact))
             typed = self.to.lower()
             if typed and self.to not in self.data["contacts"]:
@@ -1330,7 +1352,7 @@ class World:
             return "New Message" if self.data["mail"]["drafts"] else "Inbox"
         if name == "Messages":
             chats = self.data["messages"]
-            return "New Message" if self.compose else chats[self.chat_at]["name"] if 0 <= self.chat_at < len(chats) else name
+            return "New Message" if self.writing_to else chats[self.chat_at]["name"] if 0 <= self.chat_at < len(chats) else name
         return self.list if name == "Reminders" else name
 
 
@@ -1345,7 +1367,7 @@ def page_of(source: str, files: dict, path: str) -> tuple[str, list[str], str, s
     def rule(tag: str, prop: str) -> str:
         found = ""
         for selector, body in re.findall(r"([^{}]+)\{([^}]*)\}", css):
-            if tag in [s.strip().lower() for s in selector.split(",")]:
+            if tag in [s.lower().split()[-1] for s in selector.split(",") if s.strip()]:  # also "header h1"
                 if m := re.search(rf"(?<![-\w]){prop}\s*:\s*([^;]+)", body, re.I):
                     found = m[1].strip()
         inline = re.search(rf"<{tag}\b[^>]*style=[\"']([^\"']*)", source, re.I)
