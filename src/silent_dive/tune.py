@@ -10,6 +10,7 @@ the same way, as the helper that pair.py reads with.
 """
 
 import argparse
+import dataclasses
 import json
 import multiprocessing
 import random
@@ -23,16 +24,60 @@ from pathlib import Path
 import numpy as np
 import torch
 import torch.nn.functional as F
+from torch.nn.utils.rnn import pad_sequence
 
 from . import RECORDINGS, RUNS, WEIGHTS
 from .clip import Clip, list_clips
+from .kernels import encode_batch, loss_batch, make_non_pad_mask, patch_model_kernels, subsequent_mask
 from .models import DEVICE, AutoAvsr, Chaplin
 from .rank import in_use, pick_threshold
 from .score import READINGS, commands_for, phrase_fold, record, word_accuracy
+from .train_opt import (
+    TrainConfig,
+    augment_vsr,
+    bucket_batches,
+    build_optimizer,
+    build_scheduler,
+    distill_kl_loss,
+    freeze_batchnorm,
+    wise_ft_merge,
+)
 
 EPOCHS, LR, BATCH = 8, 5e-5, 8
 CTC_WEIGHT, SMOOTHING = 0.1, 0.1
 FROZEN = ("encoder.frontend.", "frontend.", "decoder.embed.")  # Chaplin's name and Auto-AVSR's for the first layers
+
+CHAPLIN_OPT = {
+    "lr_mult": 1.0,
+    "schedule": "cosine",
+    "no_decay_1d": True,
+    "length_norm": True,
+    "safe_speed": True,
+    "bucket_by_length": False,
+    "stage1_offset": -1,
+    "two_stage_mouthed_epochs": 3,
+    "stage2_lr_mult": 0.3,
+    "distill_alpha": 0.0,
+    "distill_temp": 2.0,
+    "wise_ft_alpha": 1.0,
+    "soup_seeds": 2,
+}
+
+AUTO_AVSR_OPT = {
+    "lr_mult": 0.75,
+    "schedule": "cosine",
+    "no_decay_1d": True,
+    "length_norm": True,
+    "safe_speed": True,
+    "bucket_by_length": False,
+    "stage1_offset": 0,
+    "two_stage_mouthed_epochs": 0,
+    "stage2_lr_mult": 1.0,
+    "distill_alpha": 0.20,
+    "distill_temp": 2.0,
+    "wise_ft_alpha": 0.92,
+    "soup_seeds": 2,
+}
 
 
 def augment(crops: np.ndarray, rng: random.Random) -> np.ndarray:
@@ -50,47 +95,313 @@ def augment(crops: np.ndarray, rng: random.Random) -> np.ndarray:
 
 
 def loss_of(model: Chaplin, crops: np.ndarray, phrase: str) -> torch.Tensor:
-    from espnet.nets.pytorch_backend.transformer.mask import subsequent_mask
-
-    enc, y = model.encode(crops), torch.tensor(model.tokenize(phrase))
+    enc, y = model.encode(crops), torch.tensor(model.tokenize(phrase), dtype=torch.long)
     log_p = model.model.ctc.ctc_lo(model.model.ctc.dropout(enc)).log_softmax(-1).cpu()  # no CTC loss on the Mac GPU
     ctc = F.ctc_loss(log_p[:, None], y[None], torch.tensor([len(log_p)]), torch.tensor([len(y)]),
                      reduction="sum", zero_infinity=True).to(model.device)
-    eos = torch.tensor([model.eos])
+    eos = torch.tensor([model.eos], dtype=torch.long)
     inp, out = torch.cat([eos, y])[None].to(model.device), torch.cat([y, eos]).to(model.device)
     logits, _ = model.model.decoder(inp, subsequent_mask(inp.size(1), device=inp.device)[None], enc[None], None)
     return CTC_WEIGHT * ctc + (1 - CTC_WEIGHT) * F.cross_entropy(logits[0], out, label_smoothing=SMOOTHING, reduction="sum")
 
 
+def _min_ctc_frames(tokens: list[int]) -> int:
+    if len(tokens) <= 1:
+        return len(tokens)
+    return len(tokens) + sum(1 for a, b in zip(tokens, tokens[1:]) if a == b)
+
+
+def _supports_batched(model) -> bool:
+    e2e = getattr(model, "model", None)
+    enc = getattr(e2e, "encoder", None)
+    return isinstance(e2e, torch.nn.Module) and hasattr(enc, "embed") and hasattr(enc, "encoders")
+
+
+def _recipe_for(model) -> dict:
+    return AUTO_AVSR_OPT if getattr(model, "name", "chaplin") == "auto_avsr" else CHAPLIN_OPT
+
+
+@torch.no_grad()
+def _precompute_teacher_logits(
+    model,
+    items: list[tuple[object, np.ndarray, str, int, str]],
+    token_cache: dict[str, list[int]],
+    batch_size: int,
+) -> dict[tuple[object, str], torch.Tensor]:
+    """Cache untuned pretrained decoder logits (fp16 on CPU) once per unique (clip_id, phrase)."""
+    unique: list[tuple[tuple[object, str], np.ndarray, str]] = []
+    seen: set[tuple[object, str]] = set()
+    for cid, crops, phrase, _, _ in items:
+        key = (cid, phrase)
+        if key not in seen:
+            seen.add(key)
+            unique.append((key, crops, phrase))
+
+    model.model.eval()
+    eos = torch.tensor([model.eos], dtype=torch.long)
+    cache: dict[tuple[object, str], torch.Tensor] = {}
+    for i in range(0, len(unique), batch_size):
+        chunk = unique[i : i + batch_size]
+        batch_crops = [crops for _, crops, _ in chunk]
+        enc, lengths, _ = encode_batch(model, batch_crops)
+        t_max = enc.size(1)
+        lens_list = [int(c.shape[0]) for c in batch_crops]
+        enc_mask = make_non_pad_mask(lengths, max_len=t_max) if min(lens_list) < t_max else None
+        ys = [torch.tensor(token_cache[phrase], dtype=torch.long) for _, _, phrase in chunk]
+        inp = pad_sequence(
+            [torch.cat([eos, y]) for y in ys], batch_first=True, padding_value=model.eos
+        ).to(enc.device)
+        tgt_mask = subsequent_mask(inp.size(1), device=enc.device).unsqueeze(0)
+        logits, _ = model.model.decoder(inp, tgt_mask, enc, enc_mask)
+        for j, ((key, _, _), y) in enumerate(zip(chunk, ys)):
+            cache[key] = logits[j, : len(y) + 1].detach().to(device="cpu", dtype=torch.float16)
+    return cache
+
+
+def _loss_batch_with_distill(
+    model,
+    crops_list: list[np.ndarray],
+    phrases: list[str],
+    teacher_logits_list: list[torch.Tensor],
+    *,
+    token_cache: dict[str, list[int]],
+    ctc_weight: float,
+    smoothing: float,
+    length_norm: bool,
+    distill_alpha: float,
+    distill_temp: float,
+) -> torch.Tensor:
+    b = len(crops_list)
+    enc, lengths, _ = encode_batch(model, crops_list)
+    device = enc.device
+    t_max = enc.size(1)
+    lens_list = [int(c.shape[0]) for c in crops_list]
+    enc_mask = make_non_pad_mask(lengths, max_len=t_max) if min(lens_list) < t_max else None
+
+    ys = [torch.tensor(token_cache[p], dtype=torch.long) for p in phrases]
+    eos = torch.tensor([model.eos], dtype=torch.long)
+    att_weight = 1.0 - ctc_weight
+    per_sample = torch.zeros(b, dtype=torch.float32, device=device)
+
+    kd_loss = None
+    if att_weight > 0.0 or distill_alpha > 0.0:
+        inp = pad_sequence(
+            [torch.cat([eos, y]) for y in ys], batch_first=True, padding_value=model.eos
+        ).to(device)
+        out = pad_sequence(
+            [torch.cat([y, eos]) for y in ys], batch_first=True, padding_value=-1
+        ).to(device)
+        tgt_mask = subsequent_mask(inp.size(1), device=device).unsqueeze(0)
+        logits, _ = model.model.decoder(inp, tgt_mask, enc, enc_mask)
+        logits_f = logits.float()
+        if att_weight > 0.0:
+            ce_tokens = F.cross_entropy(
+                logits_f.reshape(-1, logits_f.size(-1)),
+                out.reshape(-1),
+                ignore_index=-1,
+                label_smoothing=smoothing,
+                reduction="none",
+            ).view(b, -1)
+            att_per_sample = ce_tokens.sum(dim=1)
+            if length_norm:
+                token_counts = (out != -1).sum(dim=1).clamp_min(1).to(dtype=torch.float32)
+                att_per_sample = att_per_sample / token_counts
+            per_sample = per_sample + att_weight * att_per_sample
+        if distill_alpha > 0.0:
+            teacher_pad = pad_sequence(teacher_logits_list, batch_first=True, padding_value=0.0).to(
+                device=device, dtype=torch.float32
+            )
+            kd_loss = distill_kl_loss(
+                logits_f, teacher_pad, mask=(out != -1), temp=distill_temp, reduction="mean"
+            )
+
+    if ctc_weight > 0.0:
+        ctc_mod = model.model.ctc
+        ctc_logits = ctc_mod.ctc_lo(ctc_mod.dropout(enc))
+        log_p_cpu = F.log_softmax(ctc_logits.float(), dim=-1).transpose(0, 1).cpu()
+        in_lens_cpu = torch.tensor(lens_list, dtype=torch.long)
+        tgt_lens_cpu = torch.tensor([len(y) for y in ys], dtype=torch.long)
+        valid = [
+            i for i in range(b)
+            if tgt_lens_cpu[i] > 0 and in_lens_cpu[i] >= _min_ctc_frames(token_cache[phrases[i]])
+        ]
+        if not valid:
+            ctc_vals = torch.zeros(b, dtype=torch.float32, device=device) + (ctc_logits.float().sum() * 0.0)
+        elif len(valid) == b:
+            ctc_vals = F.ctc_loss(
+                log_p_cpu, torch.cat(ys), in_lens_cpu, tgt_lens_cpu, reduction="none", zero_infinity=True
+            ).to(device)
+        else:
+            ctc_v = F.ctc_loss(
+                log_p_cpu[:, valid, :],
+                torch.cat([ys[i] for i in valid]),
+                in_lens_cpu[valid],
+                tgt_lens_cpu[valid],
+                reduction="none",
+                zero_infinity=True,
+            )
+            ctc_flat = torch.zeros(b, dtype=torch.float32)
+            ctc_flat[valid] = ctc_v
+            ctc_vals = ctc_flat.to(device)
+        if length_norm:
+            ctc_vals = ctc_vals / tgt_lens_cpu.clamp_min(1).to(device=device, dtype=torch.float32)
+        per_sample = per_sample + ctc_weight * ctc_vals
+
+    loss = per_sample.mean()
+    if kd_loss is not None:
+        loss = loss + distill_alpha * kd_loss
+    return loss
+
+
 def train(model: Chaplin, start: dict, clips: list[Clip], seed: int = 0) -> dict:
     """Tune from the untuned weights `start`. Returns the tuned part of the weights."""
+    recipe = _recipe_for(model)
+    epochs = int(EPOCHS)
+    batch_size = max(1, int(BATCH))
+    base_lr = float(LR) * float(recipe["lr_mult"])
+    cfg = TrainConfig(
+        epochs=epochs,
+        lr=base_lr,
+        batch_size=batch_size,
+        ctc_weight=float(CTC_WEIGHT),
+        smoothing=float(SMOOTHING),
+        schedule=recipe["schedule"],
+        no_decay_1d=recipe["no_decay_1d"],
+        length_norm=recipe["length_norm"],
+        safe_speed=recipe["safe_speed"],
+        distill_alpha=recipe["distill_alpha"],
+        distill_temp=recipe["distill_temp"],
+        wise_ft_alpha=recipe["wise_ft_alpha"],
+        batched=True,
+        bucket_by_length=recipe["bucket_by_length"],
+    )
+
     model.model.load_state_dict(start)
     model.to(DEVICE)
+    use_batched = _supports_batched(model)
+    if isinstance(getattr(model, "model", None), torch.nn.Module):
+        patch_model_kernels(model)
     torch.manual_seed(seed)
     rng = random.Random(seed)
     for name, p in model.model.named_parameters():
         p.requires_grad_(not name.startswith(FROZEN))
     params = [p for p in model.model.parameters() if p.requires_grad]
-    opt = torch.optim.AdamW(params, lr=LR, weight_decay=0.03, betas=(0.9, 0.98))
-    steps = -(-len(clips) // BATCH) * EPOCHS
-    schedule = torch.optim.lr_scheduler.OneCycleLR(opt, LR, total_steps=steps, pct_start=0.2)
-    data = [(c.mouth(), c.meta["phrase"]) for c in clips]
-    model.model.train()
-    for m in model.model.modules():
-        if isinstance(m, torch.nn.modules.batchnorm._BatchNorm):
-            m.eval()  # one clip at a time would ruin the running statistics
-    for _ in range(EPOCHS):
-        rng.shuffle(data)
-        for i in range(0, len(data), BATCH):
-            batch = data[i : i + BATCH]
-            for crops, phrase in batch:
-                (loss_of(model, augment(crops, rng), phrase) / len(batch)).backward()
-            torch.nn.utils.clip_grad_norm_(params, 5.0)
-            opt.step()
-            schedule.step()
-            opt.zero_grad()
+    if not clips or epochs <= 0:
+        model.model.eval()
+        return {n: p.detach().cpu().clone() for n, p in model.model.named_parameters() if p.requires_grad}
+
+    # Deduplicate c.mouth() by clip id (avoids double-loading repeated clips in Recipe C) and cache tokens.
+    mouth_cache: dict[object, np.ndarray] = {}
+    token_cache: dict[str, list[int]] = {}
+    items: list[tuple[object, np.ndarray, str, int, str]] = []
+    for c in clips:
+        cid = getattr(c, "id", id(c))
+        crops = mouth_cache.get(cid)
+        if crops is None:
+            crops = c.mouth()
+            mouth_cache[cid] = crops
+        phrase = c.meta["phrase"]
+        toks = token_cache.get(phrase)
+        if toks is None:
+            toks = model.tokenize(phrase)
+            token_cache[phrase] = toks
+        items.append((cid, crops, phrase, max(8, _min_ctc_frames(toks)), c.meta.get("mode", "")))
+
+    teacher_cache = (
+        _precompute_teacher_logits(model, items, token_cache, batch_size)
+        if (use_batched and cfg.distill_alpha > 0.0)
+        else None
+    )
+
+    stage2_cfg = int(recipe["two_stage_mouthed_epochs"])
+    has_aloud = any(mode == "aloud" for *_, mode in items)
+    mouthed_items = [it for it in items if it[4] == "mouthed"]
+    if stage2_cfg > 0 and epochs >= 4 and has_aloud and mouthed_items:
+        stage1_epochs = max(1, epochs + int(recipe.get("stage1_offset", 0)))
+        stage2_epochs = stage2_cfg
+        stages = [
+            (items, stage1_epochs, base_lr),
+            (mouthed_items, stage2_epochs, base_lr * float(recipe["stage2_lr_mult"])),
+        ]
+    else:
+        stages = [(items, epochs, base_lr)]
+
+    n_soup = int(recipe.get("soup_seeds", 1)) if epochs >= 6 else 1
+    soup_acc: dict[str, torch.Tensor] | None = None
+    for s_idx in range(n_soup):
+        if s_idx > 0:
+            model.model.load_state_dict(start)
+            model.to(DEVICE)
+            for name, p in model.model.named_parameters():
+                p.requires_grad_(not name.startswith(FROZEN))
+            params = [p for p in model.model.parameters() if p.requires_grad]
+        torch.manual_seed(seed + s_idx)
+        rng = random.Random(seed + s_idx)
+
+        for stage_items, stage_epochs, stage_lr in stages:
+            stage_cfg = dataclasses.replace(cfg, epochs=stage_epochs, lr=stage_lr)
+            total_steps = -(-len(stage_items) // batch_size) * stage_epochs
+            opt = build_optimizer(model, stage_cfg, total_steps=total_steps, apply_freeze=False)
+            sched = build_scheduler(opt, stage_cfg, total_steps=total_steps)
+            model.model.train()
+            freeze_batchnorm(model)
+            lengths = [len(it[1]) for it in stage_items]
+            for _ in range(stage_epochs):
+                for idxs in bucket_batches(lengths, batch_size, rng, bucket=stage_cfg.bucket_by_length):
+                    batch_crops = [
+                        augment_vsr(stage_items[j][1], rng, stage_cfg, min_frames=stage_items[j][3])
+                        for j in idxs
+                    ]
+                    batch_phrases = [stage_items[j][2] for j in idxs]
+                    if not use_batched:
+                        for crops, phrase in zip(batch_crops, batch_phrases):
+                            (loss_of(model, crops, phrase) / len(idxs)).backward()
+                    elif teacher_cache is None:
+                        loss = loss_batch(
+                            model,
+                            batch_crops,
+                            batch_phrases,
+                            ctc_weight=stage_cfg.ctc_weight,
+                            smoothing=stage_cfg.smoothing,
+                            length_norm=stage_cfg.length_norm,
+                        )
+                        loss.backward()
+                    else:
+                        batch_teachers = [teacher_cache[(stage_items[j][0], stage_items[j][2])] for j in idxs]
+                        loss = _loss_batch_with_distill(
+                            model,
+                            batch_crops,
+                            batch_phrases,
+                            batch_teachers,
+                            token_cache=token_cache,
+                            ctc_weight=stage_cfg.ctc_weight,
+                            smoothing=stage_cfg.smoothing,
+                            length_norm=stage_cfg.length_norm,
+                            distill_alpha=stage_cfg.distill_alpha,
+                            distill_temp=stage_cfg.distill_temp,
+                        )
+                        loss.backward()
+                    torch.nn.utils.clip_grad_norm_(params, stage_cfg.grad_clip)
+                    opt.step()
+                    sched.step()
+                    opt.zero_grad()
+
+        snap = {n: p.detach().float().cpu().clone() for n, p in model.model.named_parameters() if p.requires_grad}
+        if soup_acc is None:
+            soup_acc = snap
+        else:
+            for n, t in snap.items():
+                soup_acc[n].add_(t)
+
     model.model.eval()
-    return {n: p.detach().cpu().clone() for n, p in model.model.named_parameters() if p.requires_grad}
+    assert soup_acc is not None
+    tuned = {
+        n: (t / n_soup).to(dtype=start[n].dtype if n in start else t.dtype)
+        for n, t in soup_acc.items()
+    }
+    if cfg.wise_ft_alpha < 1.0:
+        tuned = wise_ft_merge(tuned, start, cfg.wise_ft_alpha)
+    return tuned
 
 
 TRAINED_KINDS = ("command", "sample", "classifier", "live")  # never "request", and "trainreq" only where asked for
@@ -122,22 +433,38 @@ def cross_validate(name: str, model: Chaplin, start: dict, clips: list[Clip], mo
     split(fold) -> (clips to train on, clips to read) replaces the usual folds; together its folds must read all of `clips`.
     folder: where the readings go instead of READINGS.
     """
-    commands, jobs, records = commands_for(clips), [], {}
+    commands, pending, records = commands_for(clips), [], {}
+
+    def _collect(wait: bool) -> None:
+        nonlocal records
+        left = []
+        for path, fold_jobs in pending:
+            if not wait and not all(job.done() for job in fold_jobs):
+                left.append((path, fold_jobs))
+                continue
+            for job in fold_jobs:
+                records |= job.result()
+            path.unlink(missing_ok=True)
+        pending[:] = left
+
     with tempfile.TemporaryDirectory() as tmp:
         for fold in range(5):
+            _collect(wait=False)
             if split:
                 fit, test = split(fold)
             else:
                 test = [c for c in clips if phrase_fold(c.meta["phrase"]) == fold]
                 fit = usable([c for c in clips if phrase_fold(c.meta["phrase"]) != fold], modes)
-            assert not {c.meta["phrase"] for c in test} & {c.meta["phrase"] for c in fit}
+            if both := {c.meta["phrase"] for c in test} & {c.meta["phrase"] for c in fit}:
+                raise AssertionError(f"phrases on both sides of the split: {sorted(both)}")
             t, weights = time.time(), Path(tmp) / f"{fold}.pth"
             torch.save(train(model, start, fit), weights)
             print(f"{name} fold {fold + 1}/5: trained on {len(fit)} clips in {time.time() - t:.0f} s", flush=True)
-            jobs += [readers.submit(read_clips, weights, test[i::2], commands) for i in range(2)]
-        for job in jobs:
-            records |= job.result()
-    assert records.keys() == {c.id for c in clips}
+            fold_jobs = [readers.submit(read_clips, weights, test[i::2], commands) for i in range(2)]
+            pending.append((weights, fold_jobs))
+        _collect(wait=True)
+    if records.keys() != {c.id for c in clips}:
+        raise AssertionError("readings do not match the test clips")
     folder = folder or READINGS
     folder.mkdir(parents=True, exist_ok=True)
     (folder / f"{name}.json").write_text(json.dumps({"clips": records}))
@@ -179,20 +506,21 @@ def main() -> None:
         variants["aloud+mouthed+live"] = ("aloud", "mouthed", "live")
     if len({phrase_fold(c.meta["phrase"]) for c in usable(clips, ("aloud",))}) < 5:
         sys.exit("Need phrases said aloud in all 5 groups. Finish the recording first.")
+    for c in clips:
+        c.mouth()  # cached now, so the trainer and readers never write the same crop file at once
     # The goal is measured on the 50 commands: Step 4b's extra takes help training but would overweight 10 phrases here.
     target = usable(clips, ("mouthed",), ("command", "sample")) or usable(clips, ("aloud",))
     best = None
-    readers = ProcessPoolExecutor(2, mp_context=multiprocessing.get_context("spawn"))
-    for variant, modes in variants.items():
-        records = cross_validate(f"{a.participant}-tuned-{variant}", model, start, clips, modes, readers)
-        acc, low, high = word_accuracy([(c.meta["phrase"], records[c.id]["text"]) for c in target])
-        print(f"{variant}: {acc:.0%} of words right on unseen phrases ({low:.0%} to {high:.0%})", flush=True)
-        if "aloud+mouthed+live" in variants:
-            real, low, high = word_accuracy([(c.meta["phrase"], records[c.id]["text"]) for c in live])
-            print(f"{variant}: {real:.0%} on {len(live)} live takes ({low:.0%} to {high:.0%})", flush=True)
-        if best is None or acc > best[0]:
-            best = (acc, variant, modes, records)
-    readers.shutdown()
+    with ProcessPoolExecutor(2, mp_context=multiprocessing.get_context("spawn")) as readers:
+        for variant, modes in variants.items():
+            records = cross_validate(f"{a.participant}-tuned-{variant}", model, start, clips, modes, readers)
+            acc, low, high = word_accuracy([(c.meta["phrase"], records[c.id]["text"]) for c in target])
+            print(f"{variant}: {acc:.0%} of words right on unseen phrases ({low:.0%} to {high:.0%})", flush=True)
+            if "aloud+mouthed+live" in variants:
+                real, low, high = word_accuracy([(c.meta["phrase"], records[c.id]["text"]) for c in live])
+                print(f"{variant}: {real:.0%} on {len(live)} live takes ({low:.0%} to {high:.0%})", flush=True)
+            if best is None or acc > best[0]:
+                best = (acc, variant, modes, records)
     _, variant, modes, records = best
     threshold = pick_threshold([r["ranked"][0][1] - r["free"] for c in target
                                 if (r := records[c.id])["ranked"][0][0] == c.meta["phrase"]])

@@ -13,9 +13,10 @@ from pathlib import Path
 
 import numpy as np
 import torch
-from torch.nn.utils.rnn import pad_sequence
 
 from . import VENDOR, WEIGHTS
+from .fast_decode import fast_beam_search, fast_decoder_log_probs
+from .kernels import patch_model_kernels
 
 DEVICE = "mps" if torch.backends.mps.is_available() else "cpu"
 _loaded_repo = None
@@ -47,7 +48,7 @@ def pixels(crops: np.ndarray, size: int = 88) -> torch.Tensor:
 class Chaplin:
     """LRS3_V_WER19.1, from Visual_Speech_Recognition_for_Multiple_Languages, as shipped by Chaplin."""
 
-    name, repo, lm_weight = "chaplin", "chaplin", 0.3
+    name, repo, lm_weight = "chaplin", "chaplin", 0.2
     _quick, _last = False, None  # (clip, its features), see encoded
 
     def __init__(self, device: str = "cpu"):
@@ -62,6 +63,7 @@ class Chaplin:
         self.ids = {t: i for i, t in enumerate(self.tokens)}
         self.eos = len(self.tokens) - 1
         self.model = self._build().to(device).eval()
+        patch_model_kernels(self, rel_attn_sdpa=True)
         self.beam = self._beam_search()  # shares self.model's weights
 
     def _build(self):
@@ -106,13 +108,22 @@ class Chaplin:
         x = pixels(crops).to(self.device)[None, None]
         return self.model.encoder(x, None)[0][0]
 
+    def _weight_version(self) -> int | None:
+        m = getattr(self, "model", None)
+        if not isinstance(m, torch.nn.Module):
+            return None
+        return sum(p._version for p in m.parameters()) + sum(b._version for b in m.buffers())
+
     @torch.no_grad()
     def encoded(self, crops: np.ndarray) -> torch.Tensor:
-        """encode() for reading. Once quick() was called it is remembered for the last clip, which ranking, searching and
-        judging all need. Not before: experiments change the weights in between."""
-        if not self._quick:
+        """encode() for reading, caching the last clip safely across weight reloads."""
+        m = getattr(self, "model", None)
+        is_module = isinstance(m, torch.nn.Module)
+        if is_module and m.training:
             return self.encode(crops)
-        key = crops.shape, crops.tobytes(), self.device
+        if not self._quick and not is_module:
+            return self.encode(crops)
+        key = crops.shape, crops.dtype.str, crops.tobytes(), self.device, self._weight_version()
         if self._last is None or self._last[0] != key:
             self._last = key, self.encode(crops)
         return self._last[1]
@@ -124,7 +135,16 @@ class Chaplin:
 
     @torch.no_grad()
     def read(self, crops: np.ndarray) -> str:
-        return self.text(self.beam(self.encode(crops))[0].yseq.tolist())
+        hyps = fast_beam_search(
+            self,
+            self.encoded(crops),
+            beam_size=self.beam.beam_size,
+            ctc_weight=0.1,
+            lm_weight=self.lm_weight,
+            pre_beam_score_key="full",
+            return_nbest=1,
+        )
+        return self.text(hyps[0].yseq.tolist()) if hyps else ""
 
     def text(self, ids: list[int]) -> str:
         words = "".join(self.tokens[i] for i in ids if 0 < i < self.eos)
@@ -144,15 +164,7 @@ class Chaplin:
         return self._ctc_log_probs(enc, [torch.tensor(self.tokenize(t)) for t in texts])
 
     def _decoder_log_probs(self, enc, ys):
-        from espnet.nets.pytorch_backend.transformer.mask import subsequent_mask
-
-        eos = torch.tensor([self.eos])
-        inp = pad_sequence([torch.cat([eos, y]) for y in ys], batch_first=True, padding_value=self.eos).to(self.device)
-        out = pad_sequence([torch.cat([y, eos]) for y in ys], batch_first=True, padding_value=-1).to(self.device)
-        mask = subsequent_mask(inp.size(1), device=inp.device)[None]
-        logits, _ = self.model.decoder(inp, mask, enc[None].expand(len(ys), -1, -1), None)
-        lp = logits.log_softmax(-1).gather(-1, out.clamp(min=0)[..., None])[..., 0]
-        return (lp * (out >= 0)).sum(1).cpu()
+        return fast_decoder_log_probs(self, enc, ys)
 
     def _ctc_log_probs(self, enc, ys):
         lp = self.model.ctc.ctc_lo(enc).log_softmax(-1).cpu()  # CTC loss is not on the Mac GPU
@@ -177,6 +189,43 @@ class AutoAvsr(Chaplin):
     def encode(self, crops):
         x = pixels(crops).to(self.device)[None, :, None]
         return self.model.encoder(self.model.proj_encoder(self.model.frontend(x)), None)[0][0]
+
+
+def map_autoavsr_state_dict(sd: dict) -> dict:
+    """Map Auto-AVSR state dict keys into Chaplin's E2E parameter layout (idempotent)."""
+    out = {}
+    for k, v in sd.items():
+        if k.startswith("frontend."):
+            out["encoder." + k] = v
+        elif k.startswith("proj_encoder."):
+            out["encoder.embed.0." + k[len("proj_encoder.") :]] = v
+        else:
+            out[k] = v
+    return out
+
+
+class _AutoAvsrInChaplin(Chaplin):
+    """Auto-AVSR weights loaded into Chaplin's E2E architecture (in-process, no espnet clash)."""
+
+    name, repo, lm_weight = "auto_avsr", "chaplin", 0.0
+
+    def _build(self):
+        from espnet.nets.pytorch_backend.e2e_asr_transformer import E2E
+
+        args = json.loads(_weights("chaplin.json").read_text())
+        model = E2E(len(self.tokens), argparse.Namespace(**(args if isinstance(args, dict) else args[2])))
+        sd = map_autoavsr_state_dict(torch.load(_weights("auto_avsr.pth"), map_location="cpu", weights_only=True))
+        model.load_state_dict(sd)
+        return model
+
+
+def load_autoavsr_in_chaplin(weights: Path | None = None, device: str = "cpu") -> Chaplin:
+    """Load Auto-AVSR (plus optional tuned weights) directly into Chaplin's E2E without a subprocess."""
+    model = _AutoAvsrInChaplin(device)
+    if weights is not None:
+        sd = map_autoavsr_state_dict(torch.load(weights, map_location=device, weights_only=True))
+        model.model.load_state_dict(sd, strict=False)
+    return model
 
 
 MODELS = {m.name: m for m in (Chaplin, AutoAvsr)}
