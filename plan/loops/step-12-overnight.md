@@ -26,19 +26,45 @@ Less time between a request and its result, with no fewer right ones. Jack's bar
 
 ## Backlog
 
-Best expected gain first. New findings go at the end and are sorted in.
+Best expected gain first. New findings go in as they come.
 
 | # | Task | Why | State |
 |---|---|---|---|
-| 1 | Do not wait after the last step when nothing will be looked at | 0.35 s in most requests of one round | open |
-| 2 | Between steps, wait until the app is ready, not always 0.35 s | "press cmd+n", "type ..." waits longer than the work takes | open |
-| 3 | A control or menu item named word for word needs no model | about 0.9 s a request | open |
-| 4 | Fewer second model calls | each costs about 0.9 s; see which requests take them | open |
-| 5 | Look into the wrong answers of the baseline | right answers first | open |
+| 1 | Do not wait after the last step when nothing will be looked at | 0.35 s in most requests of one round | done, attempt 1 |
+| 2 | Between steps, wait until the app is ready, not always 0.35 s | "press cmd+n", "type ..." waited longer than the work takes | done, attempt 1 |
+| 3 | A control or menu item named word for word needs no model | about 0.9 s a request | done, attempt 1 |
+| 4 | Steps by name for controls that only show later; steps for another app at once | took 2 to 5 model calls | done, attempt 2 |
+| 5 | A request of two simple parts should not build a task graph first | "make a note ... and remind me ..." 7 calls, "go back to the poem and add a line" 6 | open |
+| 6 | After writing into a page it goes on looking ("write an outline about bees": 6 calls) | 12 s | open |
+| 7 | "bin the report": it asks instead of looking in the other folders | wrong answer, attempt 2 | open |
+| 8 | "turn the spotify volume all the way up": gave up without a step, once a drag | wrong answer, attempts 0 and 2 | open |
+| 9 | "now show it to me": the page opened without the red title | wrong answer, attempts 1 and 2: is it the edit, the file or the check? | open |
+| 10 | "go back to the dentist one": it closes the browser tab first | wrong answer, attempts 1 and 2 | open |
+| 11 | Changing a part of a text pastes all of it again: select only that part (AXSelectedTextRange), so its styles stay | notes with bold words lose them | open |
+| 12 | Settings pages and drafts always wait 1 s when their app is in front already | up to 1 s | open |
+| 13 | After a click by picture that shows nothing, one more model call only to say "done" | 1.1 s in 3 of 12 practice tasks | open |
+| 14 | A list of risky buttons in common apps, each of which must ask (PLAN.md part 3, 9) | safety of steps by name | open |
+| 15 | New made-up exam sessions: the 97 have been looked at too often to be a fair test | before any claim | open |
+| 16 | The side-by-side exam, old against new, and the final numbers | limit 4 | open |
+
+## How to test quickly
+
+- All tests in parallel parts: about 25 s. The slowest is the real local model.
+- `sessions dev --brain claude --model sonnet --jobs 8`: 28 s, about 5% of the Pro plan's 5-hour limit. New against new only: model times go up when several run at once.
+- For a claim, run old and new at the same time with the same `--jobs`. The old planner is `git show d4fd022:src/silent_dive/recipe.py` with today's `world.py` and `sessions.py`.
 
 ## Attempts
 
+All on Jack's M5 Pro, Claude `sonnet` 5.6, practice Mac, no real click.
+
 | # | What changed | Result | Evidence | Next |
 |---|---|---|---|---|
+| 0 | Nothing: the baseline. Three of its wrong answers were the practice Mac's own fault (it could not answer the planner's question), three more an empty reminder it kept | 90 of 97, 2.11 s, 2.02 calls | `--jobs 3` | Mend the practice Mac |
+| 1 | Waits only as long as needed; named controls without the model; all of a text goes into a message; the practice Mac mended | **94 of 97 against 91 for the old planner, median 1.93 s against 2.57 s, unsafe 0 and 0.** 24.9% faster: limit 4 missed by a hair. Tests: all passed, 1 skipped | Both at the same time, `--jobs 4` each | Fewer model calls |
+| 2 | Steps by name; `replace`; `switch ... on/off`, which never turns the wrong way; only opening an app ends there | 92 of 97, median **1.64 s**, **1.55 calls** (2.07), unsafe 0. Not beside the old planner, so the seconds are not a comparison. Tests: all passed, 1 skipped | `--jobs 8` | Backlog 5 to 10 |
+
+## What a request costs
+
+Measured with 6 made-up requests, one at a time: 0.53 s until Claude's first word and 0.33 s of writing. Neither can be made shorter from here, so what is left is fewer calls and fewer waits. Reading an app again takes 0.01 to 0.09 s (9 apps, read only). `settle` ends 0.36 s after a step that shows nothing, and has not been timed after a real one: that takes a key press.
 
 ## Result
