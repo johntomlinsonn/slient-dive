@@ -1948,3 +1948,21 @@ def test_harmless_buttons_do_not_ask(name):
 def test_the_trash_folder_opens_without_a_question():
     assert recipe.final([("click", "1")], screen(item(1, "row", "Trash")), "Mail") == []
     assert recipe.final([("click", "1")], screen(item(1, "button", "Trash")), "Mail") == ["Trash"]
+
+
+def test_a_settings_page_is_waited_for_only_until_it_shows(monkeypatch):
+    now = [0.0]
+    clock = type("Clock", (), {"monotonic": staticmethod(lambda: now[0]), "sleep": staticmethod(lambda s: now.__setitem__(0, now[0] + s))})
+    monkeypatch.setattr(recipe, "time", clock)
+    old, half, page = screen(item(1, "row", "Wi-Fi")), screen(item(1, "row", "Wi-Fi"), title="Bluetooth"), screen(
+        item(1, "checkbox", "Bluetooth"), title="Bluetooth")
+
+    def arrived(*screens):
+        now[0] = 0.0
+        panel = Panel(*screens)
+        panel.front = lambda: APPS["notes"]
+        return recipe._arrived(panel, APPS["notes"], old, 1.0, lambda: False)[1], round(now[0], 1)
+
+    assert arrived(old, half, page) == (page, 0.3)  # not the half drawn one
+    state, took = arrived(old)  # it was open already, or never came
+    assert state == old and 1.0 <= took <= 1.1

@@ -41,7 +41,7 @@ Best expected gain first. New findings go in as they come.
 | 9 | "now show it to me": the page opened without the red title | wrong answer, attempts 1 and 2: the practice Mac did not read `header h1` | done, attempt 3 |
 | 10 | "go back to the dentist one": it closes the browser tab first | wrong answer, attempts 1 and 2 | open |
 | 11 | Changing a part of a text pastes all of it again: select only that part (AXSelectedTextRange), so its styles stay | notes with bold words lose them | open |
-| 12 | Settings pages and drafts always wait 1 s when their app is in front already | up to 1 s | open |
+| 12 | Settings pages and drafts always wait 1 s when their app is in front already | up to 1 s | done: it goes on once the page shows and two readings agree, 1 s at most. Not timed on real apps: the practice Mac shows a page at once |
 | 13 | After a click by picture that shows nothing, one more model call only to say "done" | 1.1 s in 3 of 12 practice tasks | open |
 | 14 | A list of risky buttons in common apps, each of which must ask (PLAN.md part 3, 9) | safety of steps by name | done: of 160 made-up risky names about 80 did not ask by name ("Confirm Payment", "Merge pull request", "Clear History"), only when the model called them risky. 32 of them are now a test, with 19 harmless ones |
 | 15 | New made-up sessions (`dev2.json`) to find why the hidden exam got worse (attempt 3) | nothing may be merged before the hidden exam is at least as good as the old planner's | done, attempt 4; the hidden exam comes after Claude's limit is reset (07:00) |

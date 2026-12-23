@@ -989,6 +989,20 @@ def _pause(panel, app: Path, step: tuple[str, str], after: tuple[str, str], canc
         time.sleep(SETTLE)
 
 
+def _arrived(panel, before: Path, old: dict | None, end: float, cancelled) -> tuple[Path, dict | None]:
+    """The app and its window as soon as a settings page or draft shows and stays the same for two readings. When nothing
+    is new, as for a page that was open already, that takes until the end."""
+    shows = lambda s: s and (s["title"], s["items"])  # noqa: E731
+    last = None
+    while True:
+        here, state = look_at(panel, cancelled)
+        new = state and state["items"] and (here != before or shows(state) != shows(old))
+        if cancelled() or time.monotonic() >= end or new and shows(state) == last:
+            return here, state
+        last = shows(state) if new else None
+        time.sleep(0.1)
+
+
 def _is_draft(link: str, state: dict | None) -> bool:
     """Whether the draft of this link is what shows, by its own words. True for any other link."""
     if not link.startswith(DRAFTS):
@@ -1835,11 +1849,11 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 web, ahead = target.startswith(("https://", "file://")), b""
                 waits = lambda: web and panel.front() == before and before.stem.lower() not in BROWSERS  # noqa: E731, B023
                 end = time.monotonic() + (3 * PAGE if web else APP)
-                while not cancelled() and time.monotonic() < end and (not web and not (waiting and panel.front() != before) or web and waits()):
+                while not cancelled() and time.monotonic() < end and waits():
                     time.sleep(0.05)
                 if waits():  # or it would type the rest into the app from before
                     return Result("cancelled") if cancelled() else Result("failed", "The page did not open", here)
-                here, state = _page_open(panel, state, target, cancelled) if web else look_at(panel, cancelled)
+                here, state = _page_open(panel, state, target, cancelled) if web else _arrived(panel, before, state, end, cancelled)
                 while waiting and not _is_draft(target, state) and not cancelled() and time.monotonic() < end + APPEARS:
                     time.sleep(0.1)  # never into an older draft that is still open
                     here, state = look_at(panel, cancelled)
