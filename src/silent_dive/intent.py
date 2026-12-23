@@ -67,8 +67,8 @@ def look_alikes(readings: list[str], names: Iterable[str]) -> list[str]:
 
 
 def guesses(readings: list[str], known: list[str], chat: Callable[[str, str], str], context: dict | None = None) -> list[str]:
-    """Commands the model thinks were meant, best first. context: "in_front" and "recent", see SYSTEM. Never
-    raises: without a model there are none."""
+    """Commands the model thinks were meant, best first. context: "in_front" and "recent", see SYSTEM.
+    A bad reply is no guess. RuntimeError when the model cannot be used at all: its message tells the user why."""
     if not any(map(_words, readings)):
         return []
     try:
@@ -77,7 +77,11 @@ def guesses(readings: list[str], known: list[str], chat: Callable[[str, str], st
         found = json.loads(reply[reply.index("[") : reply.rindex("]") + 1])
         if not all(isinstance(s, str) and len(s) <= LONGEST and s.isprintable() for s in found):
             return []
-    except Exception as e:  # no model, or a bad reply: go on without it
+    except RuntimeError:  # signed out, over its limit, not running: "I did not get that" would make them say it for ever
+        raise
+    except OSError as e:
+        raise RuntimeError("I cannot reach the AI. Is it still running?") from e
+    except Exception as e:  # a bad reply: go on without it
         print(f"No guess: {type(e).__name__}: {e}", flush=True)
         return []
     most = max(len(_words(r)) for r in readings[:3]) + 2  # a much longer one has made something up

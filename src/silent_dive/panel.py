@@ -63,11 +63,16 @@ class Panel:
         self._answers.put(None)
 
     def show(self, state: str, title: str = "", text: str = "") -> None:
-        """state: go, think, act, done, error or hide. text: a second, smaller line."""
+        """state: wait, go, lost, think, act, done, stop, error or hide. text: a second, smaller line."""
         try:
             self._send(state=state, title=title, text=text)
         except OSError:  # it is gone; the terminal still says everything
             pass
+
+    def lips(self, openness: float) -> None:
+        """One more bar beside "Listening", 0 to 1 high: they move with the user's mouth."""
+        with contextlib.suppress(OSError):
+            self._send(state="lips", n=round(openness * 100))
 
     def press(self, kind: str, what: list[list[int]] | str) -> None:
         """Press keys in the app in front. kind: keys, media, or type with the text."""
@@ -81,20 +86,20 @@ class Panel:
             self._proc.stdin.write(json.dumps(message) + "\n")
             self._proc.stdin.flush()
 
-    def ask(self, title: str, cancelled: Callable[[], bool] = lambda: False) -> bool:
+    def ask(self, title: str, text: str = "", cancelled: Callable[[], bool] = lambda: False) -> bool:
         """Return or Esc in the box, however long that takes. cancelled counts as a no."""
         self._forget()
-        self.show("ask", title)
+        self.show("ask", title, text)
         try:
             return self._answer(cancelled) == "yes"
         finally:
             self.show("hide")
 
-    def compose(self, cancelled: Callable[[], bool] = lambda: False) -> str:
-        """What the user types in the box, "" when they press Esc."""
+    def compose(self, title: str = "Type a request", words: str = "", cancelled: Callable[[], bool] = lambda: False) -> str:
+        """What the user types in the box, "" when they press Esc. words: there already, selected, to put right or replace."""
         with self._asking:  # as ask: a cancelled one is closed without an answer, so none is waited for later
             self._forget()
-            self.show("compose", "Type a request")
+            self.show("compose", title, words)
             try:
                 answer = self._answer(cancelled)
             finally:

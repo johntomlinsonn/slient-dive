@@ -10,6 +10,7 @@ import numpy as np
 RIGHT_OPTION = 61
 MAX_SECONDS = 15
 NO_PICTURE_SECONDS = 1
+UNSEEN_SECONDS = 0.4  # without a face before the box says so: one missed frame is not worth a word
 
 _cg = ctypes.CDLL("/System/Library/Frameworks/ApplicationServices.framework/ApplicationServices")
 _cf = ctypes.CDLL("/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation")
@@ -111,16 +112,25 @@ class Camera:
         self.close()
 
 
-def film(held, camera, tracker, show=lambda *_: None):
-    """(RGB frames, seconds, face points) from while the key is held, or None if no face was seen."""
+def openness(face, width: int, height: int) -> float:
+    """How far apart the lips are, 0 to 1. Only shown, as proof that the mouth is seen; the reader does not use it."""
+    top, bottom, left, right = face[[13, 14, 78, 308]] * (width, height)  # MediaPipe's inner lips and corners
+    wide = np.linalg.norm(right - left)
+    return float(min(1, np.linalg.norm(bottom - top) / wide / 0.45)) if wide else 0.0  # talking opens them to 0.3 of their width
+
+
+def film(held, camera, tracker, show=lambda *_: None, lips=lambda _: None):
+    """(RGB frames, seconds, face points) from while the key is held, or None if no face was seen.
+    lips(openness): called for each frame with a face."""
     while not held():
         time.sleep(0.005)
-    frames, times, points, problem = [], [], [], "I did not see your face. Hold the key until it says Go."
+    frames, times, points, problem = [], [], [], "I did not see your face. Look at the camera and hold right ⌥ until it says Listening."
     if not camera.ready():
         problem = "The camera did not open. Allow it for this app if macOS asks, then try again."
     else:
         end = time.monotonic() + MAX_SECONDS
-        last = time.monotonic()
+        last = seen = time.monotonic()
+        saying = ""
         while held() and time.monotonic() < end:
             ok, bgr = camera.read()
             t = time.monotonic()
@@ -134,11 +144,20 @@ def film(held, camera, tracker, show=lambda *_: None):
             last = t
             frame = cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB)
             face = tracker(frame, t)
+            found = np.isfinite(face).all()
+            if found:
+                seen = t
+                if saying != "go":
+                    saying = "go"
+                    show("go", "Listening", "Let go when you are done")
+                lips(openness(face, frame.shape[1], frame.shape[0]))
+            elif t - seen > UNSEEN_SECONDS and saying != "lost":
+                saying = "lost"
+                show("lost", "I can't see your mouth", "Face the camera, in the middle, in good light")
             if not frames:
-                if not np.isfinite(face).all():
+                if not found:
                     continue
                 print("GO", flush=True)
-                show("go", "Listening", "Let go when you are done")
             frames.append(frame)
             times.append(t)
             points.append(face)
@@ -146,7 +165,7 @@ def film(held, camera, tracker, show=lambda *_: None):
         print(problem, flush=True)
         show("error", problem)
     elif held():
-        show("think", "That is long enough. Let go of the key.")
+        show("wait", "That is long enough", "Let go of the key")
     while held():  # a stuck key must not film again
         time.sleep(0.01)
     return (frames, [t - times[0] for t in times], points) if frames else None

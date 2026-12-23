@@ -101,6 +101,11 @@ RISKY = re.compile(r"\b(send|reply|respond|forward this|call|tell|post|tweet|sha
                    r"shut ?down|(?:log|sign) (?:me )?(?:out|off)|quit|unsubscribe|check ?out|reset)\b|(^|\band )(text|message|e-?mail) ", re.I)
 NEVER_MIND = ["cancel", "cancel that", "never mind"]
 CLOCK = ["what time is it", "what is the date"]
+HELP = ["what can i say", "what can i ask", "what can i do", "what can you do", "help", "help me"]
+CAN_SAY = """“open notes”, “close this tab”, “scroll down”
+“search youtube for cats”, “type hello”
+Or ask for anything in the app in front.
+“no, …” corrects me, “undo that” is ⌘Z."""
 
 # From here to Action: what only find() knows. The lip reader picks from vocabulary(), and a longer list misreads more.
 MORE_KEYS = {  # window shortcuts are the defaults in KeyboardSettings.appex, DefaultShortcutsTable.xml
@@ -294,7 +299,7 @@ def _more() -> dict[str, Action]:
     table |= dict.fromkeys(["play", "press play", "pause", "press pause"], _table()["play or pause the music"])
     battery = ["battery level", "what is my battery", "what's my battery", "how much battery do i have",
                "how much battery is left"]
-    return table | dict.fromkeys(battery, Action("say", "battery", ""))
+    return table | dict.fromkeys(battery, Action("say", "battery", "")) | dict.fromkeys(HELP, Action("say", "help", CAN_SAY))
 
 
 @functools.cache

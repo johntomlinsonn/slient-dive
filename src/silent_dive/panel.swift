@@ -1,5 +1,6 @@
 // The box that drops out of the notch: what Silent Dive is thinking and what it is about to do. panel.py drives it.
 // In, one JSON object a line: {"state": "...", "title": "...", "text": "..."}. Out: "yes" or "no", after the state ask.
+// {"state": "lips", "n": 0 to 100} adds a bar beside "go": how far open the mouth is.
 // It also presses keys, for actions.py: {"state": "keys" or "media", "strokes": [[code, flags]]}. With "app", the path of
 // an app (recipe.py): keys and text go there once it is in front with a window; out: "ok", or "away" if it never is.
 // "paste": true puts that text in through the clipboard, which then gets back what was on it.
@@ -10,7 +11,7 @@
 // {"state": "shot", "app"} answers with a JPEG of its front window in base64, or "denied", "away" or "late". Over that
 // picture, x and y on a 0-1000 grid: "under" answers {role, name}; "at" (x, y, count), "drag" (x, y, x2, y2) and "scroll"
 // (x, y, dy) answer "ok", "away" or "gone" (the window moved or closed, or something covers the point).
-// {"state": "compose"} asks for a typed request: "typed WORDS", or "no" after Esc. {"state": "ring", "app", "text", "seconds"
+// {"state": "compose"} asks for a typed request, with "text" there already: "typed WORDS", or "no" after Esc. {"state": "ring", "app", "text", "seconds"
 // and "n" or "x" and "y"} draws a circle there that clicks go through.
 // {"state": "draw", "shapes", "text": app or ""} draws over the screen, over the last shot of that app or in a square in the
 // middle; "drawn" answers "yes" or "no", "wipe" clears it. "act" with "shapes" pastes them into the app as a picture.
@@ -29,7 +30,7 @@ struct Mark: Decodable, Equatable {
 }
 
 struct Message: Decodable, Equatable {
-    var state: String  // go, think, act, ask, done, error, hide
+    var state: String  // wait, go, lost, think, act, ask, compose, done, stop, error, hide
     var title: String?
     var text: String?
     var strokes: [[Int]]?
@@ -52,6 +53,9 @@ final class Model: ObservableObject {
     @Published var message = Message(state: "hide")
     @Published var open = false
     @Published var words = ""  // typed so far. Not @State: that needs all of Xcode to build
+    @Published var lips = Model.still
+    @Published var hasKeys = true  // the box gets the keys: not after a click elsewhere
+    static let still = [CGFloat](repeating: 0, count: 18)
     var notch = CGSize(width: 190, height: 32)
 
     func answer(_ text: String) {
@@ -98,6 +102,17 @@ struct Key: View {
     }
 }
 
+/// The mouth over the last half second or so: proof that it is seen, as a voice app shows a sound wave.
+struct Lips: View {
+    let open: [CGFloat]
+    var body: some View {
+        HStack(spacing: 2.5) {
+            ForEach(open.indices, id: \.self) { Capsule().fill(canopy).frame(width: 3, height: 4 + 22 * open[$0]) }
+        }
+        .frame(height: 26).accessibilityHidden(true)
+    }
+}
+
 /// One line to type a request in.
 struct Compose: View {
     @ObservedObject var model: Model
@@ -122,9 +137,11 @@ struct Content: View {
         HStack(alignment: .center, spacing: 12) {
             Group {
                 switch m.state {
-                case "think", "act": ProgressView().controlSize(.small).colorScheme(.dark).brightness(0.5)
+                case "wait", "think", "act": ProgressView().controlSize(.small).colorScheme(.dark).brightness(0.5)
                 case "done": Image(systemName: "checkmark.circle.fill").foregroundStyle(landed)
                 case "error": Image(systemName: "exclamationmark.circle.fill").foregroundStyle(cutaway)
+                case "stop": Image(systemName: "xmark.circle.fill").foregroundStyle(ink2)
+                case "lost": Image(systemName: "eye.slash.fill").foregroundStyle(cutaway)
                 case "compose": Image(systemName: "keyboard").foregroundStyle(canopy)
                 case "ask": Image(systemName: "questionmark.circle.fill").foregroundStyle(canopy)
                 default: Image(systemName: "mouth.fill").foregroundStyle(canopy)
@@ -134,19 +151,24 @@ struct Content: View {
             VStack(alignment: .leading, spacing: 3) {
                 // The words come from a lip reader and a language model: shown verbatim, never as markup.
                 Text(verbatim: m.title ?? "").font(.system(size: m.state == "compose" ? 11 : 14, weight: .semibold))
-                    .foregroundStyle(m.state == "compose" ? ink2 : ink).lineLimit(m.state == "done" ? 6 : 2)
-                if m.state == "compose" { Compose(model: model) }
-                if let text = m.text, !text.isEmpty {
-                    Text(verbatim: text).font(.system(size: 12)).foregroundStyle(ink2).lineLimit(2)
+                    .foregroundStyle(m.state == "compose" ? ink2 : ink).lineLimit(["ask", "done", "error"].contains(m.state) ? 6 : 3)
+                if m.state == "compose" {
+                    Compose(model: model)
+                } else if let text = m.text, !text.isEmpty {
+                    Text(verbatim: text).font(.system(size: 12)).foregroundStyle(ink2).lineLimit(4)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             switch m.state {
+            case "go": Lips(open: model.lips)
             case "think", "act": Key(text: "right ⌥", what: "cancel")
             case "ask":
-                Button { model.answer("yes") } label: { Key(text: "return", what: "yes") }.buttonStyle(.plain)
-                Button { model.answer("no") } label: { Key(text: "esc", what: "no") }.buttonStyle(.plain)
-            case "compose": Key(text: "return", what: "go")
+                Button { model.answer("yes") } label: { Key(text: model.hasKeys ? "return" : "click", what: "yes") }.buttonStyle(.plain)
+                Button { model.answer("no") } label: { Key(text: model.hasKeys ? "esc" : "click", what: "no") }.buttonStyle(.plain)
+            case "compose" where !model.hasKeys: Key(text: "click", what: "to type")
+            case "compose":
+                Key(text: "return", what: "go")
+                Key(text: "esc", what: "close")
             default: EmptyView()
             }
         }
@@ -190,6 +212,8 @@ final class Panel: NSPanel {
         contentView = Host(rootView: Root(model: model))
     }
     override var canBecomeKey: Bool { ["ask", "compose"].contains(model.message.state) }
+    override func becomeKey() { super.becomeKey(); model.hasKeys = true }
+    override func resignKey() { super.resignKey(); model.hasKeys = false }
     override func constrainFrameRect(_ rect: NSRect, to screen: NSScreen?) -> NSRect { rect }  // over the menu bar
 
     override func keyDown(with event: NSEvent) {
@@ -1102,7 +1126,7 @@ func place() {
     } else {
         model.notch = CGSize(width: 190, height: 6)
     }
-    let size = CGSize(width: 520, height: 200)  // room for the box, its shadow and its bounce
+    let size = CGSize(width: 520, height: 300)  // room for the box, its shadow and its bounce
     panel.setFrame(CGRect(x: f.midX - size.width / 2, y: f.maxY - size.height, width: size.width, height: size.height),
                    display: true)
 }
@@ -1110,6 +1134,7 @@ func place() {
 func show(_ message: Message) {
     if message.state == "front" { return say(NSWorkspace.shared.frontmostApplication?.bundleURL?.path ?? "") }
     if message.state == "missing" { return say(missing()) }
+    if message.state == "lips" { return model.lips = Array(model.lips.dropFirst()) + [CGFloat(min(100, max(0, message.n ?? 0))) / 100] }
     if message.state == "drawn" { return say(sheet == nil ? "no" : "yes") }
     if message.state == "wipe" { wipe(); return say("ok") }
     if message.state == "draw" {
@@ -1147,15 +1172,26 @@ func show(_ message: Message) {
     if !model.open { place() }
     panel.ignoresMouseEvents = !asking
     if wasAsking && !asking { panel.orderOut(nil) }
-    if message.state == "compose" { model.words = "" }
+    if message.state == "compose" { model.words = message.text ?? "" }
+    if message.state == "go" { model.lips = Model.still }
+    let all = [message.title ?? "", message.text ?? ""].filter { !$0.isEmpty }.joined(separator: ". ")
+    if message != model.message || !model.open {  // the box never takes the focus just to be read out
+        let urgent: NSAccessibilityPriorityLevel = asking || message.state == "error" ? .high : .medium
+        NSAccessibility.post(element: panel, notification: .announcementRequested,
+                             userInfo: [.announcement: all, .priority: urgent.rawValue])
+    }
     withAnimation(still ? nil : .spring(response: 0.32, dampingFraction: 0.8)) {
         model.message = message
         model.open = true
     }
-    if asking { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
-    if ["done", "error"].contains(message.state) {
-        let reading = min(12, Double((message.title ?? "").count) / 14)  // an answer has to be read
-        DispatchQueue.main.asyncAfter(deadline: .now() + max(message.state == "done" ? 2 : 4, reading)) {
+    if asking {  // it takes clicks now, also where it is see-through: so no lower than the box
+        let height = NSHostingView(rootView: Content(model: model)).fittingSize.height + 12, top = panel.frame.maxY
+        panel.setFrame(CGRect(x: panel.frame.minX, y: top - height, width: panel.frame.width, height: height), display: true)
+        panel.makeKeyAndOrderFront(nil)
+    } else { panel.orderFrontRegardless() }
+    if ["done", "stop", "error"].contains(message.state) {
+        let reading = min(12, Double(all.count) / 14)  // an answer has to be read
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(message.state == "error" ? 4 : 3, reading)) {
             if shown == this { show(Message(state: "hide")) }
         }
     }

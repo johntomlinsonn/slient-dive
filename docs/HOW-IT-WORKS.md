@@ -25,7 +25,7 @@ For people changing the code. The [README](../README.md) covers setup and use, a
    `silent_dive.practice --act` tests this on ten fixed tasks with the real mouse; a person starts it.
 
    `memory.py` gives the planner what was asked and done before (see Memory).
-5. **Telling the user.** The box in the notch (`panel.py`, `panel.swift`) shows what it is thinking and doing, and asks yes or no where needed. Return means yes, Esc means no.
+5. **Telling the user.** The box in the notch (`panel.py`, `panel.swift`) shows what it is thinking and doing, and asks yes or no where needed. Return means yes, Esc means no. While the key is held, bars move with the lips (`listen.openness`, only shown, never used for reading), and it says when no face has been seen for 0.4 seconds. The second line says what it understood, so that a misread shows. After a request that went wrong, a tap brings its words back to be corrected. An AI that cannot be used (signed out, over its limit) says so instead of "I did not get that".
 
 ## Ways to run it
 
