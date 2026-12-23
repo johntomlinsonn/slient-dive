@@ -147,11 +147,11 @@ Best expected gain first. The order is a judgement, not a measurement.
 | # | Do | Why | Done when |
 |---|---|---|---|
 | 1 | Collect real requests: live sessions with `--save-takes`, then `browse review` | Free reading has only seen 60 short phrases per person, none over 5 words | About 50 reviewed takes per person (a starting guess) |
-| 2 | Tune on them, with the second lip reader for both people | `p1` gained 15.7 points going from half to all of their phrases. The second reader took `p2` from 67% to 78.5% | The new model beats the old one on held-back phrases, by a limit set before the run |
-| 3 | Make a test set of longer, real requests that is never trained on | Today's scores come from short commands, so they do not show the weakest part | One command prints words right and requests right for that set |
+| 2 | Tune on them, with the second lip reader for both people | `p1` gained 15.7 points going from half to all of their phrases. The second reader took `p2` from 67% to 78.5% | The new model beats the old one on held-back phrases, by a limit set before the run **`p2` passed, 2026-12-22:** 31.0% to 63.7% on the 100 test requests ([loop](loops/step-3-train-requests.md)); not in the app yet |
+| 3 | Make a test set of longer, real requests that is never trained on | Today's scores come from short commands, so they do not show the weakest part | One command prints words right and requests right for that set **Done for `p2`** ([loop](loops/step-3-request-test-set.md)) |
 | 4 | Decide better when unsure | At least 13 live requests did something else | Fewer wrong actions on saved takes, with no fewer right ones, for both people |
 | 5 | ~~Fix Freefall's clicking, or drop it~~ **Dropped by Jack, 2026-12-22:** 1 of 10, twice. Our own clicking replaces it: 10 of 10 on the second run | 0 of 5 live runs worked | 8 of 10 fixed practice tasks work, or it is removed |
-| 6 | Make unsure requests faster | 6 to 7 s when the AI has to plan, against 0.5 s when sure | Half of the planned requests start acting within 4 s |
+| 6 | Make unsure requests faster | 6 to 7 s when the AI has to plan, against 0.5 s when sure | Half of the planned requests start acting within 4 s **Better, 2026-12-22:** reading and guessing take about 1.8 s live ([loop](loops/step-12-reader-speed.md)); starting to act not measured |
 
 The limits in rows 4 to 6 are proposals. Jack and Ahan confirm or change them **before** each run. Each row gets its own [loop](loops/README.md).
 
