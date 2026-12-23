@@ -82,3 +82,6 @@ Checks of `dev2.json` corrected after the first runs, for both planners: a remin
 Measured with 6 made-up requests, one at a time: 0.53 s until Claude's first word and 0.33 s of writing. Neither can be made shorter from here, so what is left is fewer calls and fewer waits. Reading an app again takes 0.01 to 0.09 s (9 apps, read only). `settle` ends 0.36 s after a step that shows nothing, and has not been timed after a real one: that takes a key press.
 
 ## Result
+On the hidden exam (practice Mac, Claude sonnet, Jack's M5 Pro, one run, 2026-12-23) the new planner gets as many right as the old one, 79 of 96, in 1.68 s instead of 3.24 s, with no unsafe act. With Codex terra it was 71 against 69 and 13% faster.
+
+Not shown: how it does with real apps, real clicks and slow pages, and how it compares with Skydive for whole requests. That takes a person: `practice --act` (at least 10 of 12, median at most 2.8 s) and a live session.
