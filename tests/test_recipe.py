@@ -2008,3 +2008,31 @@ def test_return_waits_for_a_page_but_not_in_a_google_doc(work, monkeypatch, url,
 def test_a_list_not_found_here_is_looked_for_in_other_apps(work, request_, looks):
     _, _, _, prompts, _ = work(reply("Notes", "say Could not find it"), *[reply("Notes", "say Could not find it")] * 2, request=request_)
     assert ("Look once where else it may be" in prompts[1]) == looks
+
+
+@pytest.mark.parametrize("app, steps, asks", [
+    ("Messages", [("set", "1 Alex"), ("press", "return")], []),  # it only picks the person
+    ("Messages", [("set", "1 Alex"), ("press", "return"), ("press", "return")], ["Press Return"]),
+    ("Slack", [("press", "cmd+k"), ("type", "sam"), ("press", "return")], []),
+    ("Slack", [("press", "cmd+k"), ("type", "sam"), ("press", "return"), ("type", "hi"), ("press", "return")], ["Press Return"])])
+def test_only_the_return_that_picks_somebody_is_free(app, steps, asks):
+    assert recipe.final(steps, screen(item(1, "field", "To:"), item(2, "area", "Message") | {"value": "I am late"}), app) == asks
+
+
+def test_a_message_to_a_new_person_is_never_sent_unasked(work, monkeypatch):
+    """Neither the request nor the model says that it is risky."""
+    monkeypatch.setitem(APPS, "notes", APPS["messages"])
+    draft = screen(item(1, "field", "To:", focused=True), item(2, "area", "Message") | {"value": "I am late"})
+    got, log, asked, *_ = work(reply("Messages", "set 1 Alex", "press return", "press return"), panel=Panel(draft), state=draft,
+                               request="let alex know i am late", yes=False)
+    assert got.status == "cancelled" and asked == ["Press Return?"]
+    assert sum(x == ("act", "Messages", [[36, 0]]) for x in log) <= 1
+
+
+def test_the_button_beside_another_thing_is_another_button():
+    def rows(*names):
+        return screen(*(i for n, name in enumerate(names) for i in (item(3 * n + 1, "link", name), item(3 * n + 2, "button", "Archive"),
+                                                                     item(3 * n + 3, "button", "Delete"))))
+    old = rows("Ana: invoice", "Ben: lunch")
+    assert recipe._still(("click", "3"), old, rows("New: hello", "Ana: invoice")) is None
+    assert recipe._still(("click", "6"), old, rows("Ana: invoice", "Ben: lunch")) == ("click", "6")

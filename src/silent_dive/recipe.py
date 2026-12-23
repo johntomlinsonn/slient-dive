@@ -726,6 +726,8 @@ def final(steps, state: dict | None, app: str, pointed: dict | None = None) -> l
                 elif what != "space" and not search and (
                         app.lower() in RETURN_ACTS or asks(state["items"]) or focus and MESSAGES.search(focus["name"])):
                     out.append("Press Return")
+                if search and what != "space":  # it picked what was looked for: the next Return acts on that, and may send
+                    focus, searching = None, False
             elif what in ("delete", "forward_delete"):
                 if role not in ("field", "area") and not searching:
                     out.append("Delete")
@@ -1719,7 +1721,9 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 has = lambda s: next(((i["role"], i["name"]) for i in (s or {"items": []})["items"] if i["focused"]), None)  # noqa: E731
                 known = has(live) or step[0] in ("click", "double", "menu")
                 need = final([step], live, front) if known and why != [request] else why
-                need = [w for w in need if w not in approved and (w in why or w != "Press Return")]
+                if step == ("press", "return") and "Press Return" in why:  # the cursor may still be on its way out of the To field
+                    need = [*need, "Press Return"]
+                need = [w for w in dict.fromkeys(need) if w not in approved and (w in why or w != "Press Return")]
                 if need:
                     words = " and ".join(need)
                     if not ask(f"{words[:1].upper()}{words[1:]}?"):
@@ -2052,6 +2056,12 @@ def _picked(row: dict, state: dict) -> None:
         raise RuntimeError(f"I could not select “{row['name'][:40]}”, so I stopped")
 
 
+def _beside(items: list[dict], item: dict) -> str:
+    """The last name before it that is there only once: which row a Delete button belongs to."""
+    names = Counter((i["role"], i["name"]) for i in items)
+    return next((i["name"] for i in reversed(items[:items.index(item)]) if names[i["role"], i["name"]] < 2), "")
+
+
 def _still(step: tuple[str, str], old: dict | None, new: dict | None) -> tuple[str, str] | None:
     """The same step by the numbers of a newer reading: each reading numbers what it finds afresh. None when its control is
     gone, or cannot be told from others of that name."""
@@ -2060,7 +2070,7 @@ def _still(step: tuple[str, str], old: dict | None, new: dict | None) -> tuple[s
     n, _, text = step[1].partition(" ")
     item = _item(old, n)
     was, now = ([i for i in s["items"] if (i["role"], i["name"]) == (item["role"], item["name"])] for s in (old, new))
-    if len(was) != len(now):
+    if len(was) != len(now) or len(was) > 1 and _beside(old["items"], item) != _beside(new["items"], now[was.index(item)]):
         return None
     return step[0], f"{now[was.index(item)]['n']} {text}".strip()
 
