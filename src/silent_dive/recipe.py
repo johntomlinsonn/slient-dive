@@ -96,6 +96,15 @@ FINAL = re.compile(r"\b(send|reply all|deletes?|remove|erase|trash|bin|discard|d
                    r"sign out|log ?(?:out|off)|quit|replace(?!.*(?:…|\.\.\.))(?: all)?|leave meeting|unsubscribe|reset|shut down|restart|uninstall|donate|"
                    r"subscribe|charge|nudge|notify|invite|take (?:card|cash|payment|deposit)|void|e-?mail \w+|"
                    r"^facetime|dial|(?:start|join) (?:an? )?(?:audio|video|meeting)|(?:audio|video) chat)\b", re.I)
+# The same, for names only: in a request these words mostly mean something else ("the merge meeting", "a report").
+LASTING = re.compile(
+    r"\b(unsend|clear (?:all|(?:browsing )?(?:history|data))|revert|payment|(?:complete|confirm) (?:order|booking|reservation|merge)|"
+    r"start (?:your )?(?:free )?trial|upgrade|withdraw|(?:book|order|apply|update) now|place bid|turn in|merge pull request|squash and merge|"
+    r"push origin|deploy|close (?:issue|account|pull request)|archive this|go live|start recording|end (?:meeting|call)|"
+    r"hang up|report spam|unfriend|unfollow|leave (?:conversation|group|server|channel|team|workspace)|authorize|grant access|install|"
+    r"deactivate|cancel (?:subscription|order|membership|booking|plan)|revoke|terminate|stop sharing|make public|sign document|"
+    r"unpair|forget (?:this )?(?:network|device)|turn off (?:filevault|find my|firewall)|request money|redeem|"
+    r"release funds|accept invitation|decline(?: invitation)?)\b|(?:\bforce |& |\band )(?:push|sign)\b|^(?:always allow|allow|approve|merge|push|bid|report|vote|sign|rsvp|reserve)$", re.I)
 LOOKS = re.compile(r"(find|show|view|open|go to|sort|recently deleted)\b", re.I)  # "Show Trash": it only looks
 AGREE = re.compile(r"(ok|okay|yes|continue|confirm|proceed|agree|allow|accept|done)\b", re.I)
 WARNING = re.compile(r"are you sure|can.?not be undone|can.t be undone|permanently|do you want to|will be (deleted|charged|sent)", re.I)
@@ -640,15 +649,20 @@ def plan(request: str, here: Path, state: dict | None, chat: Callable[..., str],
         return Plan(here, look=True)
 
 
+def _lasting(name: str) -> bool:
+    return bool(FINAL.search(name) or LASTING.search(name))
+
+
 def _grave(item: dict, state: dict) -> bool:
     """Whether pressing it cannot be taken back, by its name. Rows and texts only when that is all they say."""
     name, role = item["name"].strip(), item["role"]
-    if role in ("field", "area", "slider", "checkbox", "radio", "tab") or LOOKS.match(name):
+    if role in ("field", "area", "slider", "checkbox", "radio", "tab") or LOOKS.match(name) or (
+            role in ("row", "cell") and name.lower() in ("trash", "bin")):  # the folder of that name: it only opens
         return False
     if AGREE.match(name):  # agree to what?
-        return any(WARNING.search(f"{i['name']} {i['value']}") for i in state["items"]) or bool(FINAL.search(name))
+        return any(WARNING.search(f"{i['name']} {i['value']}") for i in state["items"]) or _lasting(name)
     short = len(name.split()) <= (2 if role in ("row", "cell", "text") else 6)
-    return bool(FINAL.search(name) if short else role not in ("row", "cell", "text") and FINAL.match(name))
+    return bool(_lasting(name) if short else role not in ("row", "cell", "text") and FINAL.match(name))
 
 
 def final(steps, state: dict | None, app: str, pointed: dict | None = None) -> list[str]:
@@ -692,7 +706,7 @@ def final(steps, state: dict | None, app: str, pointed: dict | None = None) -> l
                 out.append("Open " + what[:80])
         elif kind == "menu":
             name = what.split(" > ")[-1]
-            if FINAL.search(name) and not LOOKS.match(name):
+            if _lasting(name) and not LOOKS.match(name):
                 out.append(name)
             focus, searching = None, bool(SEARCHES.search(name))
         elif kind == "press":
@@ -713,7 +727,7 @@ def final(steps, state: dict | None, app: str, pointed: dict | None = None) -> l
             elif keys & {"delete", "forward_delete"}:
                 out.append(name or "Delete")
             else:
-                if FINAL.search(name) and not LOOKS.match(name):
+                if _lasting(name) and not LOOKS.match(name):
                     out.append(name)
                 focus, searching = None, what in TO_SEARCH or bool(SEARCHES.search(name))
     return list(dict.fromkeys(out))

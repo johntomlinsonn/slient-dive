@@ -1926,3 +1926,25 @@ def test_a_switch_is_not_clicked_twice(work):
     off = screen(item(1, "checkbox", "Night Shift"))
     _, log, _, prompts, _ = work(reply("Notes", "click 1", again=True), reply("Notes", "press cmd+n", "click 1"), OK, state=before, screens=(off,))
     assert log == [("click", 1, 1)] and "is now off, so it was not clicked again" in prompts[2]
+
+
+@pytest.mark.parametrize("name", [
+    "Send Now", "Delete Forever", "Empty Trash…", "Clear History…", "Revert Changes", "Confirm Payment", "Complete Order", "Start Free Trial",
+    "Upgrade Now", "Book Now", "Place Bid", "Turn In", "Merge pull request", "Commit & Push", "Force Push", "Deploy to Production", "Go Live",
+    "End Meeting for All", "Unfollow", "Leave Group", "Always Allow", "Allow", "Grant Access", "Install", "Deactivate Account",
+    "Cancel Subscription", "Revoke", "Make Public", "Finish & Sign", "Forget This Device…", "Turn Off FileVault…", "Accept Invitation"])
+def test_risky_buttons_of_common_apps_always_ask(name):
+    assert recipe.final([("click", "1")], screen(item(1, "button", name)), "X") == [name]
+    assert recipe.final([("menu", f"File > {name}")], screen(menus=((f"File > {name}", ""),)), "X") == [name]
+
+
+@pytest.mark.parametrize("name", [
+    "Save", "Cancel", "Close", "Bold", "Format", "Merge Cells", "Add to Cart", "Order history", "Reports", "Sign in", "Push-ups", "Signature",
+    "Reply", "Archive", "New Message", "Installed Apps", "Upload", "Next", "Find and Replace…"])
+def test_harmless_buttons_do_not_ask(name):
+    assert recipe.final([("click", "1")], screen(item(1, "button", name)), "X") == []
+
+
+def test_the_trash_folder_opens_without_a_question():
+    assert recipe.final([("click", "1")], screen(item(1, "row", "Trash")), "Mail") == []
+    assert recipe.final([("click", "1")], screen(item(1, "button", "Trash")), "Mail") == ["Trash"]
