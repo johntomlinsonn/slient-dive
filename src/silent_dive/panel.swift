@@ -699,8 +699,13 @@ func click(_ element: AXUIElement, count: Int, in path: String) -> String {
     }
     guard inFront(path), let pid = running(path)?.processIdentifier else { return "away" }
     if count == 1, focus(element, pid) { return "ok" }
-    guard let point = middle(element), uncovered(point, pid),
-          isWithin(hitTest(pid, point), element) else { return "gone" }  // something else is on top of it
+    guard let point = middle(element) else { return "gone" }
+    return click(element, at: point, count: count, pid)
+}
+
+/// By mouse, at a point of the element.
+func click(_ element: AXUIElement, at point: CGPoint, count: Int, _ pid: pid_t) -> String {
+    guard uncovered(point, pid), isWithin(hitTest(pid, point), element) else { return "gone" }  // something else is on top of it
     let home = userPlace(before: point)
     aim(at: point)
     mouseClick(point, count: count)
@@ -756,16 +761,34 @@ func putBack(to home: CGPoint) {
     hovered = nil
 }
 
+/// "80" is 80 on a slider to 100, and 80 percent of one to 1. Chrome says "success" and leaves the slider where it was, and its
+/// value is right only a second or more later, if at all: so there, and wherever it did not move, click on its track.
+func slide(_ element: AXUIElement, to text: String, in path: String) -> String {
+    func number(_ name: String) -> Double? { (attribute(element, name) as? NSNumber)?.doubleValue }
+    guard let app = running(path) else { return "away" }
+    guard var x = Double(text.trimmingCharacters(in: CharacterSet(charactersIn: "% "))),
+          (attribute(element, "AXEnabled") as? NSNumber)?.boolValue != false else { return "gone" }
+    let low = number("AXMinValue") ?? 0, high = number("AXMaxValue") ?? 0, known = high > low, before = number("AXValue")
+    let percent = text.contains("%") || known && x > high
+    guard known || percent else { return "gone" }  // Chrome calls it 0 to 0 at first
+    if known { x = percent ? low + (high - low) * min(x, 100) / 100 : max(low, x) }
+    if known, !isChromium(app), AXUIElementSetAttributeValue(element, "AXValue" as CFString, x as CFNumber) == .success {
+        for _ in 0..<5 {
+            if let value = number("AXValue"), abs(value - x) <= (high - low) / 100 || value != before { return "ok" }  // it may only have a few steps
+            usleep(20_000)
+        }
+    }
+    guard inFront(path) else { return "away" }
+    guard let f = rectangle(attribute(element, "AXPosition"), attribute(element, "AXSize")) else { return "gone" }
+    let part = min(1, max(0, known ? (x - low) / (high - low) : x / 100))
+    let knob = min(f.width, f.height), way = max(f.width, f.height) - knob  // its middle stops half a knob from each end
+    return click(element, at: f.width >= f.height ? CGPoint(x: f.minX + knob / 2 + way * part, y: f.midY)
+        : CGPoint(x: f.midX, y: f.maxY - knob / 2 - way * part), count: 1, app.processIdentifier)
+}
+
 func set(_ element: AXUIElement, to text: String, in path: String) -> String {
     let n = Node(element)
-    if n.kind == "slider" {  // "80" is 80 on a slider to 100, and 80 percent of one to 1
-        guard var x = Double(text.trimmingCharacters(in: CharacterSet(charactersIn: "% "))),
-              let high = (attribute(element, "AXMaxValue") as? NSNumber)?.doubleValue else { return "gone" }
-        let low = (attribute(element, "AXMinValue") as? NSNumber)?.doubleValue ?? 0
-        if x > high || text.contains("%") { x = low + (high - low) * min(x, 100) / 100 }
-        let done = AXUIElementSetAttributeValue(element, "AXValue" as CFString, max(low, x) as CFNumber)
-        return done == .success ? "ok" : "gone"
-    }
+    if n.kind == "slider" { return slide(element, to: text, in: path) }
     guard ["field", "area"].contains(n.kind), !n.secure else { return "gone" }
     AXUIElementSetAttributeValue(element, "AXFocused" as CFString, kCFBooleanTrue)
     func took() -> Bool { attribute(element, "AXValue") as? String == text }

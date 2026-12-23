@@ -1131,8 +1131,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             try:
                 start = time.monotonic()
                 _take(step, here, state, panel, cancelled)
-                if step[0] in ("click", "double", *POINTS):
-                    print(f"  Hand: {time.monotonic() - start:.2f} s", flush=True)
+                if step[0] in ("click", "double", "set", *POINTS):
+                    print(f"  Hand: {time.monotonic() - start:.2f} s, {' '.join(step)[:60] if step[0] in POINTS else words}", flush=True)
             except Moved:  # not a failure: what is on the screen now decides
                 think("Looking again")
                 ahead, seen = b"", b""

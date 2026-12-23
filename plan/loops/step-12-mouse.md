@@ -2,7 +2,7 @@
 
 - **Plan step:** 12, after `step-12-live-fixes.md`
 - **Owner:** Jack (Claude)
-- **Status:** third round built, for drawing with a site's own pen; open: Jack's own Chrome, and the "hover" task
+- **Status:** works in Jack's own Chrome, the slider too; open: the "hover" practice task
 
 ## Goal
 
@@ -72,6 +72,9 @@ Set before any run:
 | 1 | A pen stroke: the planner names shapes, as for the drawing over the screen, and the code draws their edges with the mouse. Such a request gets a picture at once; the tool and all strokes go in one reply; only the first stroke is checked against the picture | A review found 6 faults: a stroke that starts on a button could press it, "draw it and send it" no longer asked, the pen was used where it was not meant, long strokes could not be stopped, "I can't ..." in somebody's message counted as a failure, words alone counted as a drawing. On the site 3 of 5 passed; twice the test's own Chrome dropped the connection, cause not found. In the pictures every line stopped short and corners were round | Fakes; hidden Chrome, 60 frames a second | Fix, and arrive slowly |
 | 2 | All 6 fixed. The pen arrives at each corner and at the end in several frames, by the screen's own frame time | 5 of 5 on the site, 2.9 to 16.3 s. The plane was planned twice: its first line began where the welcome text had been | the same | Allow an emptied place |
 | 3 | That | Tests: **1,154 passed**, 1 skipped. Click 0.074 s, stroke through 5 points **0.203 s** at 120 frames a second (0.30 s for a smaller one at 60). On the site **5 of 5, 3.1 to 8.8 s, 6 model calls**: pan 3.1, plane 8.8, boat 8.5, boat with the pen 8.8, copy 7.5. Dry practice as before: 11 of 12. Prompt 1,141 + 6,219 characters | the same; one run of each request | Jack's own Chrome |
+| 4 | Nothing: Jack's own test, in his own Chrome, requests mouthed (`runs/mouse-*.log`, not in git) | Practice **11 of 12**, median 2.8 s; "hover" failed again. Excalidraw: house 9.5 s, "color it in" 16.1 s (it found the background colors itself), sun and clouds 6.4 s, pan 3.6 s, moving everything 8.6 s; 52 strokes, median 0.17 s. A circle on neal.fun with its pen 5.6 s, good by his word. **The opacity slider failed**, and three times it said "done" | Jack, M5 Pro, his Chrome, Claude `sonnet`; times from the end of the key press | Fix the slider |
+| 5 | Chrome says "success" to a new slider value and leaves the slider alone. There the track is clicked at the right place now; in other apps the value is looked at afterwards. A slider that is switched off is refused. The log names each mouse step | 10 of 10 places right in under 0.1 s, by the page's own value | The real `slide()` on a page of ours in a separate Chrome; the click itself went through DevTools, and the check that nothing covers the slider was off | The slider again, live |
+| 6 | Nothing: Jack tried the slider live | 50, 20 and 100 percent all worked, 4.8, 3.8 and 3.2 s, the click itself 0.1 s. The first one was sent back once without a click and worked on the second try; the log does not say why | Jack, his Chrome, `runs/mouse-live2.log` | The "hover" task; log why a step is sent back |
 
 ## Result
 
