@@ -73,10 +73,20 @@ It knows over 500 commands: every installed app, common websites, shortcuts, vol
 
 When none fits, an AI turns the reading into a real request and works out the steps (`src/silent_dive/recipe.py`). It does not look at a picture first: it gets the app's own menus, shortcuts, buttons and fields, so it can use an app it has never seen. It presses, types, looks at what changed, and goes on until it is done: about 3 seconds for a simple request, 5 when it has to look in between. It reads the app while you are still speaking. The first request in an app takes a few seconds more.
 
+**Long requests.** With a planner and real actions enabled, try “Start the export, wait until it finishes, then show me the file.” Silent Dive tracks elapsed time and can check the window again after a countdown. Each planner check may use your provider. Leave the app active and the target window open. Quitting or deactivating ends the task.
+
+For complex multi-step requests (such as analyzing a source and producing a diagram, chaining multiple steps, or continuing unfinished work), the planner first builds an in-session task graph (`src/silent_dive/task_graph.py`) of 2 to 12 milestones with verification tests, optional conditional branches, and bounded retry loops. Each milestone runs ordinary checked Mac steps, advances only after recording concrete evidence (or loops back to its `retry` target, up to two retries per milestone, while preserving prior work), and finishes only when the final verification milestone passes.
+
+After every five action rounds, the planner checks the screen against the original goal and reports what remains. If the same sequence of two to six navigation actions repeats twice, Silent Dive asks for a new approach before continuing. It allows one return through the Tab menu when the planner identifies what it learned and what it still needs to do there. If the planner keeps proposing the blocked route, the task stops as unfinished.
+
+If a question appears, type your reply and press Return to continue the same task. Esc cancels. Replies go to the planner, so enter passwords and codes directly in the app that needs them. A reply never replaces a separate action confirmation.
+
+Waiting for a reply has no timer. The planner can request repeated waits of up to 24 hours each. Silent Dive stops and reports unfinished work if it stalls or reaches 120 active planning rounds. Timed waits and page loading checks do not use that allowance.
+
 **It remembers.** Say "make a website about dogs", then "make the title red", then "no, blue": it knows what "it" is, what it made, and that red was wrong. It keeps your requests and the steps it took for 90 days in `runs/memory.db` (on this Mac, git-ignored, readable only by you; it holds words you asked it to type).
 
 - Cancel, correct it ("no, ...", "I meant ...") or say it again, and it treats what it did as wrong and never repeats it.
-- Steps that stood are used again without the AI.
+- Successful shortcuts can be used again without the AI. Plans that asked for input or requested a wait are excluded from automatic replay.
 - Mouth "forget that", "forget everything about dogs" or "forget everything" to erase it.
 
 Some apps list nothing (Spotify's window, games). There the same AI gets a picture of that app's window and clicks in it with your real mouse. macOS asks for Screen Recording for this. It can also hover, right-click and drag there, and draw with a site's own pen: "draw a boat with the website's pen" (lines only, in the pen's color). "Draw a boat on my screen" still draws over everything.

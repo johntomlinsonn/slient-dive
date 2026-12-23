@@ -224,3 +224,8 @@ def test_spotify_searches_in_its_app_and_plain_play_is_not_a_search(monkeypatch)
     monkeypatch.setattr(actions, "installed", dict)
     assert actions.find("search spotify for daft punk").value == "https://open.spotify.com/search/daft%20punk"
     assert actions.find("press play").value == "play"
+
+
+@pytest.mark.parametrize("words", ["type hello then wait 10 seconds", "search youtube for cats and wait for results"])
+def test_a_shortcut_must_not_swallow_a_wait(words):
+    assert actions.find(words) is None

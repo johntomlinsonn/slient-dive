@@ -13,14 +13,17 @@ import time
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from difflib import get_close_matches
+from math import ceil
 from pathlib import Path
+from time import strftime
 from urllib.parse import quote, unquote, urlsplit
 
+from .task_graph import BUILD, TaskGraph, needs_graph
 from .actions import SETTINGS, SITES, installed, needs_yes, open_it, strokes
 from .panel import Gone, Moved
 from .sketch import KINDS, MOST, PEN_KINDS, lines, parse
 
-SYSTEM = """You operate a Mac for someone, one short request at a time. You get the app in front with its real menus and what is on its screen, each control with a number. Reply with only JSON:
+SYSTEM = """You operate a Mac for someone, one request at a time. You get the app in front with its real menus and what is on its screen, each control with a number. Reply with only JSON:
 {"want": "what should happen, and which listed menu or control does that, in under 15 words", "app": "the one app it happens in", "steps": ["..."], "again": false, "risky": false}
 Steps, one string each, done in order:
 "menu File > New Note" (exactly as listed, without the shortcut in brackets)
@@ -29,6 +32,8 @@ Steps, one string each, done in order:
 "set 4 some words" (put these words in field 4, or pick that choice in popup 4; a slider takes a number or 80%), "type some words" (into whatever has the keyboard)
 "open https://..." (a page or a site's own search results; also spotify:search:WORDS, sms:&body=WORDS for a message draft, mailto:?subject=WORDS&body=WORDS for an email draft)
 "settings wifi" (a page of System Settings; no other step needed first. Pages: PAGES)
+"ask QUESTION" alone in the current app when only the user can supply a missing detail. Never request secrets or approval here. For sign-in ask them to sign in directly and reply ready.
+"wait SECONDS REASON" alone in the current app (1 to 86400 whole seconds). You will see it again afterwards. For example "wait 10 until export finishes". If still pending, wait again without repeating the action. Space checks further apart for slow jobs. For a fixed delay use elapsed time and wait only the remaining seconds.
 "say ANSWER" (answers them in a few words, with what the screen shows: ANSWER is the real name, number or text, never its control number; when they ask something the screen shows, or it is already as they want)
 Rules:
 - Listed menus, shortcuts and controls are the truth; what you remember of an app may be wrong. People do not use the listed words: read ALL the menus and ALL the controls, and take the one that means what they want. Often it is only in a menu. Selecting a row or opening a tab is not enough when something else does the job itself.
@@ -50,7 +55,7 @@ Rules:
 - A louder, quieter, brighter or darker key is one small step. For "all the way", "half" or a number use the slider, else {"steps": [], "look": true}.
 - The request was read from lips, so a word that makes no sense may be one that looks alike: p b m, t d n, f v.
 - An email or message for a person they name: their name is enough in the To field, never ask for an address. After "open mailto:..." set "again" to true, then put the name in To.
-- A request with several parts: list the parts not done yet in "left": ["..."].
+- A request with several parts: keep all outstanding parts in "left": ["..."] across rounds, including waits. Check each outcome before dropping it. Only say done when the whole original request is satisfied. Never say a question or a promise to wait, use ask or wait.
 - Nothing listed or known for it? Then reply {"want": "...", "app": "...", "steps": [], "look": true}.
 Examples:
 In front: Reminders, menus File: New Reminder [cmd+n]. Request: remind me to buy milk -> {"want": "a new reminder, File > New Reminder", "app": "Reminders", "steps": ["press cmd+n", "type Buy milk"], "again": false}
@@ -59,7 +64,8 @@ In front: Notes. Request: directions to the library -> {"want": "a route, a Goog
 In front: Shop, 3 field Search, 9 button Go. Request: look for red shoes -> {"want": "search the shop, field 3 then Go", "app": "Shop", "steps": ["set 3 red shoes", "click 9"], "again": false}
 In front: Mail, 5 row Ben: lunch, 6 row Ana: invoice. Request: what does ana want -> {"want": "read Ana's mail, row 6", "app": "Mail", "steps": ["click 6"], "again": true}
 Installed: """.replace("PAGES", ", ".join(names[0] for names in SETTINGS.values()))
-ROUNDS = 12
+ROUNDS = 12  # a short game, or this many rounds without progress
+ACTIVE_LIMIT = 120  # a runaway planner must stop, even if each action differs
 NO_STEPS = "your last reply had no steps, but this app is open and these are its menus: give the steps, or look"
 # Return sends a message, submits a page or runs a command there, unless it is a search or address field.
 RETURN_ACTS = {"messages", "mail", "whatsapp", "slack", "discord", "telegram", "signal", "microsoft teams",
@@ -91,7 +97,7 @@ ARROWS = {"up", "down", "left", "right"}
 TO_SEARCH = {"cmd+l", "cmd+f", "cmd+t", "option+cmd+f", "cmd+option+f", "cmd+k"}  # then the keyboard is in a search field
 PLAY = re.compile(r"\s*(play|put on|listen)\b", re.I)  # a search is not playing yet
 PARTS = re.compile(r"\b(?:and|then) (?:also |then )?(?:open|make|send|text|e-?mail|message|remind|play|pause|turn|add|set|search|look|find|close|"
-                   r"save|write|delete|tell|put|go|show|call|mute|move|ask|start|create)\b", re.I)
+                   r"wait|check|save|write|delete|tell|put|go|show|call|mute|move|ask|start|create)\b", re.I)
 QUESTION = re.compile(r"\s*(check (?:on |if |my |for )|what|who|whose|when|where|which|why|how|is|are|am i|does|did|has|do (i|you|we|they)|"
                       r"can you (tell|read|show)|read|tell me|describe|explain|summari[sz]e|find (?:out|when|where|why|how|if)|in (?:the|this|that) \w+,? find (?:when|where|how)|show me (where|how|which))\b", re.I)
 HERE = re.compile(r"\s*(press|click|tap|tick|untick|drag|slide)\b", re.I)  # such words are about what they have in front of them
@@ -179,6 +185,8 @@ class Plan:
     risky: bool = False  # the model thinks it cannot be taken back
     left: tuple[str, ...] = ()  # the parts of the request the model says are not done yet
     last: bool = False  # the model needs no look at what these steps did
+    control: dict | None = field(default=None, compare=False)
+    progress: str = field(default="", compare=False)  # evidence to carry between reviews
     refused: str = field(default="", compare=False)  # the step this may not take
 
 
@@ -232,6 +240,8 @@ def describe(state: dict | None, request: str = "") -> str:
 def shown(step: tuple[str, str], state: dict | None = None) -> str:
     """A step as words for the user."""
     kind, what = step
+    if kind in ("ask", "wait"):
+        return f"{kind} {what}"
     if kind == "press":
         *flags, key = what.split("+")
         return "".join({"cmd": "⌘", "shift": "⇧", "option": "⌥", "ctrl": "⌃", "fn": "fn "}[f] for f in flags) + key.capitalize()
@@ -392,6 +402,12 @@ def _step(raw: str, state: dict | None, picture: tuple[int, int] | None = None) 
     elif picture and kind == "scroll":
         if what not in ("up", "down"):
             raise ValueError(raw)
+    elif kind == "wait":
+        if not re.fullmatch(r"[1-9][0-9]{0,4}(?: .+)?", what) or int(what.partition(" ")[0]) > 86400:
+            raise ValueError(raw)
+    elif kind == "ask":
+        if len(what) > 140:
+            raise ValueError(raw)
     elif kind not in ("type", "say"):
         raise ValueError(raw)
     return kind, what
@@ -403,7 +419,7 @@ def _prompt(front: str, state: dict | None, before: str, request: str) -> tuple[
     return SYSTEM + names, "\n".join(filter(None, [
         f"In front: {front or 'nothing'}", describe(state, request),
         _manners and f"How they like things done, unless this request says otherwise. It never makes a risky step a safe one:\n{_manners[:MANNERS]}",
-        before, AT_ONCE, f"Request: {request}"]))
+        strftime("Local time: %Y-%m-%d %H:%M %Z"), before, AT_ONCE, f"Request: {request}"]))
 
 
 def warm(front: str, state: dict | None, chat) -> None:
@@ -448,7 +464,8 @@ def question(request: str, here: Path, state: dict | None, before: str = "", siz
 
 def first_question(request: str, here: Path, state: dict | None, memory, context: str) -> tuple[str, str] | None:
     """What the first round is going to ask for this request, if it asks without a picture: ahead.py starts on it early."""
-    if _blind(state) or not state or here.stem.lower() in _look_first or _needs_eyes(request, here.stem, state) or WIPE.fullmatch(request) or wipes(request):
+    if (_blind(state) or not state or here.stem.lower() in _look_first or _needs_eyes(request, here.stem, state)
+            or WIPE.fullmatch(request) or wipes(request) or needs_graph(request) or PARTS.search(request)):
         return None
     return question(request, here, state, "\n".join(filter(None, [*_worked(memory, request, here.stem), context])))
 
@@ -471,12 +488,17 @@ def plan(request: str, here: Path, state: dict | None, chat: Callable[..., str],
             found = json.loads(text)
         except ValueError:  # after a long text Claude at times leaves out the ] of the steps
             found = json.loads(re.sub(r'(?<=[^\\]"), *(?="(?:again|risky|look|left)":)', "], ", text, count=1))
+        if "graph" in found or "check" in found:
+            return Plan(here, control=found)  # a graph message never executes actions
         left = found.get("left")
         left = tuple(str(part) for part in left if part) if isinstance(left, list) else ()
         name = str(found["app"])
         app = here if name and name.lower() in front.lower() else apps.get(name.lower())
         if found.get("look") or not app and any(not str(s).startswith(("open ", "say ")) for s in found["steps"]):
             return Plan(app, look=True, left=left)
+        if any(str(raw).strip().partition(" ")[0] in ("wait", "ask") for raw in found["steps"]):
+            if len(found["steps"]) != 1 or app != here:
+                return Plan(here, look=True, left=left, refused="ask or wait must be alone in the current app")
         steps = ()
         for raw in map(str, found["steps"]):
             # A page of their own is looked up by name, so only once it is saved: before that an older one is found. And a
@@ -500,7 +522,7 @@ def plan(request: str, here: Path, state: dict | None, chat: Callable[..., str],
                 steps[0] == ("press", "cmd+n") or steps[0][0] == "menu" and re.search(r" > New (Message|Email)", steps[0][1])):
             return Plan(app, steps[:1], again=True, left=left)  # then it sees the fields, and fills them by number
         return Plan(app, steps, bool(found.get("again")), not steps and not found.get("again"), bool(found.get("risky")), left,
-                    found.get("last") is True)
+                    found.get("last") is True, progress=str(found.get("progress") or "")[:600])
     except (ValueError, KeyError, TypeError, IndexError):  # not JSON, or a step it may not take
         return Plan(here, look=True)
 
@@ -826,9 +848,72 @@ def work(request: str, here: Path, state: dict | None, panel, chat, think, cance
     return result
 
 
+REVIEW_INTERVAL = 5
+REVIEW = ('Progress review: compare the current screen and completed work with the original goal, including the '
+          'earlier request if asked to continue. Include "progress" in the JSON with concrete findings worth keeping '
+          'and evidence of what is complete, and "left" with outstanding deliverables. Switching tabs is not progress. '
+          'Use what you have learned to produce the deliverable. If blocked, change approach, wait for a real event '
+          'or ask for missing information. Never repeat a failed route or claim completion without evidence.')
+
+
+def _navigation(front, state, step):
+    """Identify the destination by name, even when the app renumbers its controls."""
+    kind, what = step
+    if kind in ("click", "double"):
+        item = _item(state, what)
+        what = (item["role"], item["name"] or what)
+    elif kind in NAMED:
+        what = what.split(" ", 2)[-1] or what
+    elif kind not in ("open", "menu") and not (kind == "press" and what in ("ctrl+tab", "ctrl+shift+tab", "cmd+[", "cmd+]")):
+        return None
+    page = state or {}
+    return front, page.get("url"), page.get("title"), kind, what
+
+
+def _cycle(history):
+    """Two matching trips of two to six actions, including their source windows."""
+    for size in range(2, min(6, len(history) // 2) + 1):
+        tail = history[-size:]
+        if history[-2 * size:-size] == tail and len(set(tail)) > 1:
+            return tail
+    return []
+
+
+def _wait_for(what: str, think, cancelled) -> bool:
+    """Wait against a deadline so panel updates do not add up to extra delay."""
+    seconds, _, reason = what.partition(" ")
+    end = time.monotonic() + int(seconds)
+    shown_seconds = None
+    while not cancelled():
+        remaining = end - time.monotonic()
+        if remaining <= 0:
+            return True
+        countdown = ceil(remaining)
+        if countdown != shown_seconds:
+            think(f"Waiting {countdown}s {reason}".strip())
+            shown_seconds = countdown
+        time.sleep(min(0.1, remaining))
+    return False
+
+
 def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, task, kept, only) -> Result:
     """The work itself. kept: filled with what the memory is told at the end."""
     front, began = here.stem, time.time() - 1
+    started = time.monotonic()
+    replies = []
+    paused = False
+    wait_notice = ""
+    active = stalled = turn = 0
+    previous_count = 0
+    graph = None
+    building = needs_graph(request)
+    invalid = 0
+    node_changed = False
+    navigation = []
+    reviews = []
+    next_review = REVIEW_INTERVAL
+    blocked = 0
+    returned = False
     log, did, rounds = [], [], []  # for the model, for the user, and (state, steps) of each round, to remember
     failed, question = False, bool(QUESTION.match(request))
     approved: set[str] = set()  # each thing is asked once; a yes to one is not a yes to another
@@ -853,11 +938,11 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
 
     def done(said="", keep=True):
         # Numbers and places belong to one reading of the screen, so only what names neither is replayed.
-        if keep and rounds and not question and (not looked or blind) and not any(
+        if keep and not paused and not reviews and rounds and not question and (not looked or blind) and not any(
                 kind in POINTS for _, steps in rounds for kind, _ in steps) and not any(
                 kind in ("click", "double", "set") for _, steps in rounds[1:] for kind, _ in steps):
             kept.update(steps=[" ".join(step) for _, steps in rounds for step in steps], state=rounds[0][0])
-        kept.update(asked=bool(approved), answer=bool(said))
+        kept.update(asked=kept.get("asked", False) or bool(approved), answer=bool(said))
         rest = f" and {len(did) - 8} more steps" if len(did) > 8 else ""
         where = "" if len(did) == 1 and did[0].startswith("opened ") else f"{front}: "  # it was not done in the app they were in
         return Result("done", said or where + ", then ".join(did[:8]) + rest + ", but I see no change" * bool(quiet), here)
@@ -866,9 +951,28 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
         rest = f", still left: {'; '.join(pending)}" if pending else ""
         return Result("failed", f"I could not do that in {front}{rest}", here)
 
-    for turn in range(ROUNDS):
+    while True:
+        if active >= ACTIVE_LIMIT or stalled >= ROUNDS:
+            return Result("failed", f"Stopped after {active} active rounds. " + could_not().said, here)
+        if turn and cancelled():
+            return Result("cancelled")
+        # A slow navigation can outlast the initial settling period. Poll the
+        # same window locally without sending incomplete pages to the planner.
+        if did and state and state.get("loading") and front.lower() in BROWSERS:
+            if not _wait_for("2 for the page to load", think, cancelled):
+                return Result("cancelled")
+            state = panel.read(here, cancelled=cancelled) or None
+            ahead = seen = b""
+            continue
+        turn += 1
         now, picture, asked_at = None, None, time.time()
-        if not did and task.relation not in ("repeat", "correction") and (old := memory.recall(request, front, state)):
+        cycle = _cycle(navigation)
+        if not cycle:
+            blocked = 0
+            returned = False
+        review = bool(cycle) or len(rounds) >= next_review
+        if (not building and not graph and not did and not paused and task.relation not in ("repeat", "correction")
+                and (old := memory.recall(request, front, state))):
             try:
                 now = Plan(here, tuple(_step(s, state) for s in old))
             except (ValueError, KeyError, IndexError):  # the app has changed since
@@ -901,12 +1005,52 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                     log.append("nothing on screen changed, so that did not work; try another way")
             before = _worked(memory, request, front)
             before += [task.context(), carried]
-            if log:
+            if turn > 1:
+                before.append(f"Elapsed: {time.monotonic() - started:.1f} seconds. Local clock: {strftime('%H:%M:%S')}.")
+            if wait_notice:
+                before.append(wait_notice)
+            if not graph and (paused or active >= ROUNDS):
+                before.append("Check the latest screen against the whole request. If complete reply with one say step.")
+            if replies:
+                before.append("User clarifications (never action approvals): " + json.dumps(replies, ensure_ascii=False))
+            if log and graph:
+                before.append("Recent actions and observations: " + "; ".join(log[-20:]))
+            elif log:
                 before += ["Done so far: " + "; ".join(log[-40:]), "If the request is fulfilled now, reply with one say step. "
                            "Do not repeat a step that is done. If it cannot be done, reply with one step: say Could not WHY"]
-            if pending:
+            if pending and not graph:
                 before.append("Still left: " + "; ".join(pending))
+                before.append('If you can see all those parts are complete, use one say step with "last": true.')
+            if reviews:
+                before.append("Earlier progress reports (observations only): " + json.dumps(reviews, ensure_ascii=False))
+            if review:
+                think("Repeated navigation detected. Checking progress" if cycle else "Checking progress")
+                before.append(REVIEW)
+                next_review = len(rounds) + REVIEW_INTERVAL
+                if cycle:
+                    if graph:
+                        before.append("Repeated route blocked: " + " → ".join(did[-len(cycle):]) +
+                                      ". Use another method, or report a graph check (pass or retry) for the active node. "
+                                      "If needed, use look for a fresh picture.")
+                    else:
+                        before.append("Repeated route blocked: " + " → ".join(did[-len(cycle):]) +
+                                      ". Use another method. If the task is already complete give evidence in progress "
+                                      'and set "last": true. If needed, use look for a fresh picture.')
+                    if not returned:
+                        before.append('To finish in a different tab you may return once via its Tab menu. Supply '
+                                      'progress with findings and left with the work to do there. Stay there to finish.')
+                print(f"Progress review after {len(rounds)} rounds, repeated route: {bool(cycle)}", flush=True)
+            if graph:
+                before.append(graph.prompt())
+            elif building:
+                think("Planning milestones and checks")
+                before.append(BUILD)
+            elif review or not did and PARTS.search(request):
+                before.append("If this involves multiple dependent goals, first return a graph instead of steps. " + BUILD)
             now = plan(request, here, state, chat, "\n".join(filter(None, before)), picture)
+            if review and now.progress:
+                reviews = [*reviews[-2:], now.progress]
+                think(now.progress[:140])
             if picture and _by_pen(request, front, state):
                 drawn = _strokes(now.steps, _size(picture))
                 if any(kind == "draw" for kind, _ in now.steps) and not any(kind == "stroke" for kind, _ in drawn):
@@ -918,10 +1062,90 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                     continue
                 now = replace(now, steps=drawn)
         steps = [(kind, what if len(what) <= 80 else f"{what[:80]}… {len(what)} characters") for kind, what in now.steps]
-        print(f"Plan {turn + 1} ({time.time() - asked_at:.1f} s, {time.time() - began - 1:.1f} s in all): "
+        print(f"Plan {turn} ({time.time() - asked_at:.1f} s, {time.time() - began - 1:.1f} s in all): "
               f"{now.app.stem if now.app else '?'} {steps}{' again' * now.again}{' look' * now.look}", flush=True)
         if cancelled():
             break
+        if now.control is not None or building:
+            active += 1
+            seen = b""
+            try:
+                control = now.control or {}
+                if control.get("steps") or ("graph" in control and "check" in control):
+                    raise ValueError("Separate graph messages from actions")
+                if graph is None:
+                    if "graph" not in control and "check" in control:
+                        raise ValueError("Create a task graph before reporting checks")
+                    building = True
+                    graph = TaskGraph.parse(control.get("graph"))
+                    building = False
+                elif "check" not in control:
+                    raise ValueError("Follow the active graph")
+                elif graph.check(control):
+                    return done(graph.last_evidence, keep=False)
+                else:
+                    navigation.clear()
+                    approved.clear()
+                    stalled = 0
+                    quiet, nudged, misses, repeats = None, False, 0, 0
+                    node_changed = True
+                invalid = 0
+                wait_notice = ""
+                pending = graph.remaining()
+                message = f"Step {graph.current}/{len(graph.nodes)} · {pending[0]}"
+                think(message)
+                print(message, flush=True)
+            except ValueError as error:
+                invalid += 1
+                if invalid >= 3:
+                    return Result("failed", f"Could not validate the task graph. {error}", here)
+                log.append(f"Graph rejected: {error}. Correct it without taking actions.")
+            except RuntimeError as error:
+                return Result("failed", str(error), here)
+            continue
+        if graph:
+            now = replace(now, left=pending, last=False)
+        if now.steps and now.steps[0][0] in ("ask", "wait"):
+            kind, what = now.steps[0]
+            pending = now.left or pending
+            if kind == "ask":
+                answer = panel.compose("Reply to planner · No secrets · " + what, cancelled=cancelled)
+                if not answer or cancelled():
+                    return Result("cancelled")
+                replies.append((what, answer))
+                navigation.clear()
+                active += 1
+            else:
+                if not _wait_for(what, think, cancelled):
+                    return Result("cancelled")
+                seconds, _, reason = what.partition(" ")
+                wait_notice = f"Just waited {seconds} seconds {reason}. Check the result now."
+            paused = True
+            think("Checking again")
+            # Never reuse a picture, target or approval across a pause.
+            approved.clear()
+            state = panel.read(here, cancelled=cancelled) or None
+            ahead = seen = b""
+            quiet, nudged, misses = None, False, 0
+            eyes = eyes or at_once()
+            looked = looked or eyes
+            continue
+        active += 1
+        stalled = stalled + 1 if previous_count == len(did) else 1
+        previous_count = len(did)
+        repeating = cycle and now.steps and now.app == here and _navigation(front, state, now.steps[0]) in cycle
+        if (repeating and not returned and now.progress and now.left and len(now.steps) == 1
+                and now.steps[0][0] == "menu" and now.steps[0][1].startswith("Tab > ")):
+            returned = True
+        elif repeating:
+            blocked += 1
+            if blocked >= 2:
+                return Result("failed", "Repeated navigation blocked. " + could_not().said, here)
+            # Reconsider with fresh visual evidence before allowing any more input.
+            eyes = looked = blind = True  # use the list if pictures are unavailable
+            ahead = seen = b""
+            state = panel.read(here, cancelled=cancelled) or None
+            continue
         leaves = now.app and now.app != here or any(kind == "open" for kind, _ in now.steps)
         if leaves and (only or HERE.match(request) and not looked and not (
                 now.app and now.app != here and now.app.stem.lower() in request.lower())):
@@ -940,13 +1164,17 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             log.append("nothing is typed yet: the field they name has to be clicked first, here is a picture of it")
             continue
         if now.app and now.app != here and (not now.steps or not all(kind in ("open", "say") for kind, _ in now.steps)):
-            pending = now.left
+            pending = now.left or pending
             think(f"Opening {now.app.stem}")  # these steps were made without knowing its menus
             carried = _carried(front, state) or carried
             here, front = now.app, now.app.stem
             kept["app"] = front
+            navigation.clear()
             open_it(str(here))
-            panel.act(here, cancelled=cancelled)  # waits for its window
+            try:
+                panel.act(here, cancelled=cancelled)  # waits for its window
+            except Moved:
+                log.append("The user moved the mouse while opening the app. Check its current state before acting.")
             state = panel.read(here, cancelled=cancelled) or None
             log.append(f"opened {front}")
             task.note(log[-1])
@@ -961,7 +1189,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             if picture:  # the next picture is the same one, which counts against it
                 continue
             if now.look:
-                if did and rounds and not now.steps and not now.left and _listed(rounds[-1][1], rounds[-1][0] or {"menus": []}):
+                if (did and rounds and not now.steps and not (pending or now.left or paused or cycle)
+                        and _listed(rounds[-1][1], rounds[-1][0] or {"menus": []})):
                     return done()
                 eyes = looked = True
                 if front.lower() not in BROWSERS:  # there it depends on the page
@@ -987,29 +1216,44 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             log.append(f"you said: {what}. Here is a picture, so look for another way")
             continue
         if first == "say":
-            if not now.left:
+            verified = not cycle or (now.last and now.progress)
+            if verified and not now.left and not now.again and (not pending or now.last):
                 return done(what if question or not did else "")
-            pending = now.left
-            log.append("not done yet, parts are left")
+            pending = now.left or pending
+            if stalled >= 3:
+                return could_not()
+            log.append("Report a node check with evidence" if graph else "not done yet, parts are left")
             continue
-        if first in ("draw", "clear"):
+        if first in ("draw", "clear", "show", "show-at"):
             if why := doubt(now, state, request):  # only what the model itself calls risky
                 if not ask(f"{why[0][:1].upper()}{why[0][1:]}?"):
                     return Result("cancelled")
-            into, looked = _into(request, front), True
-            _drawn_over = _size(picture) if picture and not into else (1000, 1000)
-            think("Drawing")
             try:
-                return done(_draw(now.steps, here, panel, bool(picture) and not into, into, cancelled), keep=False)  # a drawing is not replayed from memory
+                if first in ("show", "show-at"):
+                    said = _show(now.steps[0], here, panel, cancelled)
+                else:
+                    into, looked = _into(request, front), True
+                    _drawn_over = _size(picture) if picture and not into else (1000, 1000)
+                    think("Drawing")
+                    said = _draw(now.steps, here, panel, bool(picture) and not into, into, cancelled)
             except Gone:  # its window has moved or closed meanwhile
                 strays += 1
                 if strays > 2:
                     return could_not()
                 eyes, seen = True, b""
-                log.append("nothing is drawn yet: the window changed. Here is a new picture, look again")
+                log.append("the window changed. Here is a new picture, look again")
                 continue
-        if first in ("show", "show-at"):
-            return done(_show(now.steps[0], here, panel, cancelled), keep=False)
+            if cancelled():
+                return Result("cancelled")
+            if not now.left and not now.again:
+                return done(said, keep=False)
+            log.append(said)
+            did.append(said)
+            pending = now.left
+            state = panel.read(here, cancelled=cancelled) or None
+            ahead = seen = b""
+            continue
+        verify = bool(graph or paused or active > ROUNDS or cycle)
         pending = now.left
         opens = next((n for n, (kind, what) in enumerate(now.steps) if kind == "open" and (
             now.again or what.startswith("spotify:") and PLAY.match(request) or any(later != "say" for later, _ in now.steps[n + 1:]))), None)
@@ -1020,12 +1264,12 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             if len(now.steps) > 1:
                 skip = 1  # it is clicked already; only the rest is new
             elif nudged:
-                return could_not() if pending else done()
+                return could_not() if pending or verify or now.again else done()
             else:
                 nudged, seen = True, b""  # nothing was done, so the same picture is no failure
                 log.append("that is clicked already; say it is done, or do something else")
                 continue
-        elif rounds and len(rounds[-1][1]) == len(now.steps) and all(map(_near, rounds[-1][1], now.steps)):  # it wants the same again, so it sees nothing left to do
+        elif not node_changed and rounds and len(rounds[-1][1]) == len(now.steps) and all(map(_near, rounds[-1][1], now.steps)):  # it wants the same again, so it sees nothing left to do
             if picture:
                 if any(kind in ("type", "open") for kind, _ in now.steps) or repeats == 0 and now.steps[0][0] == "at":
                     # Never twice. A click may be repeated, when it still wants to after this.
@@ -1037,7 +1281,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                     continue
             elif _arrows(now.steps) and now.again:
                 pass  # a game: the same moves again are no mistake
-            elif opens is None and not pending and not question:  # a question is not answered by clicking twice
+            elif opens is None and not pending and not question and not now.again and not verify:  # a question is not answered by clicking twice
                 return done()
             else:
                 eyes = looked = True
@@ -1103,7 +1347,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 log.append("nothing is shown to them or drawn yet: do that now, from what is on the screen")
                 break
             if step[0] == "say":
-                if pending:
+                if pending or now.again or verify:
+                    now = replace(now, steps=now.steps[:n - 1], again=True)
                     break
                 return done(step[1] if question else "")
             if n > 1 and step[0] in ("at", "drag", "stroke") and not (drawing and step[0] == "stroke"):  # it goes by a picture from before the last step
@@ -1151,6 +1396,12 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 drawing = True
             elif step[0] != "press":  # a click may have opened something
                 drawing = False
+            destination = _navigation(front, state, step)
+            if destination:
+                navigation.append(destination)
+                navigation = navigation[-12:]
+            else:
+                navigation.clear()
             did.append(words)
             if len(did) <= 40:  # a game takes hundreds
                 task.note(words)
@@ -1175,6 +1426,12 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             if cancelled():
                 break
         rounds.append((state, told[:len(now.steps)]))
+        node_changed = False
+        if len(rounds) == ROUNDS and not pending and now.again and PLAY.match(request) and all(_arrows(batch) for _, batch in rounds):
+            return done()  # bounded play session
+        if _cycle(navigation):
+            verify = True
+        wait_notice = ""
         if question and not pending and not LOOKS.match(request):
             now = replace(now, again=True, last=False)
             log.append("they asked a question: once the answer is there to see, say it")
@@ -1184,12 +1441,12 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 LOOKS.match(request) or len(now.steps) > 1
                 or all(real["role"] not in ("row", "cell", "tab", "field", "area") for real, _ in pointed.values())):
             check, quiet = False, None  # it worked, and the model has nothing left to do
-        if drafts(now.steps) and not pending and opens is None:
+        if drafts(now.steps) and not pending and opens is None and not verify:
             kept.update(steps=[" ".join(step) for step in now.steps], state=state, asked=bool(approved))
             return Result("done", "Draft ready, add who it is for. Nothing is sent", here)
         if now.steps[-1][0] == "open":
             if opens is None:
-                if not pending and not check:
+                if not pending and not check and not verify and checked:
                     return done()
             else:
                 think("Waiting for the page")
@@ -1212,7 +1469,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
         # Reading only decides whether it is done; typing and the app's own menu items count as done whatever it shows.
         # Not every app lists its page of text (Word does not), and trying again would type it twice.
         went = _only_went(now.steps, state, request)
-        finished = not (now.again or pending or check or went)
+        finished = not (now.again or pending or check or went or verify)
         if finished and not checked:
             finished, checked = False, True
             log.append("the request has more than one part: do what is not done yet, or say it is done")
@@ -1233,11 +1490,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
         if same and not typed and not picture:
             log.append("nothing on screen changed, so that may not have worked; try another way")
         state = after
-    if cancelled():
-        return Result("cancelled")
-    if eyes or pending or not did:
-        return could_not()
-    return done()
+    return Result("cancelled")
 
 
 def _draw(steps, app: Path, panel, over: bool, into: bool, cancelled) -> str:

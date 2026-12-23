@@ -435,6 +435,9 @@ def _loose() -> dict[str, Action]:
 
 def find(request: str) -> Action | None:
     """The action for a request, or None when it needs the planner."""
+    # A search or dictation shortcut would swallow the rest of a timed request.
+    if re.search(r"\b(?:then|and)\s+(?:wait|ask me|check back)\b", request, re.I):
+        return None
     # Dictation and sums come first: they need the capitals and signs the cleaning below takes out.
     m = re.fullmatch(r"\s*(?:type (.+)|write (.+) here[.!]?)\s*", request, re.I)
     if m and not re.search(r"\b(and|then) (then |go|press|hit|send|start|submit|search|save)", request, re.I):  # more to do
