@@ -67,13 +67,25 @@ What attempt 6 does not show: the held-out takes come from the same sitting as t
 
 **A slip, outside this loop:** on the same day, 20 of the 100 test requests were also read with the *older* models at five search settings, before this rule was seen ([step-12-reader-speed.md](step-12-reader-speed.md)). No new model read them then, the result was dropped, and no setting was chosen by it.
 
-Limits of this result: one person, one Mac, takes of a single day, lighting not noted. The new pair was not measured on the short commands (the floor is Chaplin alone). 88% of requests still have at least one wrong word. The 100 test requests have now been scored for one tuned recipe: do not choose between further recipes with them.
+Limits of this result: one person, one Mac, takes of a single day, lighting not noted. 88% of requests still have at least one wrong word. The 100 test requests have now been scored for one tuned recipe: do not choose between further recipes with them.
 
 ## Before the app uses the new models
 
 Rule written before the run, 2026-12-22: the app switches for `p2` only if the new **pair**, tuned with recipe C and read on the 50 short commands held out by phrase (`pair_cv.py`'s 5 folds), is not worse than the old pair in the same test: at least 78.5% of words right **and** the right command first for at least 44 of 50. If either is lower, Ahan decides. The old models are kept as a backup.
 
 **Switched before that test had finished, 2026-12-22, at Ahan's request.** The rule above was not met or failed at that moment: 1 of 5 folds was tuned and no score had been seen. The run goes on, and its result is added here either way. If it misses a limit, Ahan decides again.
+
+**Result, 2026-12-22 21:57 (Ahan's Mac, M5 Pro, 24 GB, 59 min): both limits met, so the switch stands.** The new pair, held out by phrase, 10 of 10 training sets without a leak (`runs/pair-cv-req-results.md`):
+
+| `p2`, 50 short commands | Words right | Exactly right | Right command first |
+|---|---|---|---|
+| Old pair | 78.5% (70.2 to 86.3) | 26 | 44 |
+| New Chaplin alone | 77.5% (69.5 to 84.7) | 23 | 45 |
+| **New pair** | **82.2%** (73.7 to 89.6) | 31 | 44 |
+
+The new pair against the old one is +3.7 points (-3.2 to +10.8): not worse, but not shown to be better. Against new Chaplin alone it is +4.7 (+1.1 to +8.7) in words and no better at picking the command. 44 of 50 is exactly the limit. 4 of the 6 misses are a phrase that looks the same on the lips as another on the list (cab and tab, male and mail, bin and pin, baste and paste).
+
+Speed, a one-off timing whose script was not kept (`web.closest` then `web.readings` on 12 command and 12 training-request takes, median, beam 5, Ahan's Mac, M5 Pro, 24 GB, 2026-12-22, while the GPU was training): new and old pair the same within 0.03 s; new Chaplin alone 0.58 s against 0.65 s for the pair on commands, 0.97 s against 1.20 s on longer requests.
 
 How the app picks: `rank.in_use()` takes `runs/tuned-<person>-req*` when all three files are there and the short commands passed the floor, else `runs/tuned-<person>*`. The live app and both demos ask it; `requests.py` does not, so the baseline is still scored with the baseline models. The old files are unchanged. To go back: rename `runs/tuned-p2-req.json`.
 
