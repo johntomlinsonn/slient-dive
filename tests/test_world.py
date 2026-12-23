@@ -494,3 +494,12 @@ def test_a_page_says_when_it_has_loaded_so_nobody_waits_longer(url, lands):
     assert state["url"] == lands and state["web"] and not state["loading"]
     assert LOAD <= world.now - start < LOAD + 1 < recipe.PAGE
     assert read(world, "Notes")["url"] == ""
+
+
+def test_a_copy_is_selected_so_renaming_leaves_the_file_it_came_from():
+    world = make({"front": "Finder", "files": {"Documents/pancakes.txt": "flour"}})
+    click(world, "Finder", "pancakes.txt")
+    keys(world, "Finder", "cmd+d")
+    keys(world, "Finder", "return", text="waffles.txt")
+    keys(world, "Finder", "return")
+    assert sorted(p for p in world.data["files"] if p.startswith("Documents/")) == ["Documents/pancakes.txt", "Documents/waffles.txt"]

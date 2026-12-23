@@ -777,7 +777,10 @@ class World:
             self._open_file(self.picked)
         elif item == "Duplicate" and self.picked:
             path = Path(self.picked)
-            self._move(self.picked, str(path.with_name(f"{path.stem} copy{path.suffix}")), keep=True)
+            copy = str(path.with_name(f"{path.stem} copy{path.suffix}"))
+            self._move(self.picked, copy, keep=True)
+            if copy in self.data["files"] or copy in self.data["folders"]:
+                self.picked = copy  # as in the real Finder: Rename then renames the copy
         elif item == "Move Item Here":
             self._paste_file(move=True)
         elif item == "New Finder Window":

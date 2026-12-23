@@ -2002,3 +2002,9 @@ def test_return_waits_for_a_page_but_not_in_a_google_doc(work, monkeypatch, url,
     monkeypatch.setattr(recipe, "_page_open", lambda panel, old, target, cancelled: seen.append(target) or (chrome, page))
     got, *_ = work(reply("Google Chrome", "set 1 Rota", "press return", again=True), *[reply("Google Chrome", "press cmd+s", last=True)] * 2, state=page, screens=(page,))
     assert got.status == "done" and seen == [""] * waits
+
+
+@pytest.mark.parametrize("request_, looks", [("add paper lanterns to my film list", True), ("press the blue button", False)])
+def test_a_list_not_found_here_is_looked_for_in_other_apps(work, request_, looks):
+    _, _, _, prompts, _ = work(reply("Notes", "say Could not find it"), *[reply("Notes", "say Could not find it")] * 2, request=request_)
+    assert ("Look once where else it may be" in prompts[1]) == looks
