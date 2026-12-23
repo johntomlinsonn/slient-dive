@@ -578,7 +578,7 @@ def question(request: str, here: Path, state: dict | None, before: str = "", siz
 def first_question(request: str, here: Path, state: dict | None, memory, context: str, panel=None) -> tuple[str, str] | None:
     """What the first round is going to ask for this request, if it asks without a picture: ahead.py starts on it early."""
     if (_blind(state) or not state or here.stem.lower() in _look_first or _needs_eyes(request, here.stem, state)
-            or WIPE.fullmatch(request) or wipes(request) or needs_graph(request) or PARTS.search(request)):
+            or WIPE.fullmatch(request) or wipes(request) or needs_graph(request) or PARTS.search(request) or direct(request, here, state)):
         return None
     return question(request, here, state, "\n".join(filter(None, [
         *_worked(memory, request, here.stem), context, panel and _behind(peek(request, here, panel), request)])))
@@ -1707,7 +1707,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             if cancelled():
                 break
             late = held and n >= held and grave(n)
-            if n > 1 and sent is None and (late or step[0] in ("click", "double", "set")):
+            if n > 1 and (late or step[0] in ("click", "double", "set")):
                 fresh = panel.read(here, cancelled=cancelled) or None
                 if cancelled():
                     break

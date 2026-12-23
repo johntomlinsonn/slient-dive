@@ -15,6 +15,7 @@
 // glides there, and the user's goes back to its place, after "hover" only with the next of these.
 // {"state": "settle", "app", "seconds", "n"} answers "ok" once the last step shows in the app and it has come to rest, after that many
 // seconds at most. "n": 1 also waits until the keyboard is in a text.
+// {"state": "drop"}: the user cancelled, so a step still waiting for its app presses nothing any more, and answers "away".
 // {"state": "compose"} asks for a typed request, with "text" there already: "typed WORDS", or "no" after Esc. {"state": "ring", "app", "text", "seconds"
 // and "n" or "x" and "y"} draws a circle there that clicks go through.
 // {"state": "draw", "shapes", "text": app or ""} draws over the screen, over the last shot of that app or in a square in the
@@ -301,7 +302,11 @@ func isReady(_ path: String) -> Bool {
     }
 }
 
-func act(_ message: Message, in app: String, tries: Int = 100) {
+/// How often the user has cancelled. Only the main thread counts; a step does nothing once this is not what it was when it came.
+var drops = 0
+
+func act(_ message: Message, in app: String, since: Int, tries: Int = 100) {
+    if drops != since { return say("away") }
     if isReady(app) {
         press(message.strokes ?? [])
         if let shapes = message.shapes { return paste("", picture: picture(of: shapes)) { say("ok") } }
@@ -310,7 +315,7 @@ func act(_ message: Message, in app: String, tries: Int = 100) {
         return say("ok")
     }
     if tries == 0 { return say("away") }
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { act(message, in: app, tries: tries - 1) }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { act(message, in: app, since: since, tries: tries - 1) }
 }
 
 /// Shortcuts go to the app in front, as if typed. Two of them depend on which app that is.
@@ -649,9 +654,11 @@ func perform(_ element: AXUIElement, _ action: String = "AXPress") -> String {
     return result == .success || result == .cannotComplete ? "ok" : "gone"
 }
 
+var turn = 0  // drops when the step on the ax queue came. Only used there
+
 func inFront(_ path: String) -> Bool {
-    for _ in 0..<20 where !isReady(path) { usleep(50_000) }
-    return isReady(path)
+    for _ in 0..<20 where drops == turn && !isReady(path) { usleep(50_000) }
+    return drops == turn && isReady(path)
 }
 
 /// The element, or something inside it.
@@ -1313,6 +1320,13 @@ struct Feel: Equatable {
 }
 var before: Feel?  // the last step. Only used on the ax queue
 
+extension Feel {
+    /// Whether the step from before shows. writing: a new window title may come first, with the cursor still in the old text.
+    func shows(since before: Feel?, writing asked: Bool) -> Bool {
+        self != before && (!asked || writing && focus != before?.focus)
+    }
+}
+
 /// An app that shows no change gets all the time: it may be slow, or say nothing about it.
 func settle(_ path: String, _ most: Double, writing: Bool) -> String {
     let end = now() + most
@@ -1320,7 +1334,7 @@ func settle(_ path: String, _ most: Double, writing: Bool) -> String {
     while now() < end {
         let here = Feel(path)
         same = here == last ? same + 1 : 0
-        if same >= 2, here != before, here.writing || !writing { break }
+        if same >= 2, here.shows(since: before, writing: writing) { break }
         last = here
         usleep(15_000)
     }
@@ -1367,6 +1381,7 @@ func place() {
 }
 
 func show(_ message: Message) {
+    if message.state == "drop" { return drops += 1 }
     if message.state == "front" { return say(NSWorkspace.shared.frontmostApplication?.bundleURL?.path ?? "") }
     if message.state == "missing" { return say(missing()) }
     if message.state == "lips" { return model.lips = Array(model.lips.dropFirst()) + [CGFloat(min(100, max(0, message.n ?? 0))) / 100] }
@@ -1381,12 +1396,17 @@ func show(_ message: Message) {
         }
     }
     if let app = message.app {
+        let since = drops
         if ["read", "menu", "click", "set", "shot", "under", "at", "right", "hover", "drag", "stroke", "scroll", "ring", "settle"].contains(message.state) {
-            return axQueue.async { say(operate(message, in: app)) }
+            return axQueue.async {
+                turn = since
+                let acts = ["menu", "click", "set", "at", "right", "hover", "drag", "stroke", "scroll"].contains(message.state)
+                say(acts && drops != since ? "away" : operate(message, in: app))
+            }
         }
         return axQueue.async {  // never sync: a click waits there for the main thread
             before = Feel(app)
-            DispatchQueue.main.async { act(message, in: app) }
+            DispatchQueue.main.async { act(message, in: app, since: since) }
         }
     }
     if message.state == "type" {

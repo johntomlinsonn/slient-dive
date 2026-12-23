@@ -2036,3 +2036,24 @@ def test_the_button_beside_another_thing_is_another_button():
     old = rows("Ana: invoice", "Ben: lunch")
     assert recipe._still(("click", "3"), old, rows("New: hello", "Ana: invoice")) is None
     assert recipe._still(("click", "6"), old, rows("Ana: invoice", "Ben: lunch")) == ("click", "6")
+
+
+def test_a_click_after_a_popup_goes_by_its_new_numbers_also_with_a_picture(work):
+    """Choosing in a popup reads the app again, and the panel then only takes the numbers of that reading."""
+    class Renumbers(Panel):
+        def read(self, app, cancelled=None):
+            opened = any(x[0] == "click" for x in self.log)
+            items = [item(1, "menuitem", "Large")] * opened + [item(1 + opened, "popup", "Size"), item(2 + opened, "button", "Apply")]
+            return screen(*items)
+
+    first = screen(item(1, "popup", "Size"), item(2, "button", "Apply"))
+    mac = Renumbers(first)
+    mac.picture = drawn()
+    _, log, *_ = work(LOOK, reply("Notes", "set 1 Large", "click 2"), OK, OK, state=first, panel=mac)
+    assert [x for x in log if x[0] == "click"][-1] == ("click", 3, 1)
+
+
+def test_nothing_is_read_or_asked_early_for_a_button_they_name():
+    """Reading another app early would make the panel refuse the number of that button."""
+    here = screen(item(1, "button", "New Message"))
+    assert recipe.first_question("click new message", APPS["notes"], here, Memory(), "") is None

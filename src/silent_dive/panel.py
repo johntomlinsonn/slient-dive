@@ -255,6 +255,8 @@ class Panel:
                 answer = self._answer(cancelled)
             if not answer:
                 self._late += 1
+                with contextlib.suppress(OSError):
+                    self._send(state="drop")  # or it would still press the keys once the app comes to the front
             return answer
 
     def _forget(self) -> None:
