@@ -1918,3 +1918,11 @@ def test_an_app_that_does_not_run_is_not_looked_at():
 def test_no_question_for_what_only_prepares_the_risky_part(work):
     _, log, asked, *_ = work(reply("Notes", "press cmd+n", "type hi", again=True, risky=True), OK, request="write hi and then delete the old one")
     assert log[0] == CMD_N and asked == []
+
+
+def test_a_switch_is_not_clicked_twice(work):
+    """dev2, "turn the night one back off": the second click turned it on again."""
+    before = screen(item(1, "checkbox", "Night Shift") | {"on": True})
+    off = screen(item(1, "checkbox", "Night Shift"))
+    _, log, _, prompts, _ = work(reply("Notes", "click 1", again=True), reply("Notes", "press cmd+n", "click 1"), OK, state=before, screens=(off,))
+    assert log == [("click", 1, 1)] and "is now off, so it was not clicked again" in prompts[2]

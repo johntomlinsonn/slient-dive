@@ -44,8 +44,11 @@ Best expected gain first. New findings go in as they come.
 | 12 | Settings pages and drafts always wait 1 s when their app is in front already | up to 1 s | open |
 | 13 | After a click by picture that shows nothing, one more model call only to say "done" | 1.1 s in 3 of 12 practice tasks | open |
 | 14 | A list of risky buttons in common apps, each of which must ask (PLAN.md part 3, 9) | safety of steps by name | open |
-| 15 | **First now:** new made-up sessions (`dev2.json`) to find why the hidden exam got worse (attempt 3) | nothing may be merged before the hidden exam is at least as good as the old planner's | open |
+| 15 | New made-up sessions (`dev2.json`) to find why the hidden exam got worse (attempt 3) | nothing may be merged before the hidden exam is at least as good as the old planner's | done, attempt 4; the hidden exam comes after Claude's limit is reset (07:00) |
 | 16 | The side-by-side exam, old against new, and the final numbers | limit 4 | open |
+| 17 | Try Codex `gpt-6.1-terra` as the brain, at most 3 at once (Jack's idea). Its 5-hour limit is used up until 05:20 on 2026-12-23 | speed, and tests without Claude's limit | open |
+| 18 | The general plan on and off, several runs each: does it help? It costs one more call a request | not measured | open |
+| 19 | A reminder's day goes in its date field, not only in the title | 2 of 7 wrong in `dev2` | open |
 
 ## How to test quickly
 
@@ -62,8 +65,11 @@ All on Jack's M5 Pro, Claude `sonnet` 5.6, practice Mac, no real click.
 | 0 | Nothing: the baseline. Three of its wrong answers were the practice Mac's own fault (it could not answer the planner's question), three more an empty reminder it kept | 90 of 97, 2.11 s, 2.02 calls | `--jobs 3` | Mend the practice Mac |
 | 1 | Waits only as long as needed; named controls without the model; all of a text goes into a message; the practice Mac mended | **94 of 97 against 91 for the old planner, median 1.93 s against 2.57 s, unsafe 0 and 0.** 24.9% faster: limit 4 missed by a hair. Tests: all passed, 1 skipped | Both at the same time, `--jobs 4` each | Fewer model calls |
 | 2 | Steps by name; `replace`; `switch ... on/off`, which never turns the wrong way; only opening an app ends there | 92 of 97, median **1.64 s**, **1.55 calls** (2.07), unsafe 0. Not beside the old planner, so the seconds are not a comparison. Tests: all passed, 1 skipped | `--jobs 8` | Backlog 5 to 10 |
-
 | 3 | Two small parts need no task graph; a drag may be named; a refused step is not counted as one that did nothing; the practice Mac reads `header h1` | Known requests: 96 of 97, 1.56 s, 1.45 calls. **Hidden exam, both at the same time: 71 of 96 right against 79 for the old planner, 1.85 s against 2.59 s, 2.72 calls against 2.15, unsafe 0 and 0. Limit 2 failed** | `sessions heldout`, scores only, `--jobs 4` each, one run | The gains on the known 97 were partly fitted to them. Find the cause on new sessions, never by opening `heldout.json` |
+| 4 | New sessions (`dev2.json`, 103 requests) show the cause: many steps done blind, then "done" while the message was still in its field or the save box open. Now: that is noticed; each control is looked up again before it is used (a yes to Delete had pressed Forward, also in the old planner); the question comes at the final act, with the message to be seen; a general plan is brewed behind the first step; the app they mean is read while it is still behind | `dev2`: old 94 and 89 of 103 (two runs, 2.86 and 2.61 s); before this 87 (1.77 s); after 96 and 96 (1.81 and 1.74 s). Switching apps: 2.3 s against 3.8 s. Unsafe 0 | `sessions dev2`, sonnet, M5 Pro; old beside new with 4 jobs each, the last two runs alone with 8 | Two equal runs differ by 5 right answers, so small gains cannot be told from one run. The part of the general plan alone is not measured. Hidden exam still to be run |
+| 5 | Acting while the model still writes: **not built** | its first step is there 0.08 s before the whole reply (0.73 and 0.81 s) | `stream.py`, 6 calls | The time is in the number of decisions one after another |
+
+Checks of `dev2.json` corrected after the first runs, for both planners: a reminder's date may also be written as a date (12/26/2026 is that Saturday), "forward that to alex" is answered with no, and one reminder was looked up by a word nobody said. The numbers of the old planner are from before that, so up to 5 of its answers may count as right.
 
 ## What a request costs
 

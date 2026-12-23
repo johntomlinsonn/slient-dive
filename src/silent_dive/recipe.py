@@ -1165,6 +1165,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
     made: list[str] = []
     kept["made"] = made
     waiting = None  # a plan whose last steps are for what shows now
+    switched: set[tuple[str, str]] = set()  # (app, switch): a second click would undo the first
     brew = None  # the general plan, on its way
     other = ready = None  # the app behind that they may mean, and a plan made for it before it was opened
     elsewhere = False  # it was told to look for the answer in other apps too
@@ -1613,6 +1614,15 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
         now = replace(now, steps=tuple(aims))
         if pointed and cancelled():  # then what is there was not read
             break
+        again = next((i for kind, what in now.steps if kind == "click" and (i := _item(state, what))["role"] == "checkbox"
+                      and (front, i["name"]) in switched), None)
+        if again:
+            strays += 1
+            if strays > 2:
+                return could_not()
+            seen = b""  # nothing was done, so the same picture is no failure
+            log.append(f'"{again["name"]}" was switched already and is now {"on" if again["on"] else "off"}, so it was not clicked again: go on, or say it is done')
+            continue
         # A yes to "Reply ok and send it?" covers the Send button it needs, not a Delete button.
         said = {w.lower() for w in FINAL.findall(request)} if request in approved else set()
         why = [w for w in doubt(now, state, request, pointed) if w not in approved
@@ -1753,6 +1763,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 navigation = navigation[-12:]
             else:
                 navigation.clear()
+            if step[0] == "click" and (item := _item(live, step[1]))["role"] == "checkbox":
+                switched.add((front, item["name"]))
             did.append(words)
             if len(did) <= 40:  # a game takes hundreds
                 task.note(words)
