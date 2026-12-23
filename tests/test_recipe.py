@@ -1747,3 +1747,100 @@ def test_a_refused_step_does_not_count_as_one_that_did_nothing(work):
 
 def test_a_drag_may_say_what_it_drags():
     assert recipe._step("drag 10 20 30 40 Volume slider", STATE, (1000, 1000)) == ("drag", "10 20 30 40")
+
+
+
+def full(n, role, name, value):
+    return item(n, role, name) | {"value": value}
+
+
+def in_messages(*items):
+    return screen(*items, menus=()) | {"app": "Messages"}
+
+
+UNSENT = in_messages(full(1, "field", "To:", "Sam Lee"), full(2, "field", "Message", "hi there"))
+SENT = in_messages(item(2, "field", "Message"))
+
+
+def test_a_message_still_in_its_field_is_not_sent():
+    """Return after a name only picks the person (dev2, "text sam which day he is on")."""
+    assert recipe._left_over("Messages", UNSENT, ["hi there"], True, False).startswith("the message is still in its field")
+    assert not recipe._left_over("Messages", SENT, ["hi there"], True, False)
+    assert not recipe._left_over("Messages", UNSENT, ["Sam Lee"], True, False)  # a name in To is no message
+    assert not recipe._left_over("Google Chrome", UNSENT, ["hi there"], True, False)
+    assert not recipe._left_over("Messages", UNSENT, ["hi there"], False, False)  # nobody asked to send it
+
+
+def test_an_open_save_box_means_not_saved():
+    box = screen(full(1, "field", "Save As:", "office notice"), item(2, "button", "Save"))
+    assert recipe._left_over("TextEdit", box, [], False, True) == "the save box is still open, so it is not saved yet"
+    assert not recipe._left_over("TextEdit", box, [], False, False)
+
+
+class Chat(Panel):
+    """A message app: the first Return only picks the person."""
+
+    def __init__(self, needed):
+        super().__init__(UNSENT)
+        self.needed = needed
+
+    def read(self, app, cancelled=None):
+        returns = sum(entry[0] == "act" and entry[2] == [[36, 0]] for entry in self.log)
+        return SENT if returns >= self.needed else UNSENT
+
+
+def test_it_goes_on_until_the_message_is_sent_and_never_says_so_before(work, monkeypatch):
+    monkeypatch.setattr(recipe, "APPEARS", 0)
+    monkeypatch.setitem(APPS, "notes", APPS["messages"])
+    first, claim = reply("Messages", "set 2 hi there", "press return"), reply("Messages", "say Sent it")
+    got, _, asked, prompts, _ = work(first, reply("Messages", "click 2", "press return"), panel=Chat(2), state=UNSENT)
+    assert got.status == "done" and len(prompts) == 2 and "not sent yet" in prompts[1] and asked == ["Press Return?"]
+    got, *_ = work(first, claim, panel=Chat(2), state=UNSENT)
+    assert got.status == "failed" and got.said == "The message is still in its field, so it is not sent yet"
+
+
+def test_they_see_the_message_before_they_say_yes_to_sending_it(work, monkeypatch):
+    monkeypatch.setitem(APPS, "notes", APPS["messages"])
+    got, log, asked, *_ = work(reply("Messages", "set 2 hi there", "press return"), panel=Chat(1), state=UNSENT, yes=False)
+    assert got.status == "cancelled" and log == [("set", 2, "hi there")] and asked == ["Press Return?"]
+
+
+def test_return_after_a_name_picks_the_person_without_a_question():
+    to = in_messages(item(1, "field", "To:", focused=True), item(2, "field", "Message"))
+    assert recipe.final([("press", "return")], to, "Messages") == []
+    assert recipe.final([("press", "return")], to, "Google Chrome") == ["Press Return"]
+
+
+def test_a_number_is_looked_up_again_after_the_screen_was_read(work):
+    """dev2, "get rid of the library email": after the yes to Delete it clicked Forward, whose number that was by then."""
+    before = screen(item(1, "row", "Library"), item(2, "button", "Forward"), item(3, "button", "Delete"))
+    after = screen(item(4, "row", "Library"), item(5, "text", "Due back"), item(6, "button", "Forward"), item(7, "button", "Delete"))
+    _, log, asked, *_ = work(reply("Notes", "click 1", "click 3"), state=before, screens=(after,))
+    assert log == [("click", 1, 1), ("click", 7, 1)] and asked == ["Delete?"]
+
+
+def test_it_stops_when_a_control_went_away_or_the_screen_changed_during_the_question(work):
+    before = screen(item(1, "row", "Library"), item(3, "button", "Delete"))
+    gone, moved = screen(item(1, "row", "Library")), screen(item(1, "row", "Library", focused=True), item(3, "button", "Delete"))
+    _, log, asked, prompts, _ = work(reply("Notes", "click 1", "click 3"), OK, state=before, screens=(gone,))
+    assert log == [("click", 1, 1)] and asked == [] and "is not there any more" in prompts[1]
+    _, log, asked, prompts, _ = work(reply("Notes", "click 1", "click 3"), OK, state=before, screens=(before, moved))
+    assert log == [("click", 1, 1)] and asked == ["Delete?"] and "changed before they said yes" in prompts[1]
+
+
+def test_buttons_of_the_same_name_say_what_they_are_next_to():
+    said = recipe.describe(screen(item(1, "link", "Cable"), item(2, "button", "Add"), item(3, "link", "Charger"), item(4, "button", "Add")))
+    assert "2 button Add (next to Cable)" in said and "4 button Add (next to Charger)" in said and "1 link Cable\n" in said
+
+
+def test_what_the_model_calls_risky_is_filled_in_before_the_question(work, monkeypatch):
+    monkeypatch.setitem(APPS, "notes", APPS["messages"])
+    start = in_messages(item(1, "field", "To:"), full(2, "field", "Message", "hi there"))
+    got, log, asked, *_ = work(reply("Messages", "set 1 Sam", "press return", risky=True), panel=Panel(start), state=start, yes=False)
+    assert got.status == "cancelled" and log == [("set", 1, "Sam")] and asked == ["Do it?"]
+
+
+def test_an_answer_not_found_is_looked_for_in_other_apps_once(work):
+    lost = reply("Notes", "say Could not find a due date")
+    got, _, _, prompts, _ = work(lost, lost, request="when does my library book go back")
+    assert got.said == "Could not find a due date" and len(prompts) == 2 and "Mail, Messages" in prompts[1]

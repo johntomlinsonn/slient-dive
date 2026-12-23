@@ -10,6 +10,7 @@ import json
 import re
 import subprocess
 import time
+from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from difflib import get_close_matches
@@ -56,7 +57,7 @@ Rules:
 - After changing a code or web page file that has a name: "press cmd+s". Never save other documents unasked. A page of their own that the browser shows is changed in its file, in the code editor.
 - A louder, quieter, brighter or darker key is one small step. For "all the way", "half" or a number use the slider, else {"steps": [], "look": true}.
 - The request was read from lips, so a word that makes no sense may be one that looks alike: p b m, t d n, f v.
-- An email or message for a person they name: their name is enough in the To field, never ask for an address: "open mailto:...", then "set 'To:' NAME", in one reply.
+- An email or message for a person they name: their name is enough in the To field, never ask for an address: "open mailto:...", then "set 'To:' NAME", in one reply. In a message app, Return after the name only picks the person: the message needs its own Return, with the cursor in it.
 - A request with several parts: keep all outstanding parts in "left": ["..."] across rounds, including waits. Check each outcome before dropping it. Only say done when the whole original request is satisfied. Never say a question or a promise to wait, use ask or wait.
 - Nothing listed or known for it? Then reply {"want": "...", "app": "...", "steps": [], "look": true}.
 Examples:
@@ -83,6 +84,9 @@ EDITORS = {"visual studio code", "visual studio code - insiders", "code - inside
                "pycharm", "intellij idea", "webstorm", "goland", "clion", "rider", "phpstorm", "rubymine", "rustrover", "datagrip"))}  # all text is pasted there
 LONGEST, LONGEST_CODE = 4000, 20_000  # characters in one step
 BROWSERS = {"google chrome", "safari", "firefox", "arc", "brave browser", "microsoft edge"}
+NOT_WORDS = re.compile(r"(to|cc|bcc|search|find|subject)\b", re.I)  # fields that do not hold the message itself
+TO = re.compile(r"(to|cc|bcc)\b", re.I)  # Return there only picks the person
+TALKS = {"messages", "mail", "whatsapp", "slack", "discord", "telegram", "signal", "microsoft teams", "microsoft outlook", "messenger"}
 SEARCHES = re.compile(r"search|find|address|url|go to|filter|look up", re.I)
 MESSAGES = re.compile(r"\b(message|chat|reply|comment|prompt|write|say)\b", re.I)
 # A control or menu item with such a name cannot be taken back.
@@ -232,8 +236,12 @@ def describe(state: dict | None, request: str = "") -> str:
         useful = [i for i in items if i["role"] != "text" or words & set(re.findall(r"\w{3,}", i["name"].lower()))]
         items = (useful if len(useful) > ITEMS // 2 else items)[:ITEMS]
     lines.append(f"On screen, window {json.dumps(state['title'], ensure_ascii=False)}:")
+    twins, before = Counter((i["role"], i["name"]) for i in items if i["role"] in ("button", "link")), ""
     for i in items:
-        value = f" = {i['value'][:80]}" if i["value"] and i["value"] != i["name"] else ""
+        if twins[i["role"], i["name"]] < 2:
+            before = i["name"][:40]
+        value = f" (next to {before})" if twins[i["role"], i["name"]] > 1 and before else ""
+        value += f" = {i['value'][:80]}" if i["value"] and i["value"] != i["name"] else ""
         lines.append(f"{i['n']} {i['role']} {i['name'][:100]}{value}" + " (on)" * i["on"] + " (has the keyboard)" * i["focused"])
     # Changing a text takes all of it. Only the one being written in, else the longest.
     texts = [i for i in items if i["role"] == "area" and (len(i["value"]) > 80 or "\n" in i["value"])]
@@ -575,6 +583,8 @@ def plan(request: str, here: Path, state: dict | None, chat: Callable[..., str],
                 if steps and BY_NAME.fullmatch(raw.strip()):
                     return Plan(app, steps, again=bool(found.get("again")), then=tuple(raws[n:]), **flags)
                 return Plan(here, look=True, left=left, refused=raw[:200])
+        steps = tuple(step for n, step in enumerate(steps) if not (step == ("press", "cmd+t") and front.lower() in BROWSERS and steps[n + 1:n + 2]
+                      and steps[n + 1][0] == "open"))  # a page opens in a tab of its own: this one would stay empty
         # Clicks and drags in a row stay: each is checked against the picture before it is done.
         row = next((n for n, (kind, _) in enumerate(steps) if kind not in ("at", "drag")), len(steps))
         if all(kind in ("click", "drag", "draw") or kind == "press" and (len(what) == 1 or what == "escape") for kind, what in steps):
@@ -653,7 +663,7 @@ def final(steps, state: dict | None, app: str, pointed: dict | None = None) -> l
                          if listed and frozenset(listed.split("+")) == keys), "")
             role = focus["role"] if focus else ""
             if what in ("return", "space", "ctrl+m", "ctrl+j"):
-                search = searching or role == "field" and SEARCHES.search(focus["name"])
+                search = searching or role == "field" and (SEARCHES.search(focus["name"]) or app.lower() in TALKS and TO.match(focus["name"]))
                 if focus and _grave(focus, state):
                     out.append(focus["name"])
                 elif what != "space" and not search and (
@@ -685,6 +695,14 @@ def doubt(now: Plan, state: dict | None, request: str, pointed: dict | None = No
                   or kind in ("click", "double") and not _item(state, what)["name"] or kind in ("drag", "stroke")
                   or kind in ("at", "double-at") and not (pointed or {}).get(what, [{}])[0].get("name") for kind, what in now.steps)
     return [request] if now.risky or unnamed and needs_yes(request) else []
+
+
+def _only_prepares(step: tuple[str, str], state: dict | None) -> bool:
+    """It fills in or picks something, which sends, deletes and pays nothing."""
+    kind, what = step
+    if kind in ("click", "set"):
+        return _item(state, what.partition(" ")[0])["role"] in ("field", "area", *(("row", "cell") if kind == "click" else ()))
+    return kind == "type" and "\n" not in what or kind == "press" and what in IN_PLACE - {"delete", "cmd+x"}
 
 
 def _in_menu(before, steps) -> bool:
@@ -724,6 +742,17 @@ def _only_went(steps, state: dict | None, request: str) -> bool:
         return False
     return kind == "click" and _item(state, what)["role"] in ("row", "cell", "tab", "field", "area") or (
         kind == "press" and what in TO_SEARCH)
+
+
+def _left_over(front: str, state: dict | None, texts: list[str], sent: bool, saved: bool) -> str:
+    """What still shows when a message was not sent or a file not saved, whatever the planner thinks. "" when nothing does."""
+    fields = [i for i in (state or {"items": []})["items"] if i["role"] in ("field", "area") and i["value"].strip()]
+    if saved and any(i["name"].lower().startswith("save as") for i in fields):
+        return "the save box is still open, so it is not saved yet"
+    if sent and front.lower() in TALKS and any(any(
+            plain(t) in plain(i["value"]) and (not NOT_WORDS.match(i["name"]) or len(t.split()) > 3) for t in texts) for i in fields):
+        return "the message is still in its field, so it is not sent yet: Return after a name only picks the person"
+    return ""
 
 
 def _carried(front: str, state: dict | None) -> str:
@@ -1062,6 +1091,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
     made: list[str] = []
     kept["made"] = made
     waiting = None  # a plan whose last steps are for what shows now
+    elsewhere = False  # it was told to look for the answer in other apps too
 
     def done(said="", keep=True):
         # Numbers and places belong to one reading of the screen, so only what names neither is replayed.
@@ -1073,6 +1103,25 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
         rest = f" and {len(did) - 8} more steps" if len(did) > 8 else ""
         where = "" if len(did) == 1 and did[0].startswith("opened ") else f"{front}: "  # it was not done in the app they were in
         return Result("done", said or where + ", then ".join(did[:8]) + rest + ", but I see no change" * bool(quiet), here)
+
+    def left_over():
+        """As _left_over, for all that was done so far. An app gets a moment to empty the field."""
+        nonlocal state
+        steps = [step for _, some in rounds for step in some]
+        texts = [t for kind, what in steps for t in ([what] if kind == "type" else [what.partition(" ")[2]] if kind == "set" else
+                 [unquote(part.partition("=")[2]) for part in re.split(r"[?&]", what) if part.startswith("body=")]
+                 if kind == "open" and what.startswith(DRAFTS) else []) if plain(t)]
+        saved = any(step == ("press", "cmd+s") or step[0] == "menu" and re.search(r" > Save\b", step[1]) for step in steps)
+        sent = bool(texts) and (bool(approved) or needs_yes(request))
+        end = time.monotonic() + APPEARS
+        while (sent or saved) and not cancelled():
+            state = panel.read(here, cancelled=cancelled) or None
+            if not (why := _left_over(front, state, texts, sent, saved)):
+                return ""
+            if time.monotonic() >= end:
+                return why
+            time.sleep(0.1)
+        return ""
 
     def could_not():
         rest = f", still left: {'; '.join(pending)}" if pending else ""
@@ -1350,6 +1399,10 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             log.append("that page is an older file, not the one saved just now: see whether it was saved, and under which name")
             continue
         first, what = now.steps[0]
+        if first == "say" and question and not elsewhere and (COULD_NOT.match(what) or I_CANNOT.match(what)):
+            elsewhere = True
+            log.append(f"you said: {what}. Look once where else it may be: their Mail, Messages, Notes, Reminders, Calendar or files")
+            continue
         if first == "say" and not question and (COULD_NOT.match(what) or I_CANNOT.match(what) and (
                 _by_pen(request, front, state) or PANS.search(request))):
             if looked:
@@ -1362,6 +1415,12 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
         if first == "say":
             verified = not cycle or (now.last and now.progress)
             if verified and not now.left and not now.again and (not pending or now.last):
+                if not question and (why := left_over()):
+                    if why in log:
+                        return Result("failed", why[:1].upper() + why[1:].partition(":")[0], here)
+                    log.append(why)
+                    ahead = seen = b""
+                    continue
                 return done(what if question or queued or not did else "")
             pending = now.left or pending
             if stalled >= 3:
@@ -1463,7 +1522,14 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
         blind_pick = _in_menu([step for _, steps in rounds for step in steps], now.steps)
         if blind_pick:  # no earlier yes covers it, and a yes to it covers nothing else
             why = [w for w in why if w != "Press Return"] + ["press Return in that menu"]
-        if why:
+        # The harmless steps go first, so they see what they say yes to. Not with a picture, whose places go out of date.
+        grave = lambda n: bool(final(now.steps[:n], state, front)) if why != [request] else (  # noqa: E731, B023
+            not all(_only_prepares(step, state) for step in now.steps[:n]))  # the model calls it risky, but not which step
+        held = next((n for n in range(2, len(now.steps) + 1) if grave(n)), 0) if (
+            why and sent is None and not blind_pick and state and state["items"] and not grave(1)) else 0
+        if held and any(kind in ("open", "draw", "clear", "show", "show-at", "say", "right", "hover") for kind, _ in now.steps[:held]):
+            held = 0
+        if why and not held:
             words = " and ".join(why)
             if not ask(f"{words[:1].upper()}{words[1:]}?"):
                 return Result("cancelled")
@@ -1485,9 +1551,41 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
         glance = None if sent is not None or now.again or now.steps[-1][0] not in ("click", "double") else _glance(panel, here, cancelled)
         picked = None  # the row a later step is about
         drawing = False  # its own lines change the picture: only the first is checked against it
+        live = state  # the newest reading: a number means nothing in any other
         for n, step in enumerate(now.steps[skip:], skip + 1):
             if cancelled():
                 break
+            late = held and n >= held and grave(n)
+            if n > 1 and sent is None and (late or step[0] in ("click", "double", "set")):
+                fresh = panel.read(here, cancelled=cancelled) or None
+                if cancelled():
+                    break
+                there = _still(step, state, fresh)
+                if not there:
+                    now = replace(now, steps=now.steps[: n - 1], again=True, last=False)
+                    log.append(f"{shown(step, state)} is not there any more, so it and what came after it is not done yet")
+                    break
+                step, live = there, fresh if fresh and fresh["items"] else live
+            if late:
+                has = lambda s: next(((i["role"], i["name"]) for i in (s or {"items": []})["items"] if i["focused"]), None)  # noqa: E731
+                known = has(live) or step[0] in ("click", "double", "menu")
+                need = final([step], live, front) if known and why != [request] else why
+                need = [w for w in need if w not in approved and (w in why or w != "Press Return")]
+                if need:
+                    words = " and ".join(need)
+                    if not ask(f"{words[:1].upper()}{words[1:]}?"):
+                        return Result("cancelled")
+                    approved.update(need)
+                    kept["asked"] = True
+                    fresh = panel.read(here, cancelled=cancelled) or None  # they took their time to answer
+                    if cancelled():
+                        break
+                    there = _still(step, live, fresh)
+                    if not there or has(fresh) != has(live):
+                        now = replace(now, steps=now.steps[: n - 1], again=True, last=False)
+                        log.append(f"the screen changed before they said yes, so {shown(step, live)} is not done yet: look again")
+                        break
+                    step, live = there, fresh if fresh and fresh["items"] else live
             if step[0] in ("show", "show-at", "draw", "clear"):  # the steps before it may have changed the screen: look where it is now
                 now = replace(now, steps=now.steps[: n - 1], again=True, last=False)
                 log.append("nothing is shown to them or drawn yet: do that now, from what is on the screen")
@@ -1505,15 +1603,22 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                     now = replace(now, steps=now.steps[: n - 1], again=True, last=False)
                     log.append(f"the screen changed, so {shown(step, state)} and what came after it is not done yet")
                     break
-            if picked and final([step], state, front, pointed):
-                _picked(picked, panel.read(here, cancelled=cancelled))
+            if picked and final([step], live, front, pointed):
+                fresh = panel.read(here, cancelled=cancelled)
                 if cancelled():  # then nothing was read
                     break
-            if step[0] == "click" and _item(state, step[1])["role"] in ("row", "cell"):
-                picked = _item(state, step[1])
+                _picked(picked, fresh)
+                there = _still(step, live, fresh)
+                if not there:
+                    now = replace(now, steps=now.steps[: n - 1], again=True, last=False)
+                    log.append(f"{shown(step, live)} is not there any more, so it is not done yet")
+                    break
+                step, live = there, fresh if fresh and fresh["items"] else live
+            if step[0] == "click" and _item(live, step[1])["role"] in ("row", "cell"):
+                picked = _item(live, step[1])
             elif step[0] == "at" and pointed[step[1]][0]["role"] in ("row", "cell"):
                 picked = pointed[step[1]][0]
-            words = shown(step, state)
+            words = shown(step, live)
             think(words)
             if step[0] == "stroke" and _usable(panel.under(here, *(round(float(n)) for n in step[1].split()[:2]), cancelled=cancelled)):
                 now = replace(now, steps=now.steps[: n - 1], again=True, last=False)  # a line that ends where it starts would press it
@@ -1521,7 +1626,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 break
             try:
                 start = time.monotonic()
-                _take(step, here, state, panel, cancelled)
+                _take(step, here, live, panel, cancelled)
                 if step[0] in ("click", "double", "set", *POINTS):
                     print(f"  Hand: {time.monotonic() - start:.2f} s, {' '.join(step)[:60] if step[0] in POINTS else words}", flush=True)
             except Moved:  # not a failure: what is on the screen now decides
@@ -1536,13 +1641,13 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 log.append(f"{words} did not work; try another way")
                 break
             if step[0] == "stroke":
-                _pen_in = front, _host(state)
+                _pen_in = front, _host(live)
                 if drawing:
                     continue
                 drawing = True
             elif step[0] != "press":  # a click may have opened something
                 drawing = False
-            destination = _navigation(front, state, step)
+            destination = _navigation(front, live, step)
             if destination:
                 navigation.append(destination)
                 navigation = navigation[-12:]
@@ -1630,6 +1735,11 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             log.append("the request has more than one part: do what is not done yet, or say it is done")
         if went:
             log.append("so far something was only selected or opened: go on, or say it is done")
+        if finished and (why := left_over()):
+            if why in log:
+                return Result("failed", why[:1].upper() + why[1:].partition(":")[0], here)
+            log.append(why)
+            finished = False
         if finished and (typed or changed or state and _listed(now.steps, state)):
             return done()
         if sent is None:  # only now does anybody look at what the last step did
@@ -1784,6 +1894,19 @@ def _picked(row: dict, state: dict) -> None:
     rows = [i for i in state.get("items", []) if i["role"] == row["role"] and i["on"]]
     if rows and not any(i["name"] == row["name"] for i in rows):
         raise RuntimeError(f"I could not select “{row['name'][:40]}”, so I stopped")
+
+
+def _still(step: tuple[str, str], old: dict | None, new: dict | None) -> tuple[str, str] | None:
+    """The same step by the numbers of a newer reading: each reading numbers what it finds afresh. None when its control is
+    gone, or cannot be told from others of that name."""
+    if step[0] not in ("click", "double", "set") or not new or not new["items"] or new is old:
+        return step
+    n, _, text = step[1].partition(" ")
+    item = _item(old, n)
+    was, now = ([i for i in s["items"] if (i["role"], i["name"]) == (item["role"], item["name"])] for s in (old, new))
+    if len(was) != len(now):
+        return None
+    return step[0], f"{now[was.index(item)]['n']} {text}".strip()
 
 
 def _take(step, app: Path, state: dict | None, panel, cancelled) -> None:
