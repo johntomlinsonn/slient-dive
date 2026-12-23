@@ -1858,7 +1858,7 @@ def test_a_general_plan_is_made_behind_the_first_step_and_steers_the_next(monkey
         prompts.append(user)
         return left.pop(0)
 
-    go = lambda: recipe.work("make a new note with hi", APPS["notes"], STATE, Panel(screen(title="after")), chat,  # noqa: E731
+    go = lambda: recipe.work("make a new note that only says hi to everybody who comes to the party tonight", APPS["notes"], STATE, Panel(screen(title="after")), chat,  # noqa: E731
                              lambda words: None, lambda: False, lambda why: True, Memory(), Task())
     assert go().status == "done" and "General plan" not in prompts[0]
     assert "General plan: 1. a new note; 2. hi in it. All is done when: a note says hi" in prompts[1]
@@ -1966,3 +1966,11 @@ def test_a_settings_page_is_waited_for_only_until_it_shows(monkeypatch):
     assert arrived(old, half, page) == (page, 0.3)  # not the half drawn one
     state, took = arrived(old)  # it was open already, or never came
     assert state == old and 1.0 <= took <= 1.1
+
+
+def test_a_forwarded_mail_is_seen_before_the_question(work, monkeypatch):
+    monkeypatch.setitem(APPS, "notes", APPS["mail"])
+    start = screen(item(1, "row", "Ferry"), menus=(("Message > Forward", "shift+cmd+f"),))
+    draft = screen(item(2, "field", "To:"), item(3, "button", "Send"), menus=(("Message > Forward", "shift+cmd+f"),))
+    got, log, asked, *_ = work(reply("Mail", "press shift+cmd+f", "set 'To:' Alex", "click 'Send'", risky=True), state=start, screens=(draft,), yes=False)
+    assert got.status == "cancelled" and asked == ["Send?"] and ("set", 2, "Alex") in log and not any(x[0] == "click" for x in log)

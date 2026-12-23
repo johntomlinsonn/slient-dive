@@ -53,6 +53,7 @@ Rules:
 - "this" is what is open or selected now. Type exactly what they dictate, into what is open. To send or email a text of theirs, put all of it in, word for word, its title too.
 - "it", "that", "the page" may be from the earlier requests listed: go on from what is open or was made, do not start again. Questions about those requests are answered from that list.
 - "Too", "another", "also": what was typed last is already there, so first make a new item, or a new line at the end of the text.
+- The day or time of a reminder goes in its own date field, never only in its words. When that field is not listed yet, stop after the title and set "again" to true: you then see it.
 - For a correction change only what they say, and take back what was wrongly done if it is still there (remove that text, switch it back). If a wrong message was sent already, send the right one too.
 - To change part of a text: "replace". To write it anew: click it, "press cmd+a", then "type" all of it. To add at the end: click it, "press cmd+down", then type.
 - After changing a code or web page file that has a name: "press cmd+s". Never save other documents unasked. A page of their own that the browser shows is changed in its file, in the code editor.
@@ -752,8 +753,11 @@ def doubt(now: Plan, state: dict | None, request: str, pointed: dict | None = No
 def _only_prepares(step: tuple[str, str], state: dict | None) -> bool:
     """It fills in or picks something, which sends, deletes and pays nothing."""
     kind, what = step
-    if kind in ("menu", "press") and any(  # a new note or reminder, still empty
-            path.split(" > ")[-1].startswith("New ") and (path == what or keys == what) for path, keys in (state or {"menus": []})["menus"]):
+    opens = re.compile(r"New |(Reply|Forward)$")  # a new note, reminder or draft, not sent yet
+    if kind in ("menu", "press") and any(
+            opens.match(path.split(" > ")[-1]) and (path == what or keys == what) for path, keys in (state or {"menus": []})["menus"]):
+        return True
+    if kind == "click" and _item(state, what)["role"] == "button" and opens.match(_item(state, what)["name"]):
         return True
     if kind in ("click", "set"):
         return _item(state, what.partition(" ")[0])["role"] in ("field", "area", *(("row", "cell") if kind == "click" else ()))
@@ -1294,7 +1298,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                                'else go on with what is left, or say it is done')
                 elif misses:
                     log.append("nothing on screen changed, so that did not work; try another way")
-            if brews and turn == 1 and not building and (len(request.split()) > 4 or PARTS.search(request)):
+            if brews and turn == 1 and not building and (len(request.split()) > 12 or PARTS.search(request)):  # short ones went as well without
                 brew = Brew(chat, request, front, task.context())
             if brew and brew.parts and not graph:
                 checked = checked or len(brew.parts) == 1
