@@ -69,6 +69,17 @@ Some apps list nothing (Spotify's window, games). There the same AI gets a pictu
 
 **Tap right Option to cancel**, at any moment, or hold it to say something else instead. Clicks and typing do not ask first. Sending, posting, deleting, paying, calling, logging out and quitting do, each one separately: Return for yes, Esc for no. It goes by the names of buttons and menus, the words of your request and the AI's own opinion, and a button with an odd name can slip through. So watch the box, and close your password manager first.
 
+**Other ways to steer it:**
+
+- **Type instead of mouthing:** tap right Option when nothing is running, type in the box, press Return.
+- **Stop:** press Esc twice within a second, or tap right Option.
+- **Take the mouse:** move it and it waits, then looks at the screen again before it goes on. Known commands such as "scroll down" do not wait.
+- **Ask where something is** ("where do I turn on dark mode"): it circles it and does not click.
+- **Draw and write on the screen** ("draw a house on my screen", "circle the search box", "put a note on the screen that says buy milk"): clicks go through the drawing. Ask for changes ("add a tree"). Say "clear the drawing" or click its ✕ to remove it. In Freeform, Notes, Keynote, Pages, Word and PowerPoint, "draw a house" puts a picture into the app instead.
+- **Speed:** `SILENT_DIVE_SPEED` in `.env` is `deliberate` (circles what it is going to click), `balanced` or `fast`.
+- **Your own standing wishes:** write them in `runs/instructions.txt`, such as "Use Apple Mail for email." Git ignores that file. They go to the AI with every request it plans, and never switch off a question before something risky.
+
+
 The camera and its light stay on while the program runs, so filming starts at once. Pictures are only read while you hold the key.
 
 ### Choose who does the thinking

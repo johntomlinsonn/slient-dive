@@ -90,6 +90,9 @@ def test_tuning_never_trains_on_a_test_phrase(tmp_path, monkeypatch):
 @pytest.mark.parametrize("reading, sure", [("open map", True), ("", False)])
 def test_still_lips_are_never_a_command(reading, sure):
     class Model:
+        def encoded(self, crops):
+            return self.encode(crops)
+
         def encode(self, crops):
             return crops
 

@@ -4,7 +4,8 @@ from pathlib import Path
 
 import pytest
 
-from silent_dive.panel import Gone, Panel
+from silent_dive.panel import Gone, Moved, Panel
+from silent_dive.watch import Hands
 
 # Stands in for the Swift program: gives this answer when asked.
 STAND_IN = """
@@ -25,6 +26,11 @@ for line in sys.stdin:
         want = {{"at": {{"x": 1, "y": 2, "count": 2}}, "drag": {{"x": 1, "y": 2, "x2": 3, "y2": 4}},
                 "scroll": {{"x": 1, "y": 2, "dy": -300}}}}[m["state"]]
         print("ok" if all(m[k] == v for k, v in want.items()) else "gone", flush=True)
+    elif m["state"] == "compose":
+        if {answer!r}:  # closed from outside, it says nothing
+            print({{"yes": "typed open my notes"}}.get({answer!r}, "no"), flush=True)
+    elif m["state"] == "ring":
+        print("ok" if m.get("n") == 3 or m.get("x") == 5 else "gone", flush=True)
     elif m["state"] == "missing":
         print('["Accessibility", "Screen Recording"]', flush=True)
     elif "app" in m:
@@ -136,3 +142,36 @@ def test_missing_permissions(panel):
     p = panel("")
     assert p.missing() == ["Accessibility", "Screen Recording"]
     assert p.missing(screen=False) == ["Accessibility"]
+
+
+def test_a_typed_request(panel):
+    assert panel("yes").compose() == "open my notes"
+    assert panel("no").compose() == ""
+    p, start = panel(""), time.monotonic()
+    assert p.compose(cancelled=lambda: time.monotonic() - start > 0.1) == ""
+    assert p.read(Path("/A/Notes.app"), cancelled=lambda: time.monotonic() - start > 3)["app"] == "Notes"  # it once hung here
+
+
+def test_a_circle(panel):
+    p, notes = panel(""), Path("/A/Notes.app")
+    p.ring(notes, "here", n=3)
+    p.ring(notes, "here", x=5, y=6)
+    with pytest.raises(Gone):
+        p.ring(notes, "here", n=4)
+
+
+def test_nothing_is_done_while_the_user_moves_the_mouse_nor_right_after(panel):
+    p, notes, place = panel(""), Path("/A/Notes.app"), [0, 0]
+    p.hands = Hands(esc=lambda: False, pointer=lambda: tuple(place))
+    p.click(notes, 2)
+    place[0] = 100
+    p.hands.look()
+    start = time.monotonic()
+    with pytest.raises(Moved):
+        p.click(notes, 2)
+    assert time.monotonic() - start > 0.4
+    p.read(notes)  # looking is always allowed
+    p.click(notes, 2)  # at rest again
+    place[0] = 200
+    p.hands.look()
+    assert p.click(notes, 2, cancelled=lambda: True) is None  # cancelled while waiting: no click, no error

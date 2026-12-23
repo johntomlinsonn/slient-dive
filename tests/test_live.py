@@ -224,6 +224,18 @@ def test_the_reader_tells_the_user_what_it_is_thinking(monkeypatch):
     assert len(said) == 1 and "open the pile" in said[0]
 
 
+class Still:
+    """The user's hands, doing nothing."""
+
+    stopped = False
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        pass
+
+
 @pytest.fixture
 def app(monkeypatch, notes):
     log = NS(closed=[], shown=[], pressed=[], takes=[TAKE], request="tell sam hello", held=None, chosen={}, stored=[],
@@ -263,7 +275,11 @@ def app(monkeypatch, notes):
     for name, fake in fakes.items():
         monkeypatch.setitem(sys.modules, f"silent_dive.{name}", fake)
     monkeypatch.setattr(live, "Tracker", lambda: nullcontext())
+    monkeypatch.setattr(live, "TAP_SECONDS", 0)  # this film takes no time, which would be a tap
+    monkeypatch.setattr(live, "MANNERS", Path("/nowhere/instructions.txt"))
+    monkeypatch.setitem(sys.modules, "silent_dive.watch", NS(Hands=Still))
     monkeypatch.setattr(live, "load_reader", lambda p: (NS(), None))
+    monkeypatch.setattr(live, "quick", lambda *_: None)
     monkeypatch.setattr(live, "decider", lambda *_: lambda take, think: log.request)
     monkeypatch.setattr(live, "decode", lambda video: TAKE[:2])
 
@@ -520,3 +536,43 @@ def test_review_files_a_take_under_what_was_really_mouthed(tmp_path, monkeypatch
     assert played.count("close tab") == 3
     queue = record.build_queue("command")
     assert record.pending(queue, list_clips(tmp_path), "s2") == queue  # the recorder can still resume
+
+
+def test_a_tap_asks_for_a_typed_request():
+    held, heard = iter([True, True, True]), []
+
+    def film():
+        if len(heard) == 2:
+            raise KeyboardInterrupt
+        return TAKE if heard else None
+
+    with pytest.raises(KeyboardInterrupt):
+        live.run(film, lambda take: heard.append("lips"), lambda: next(held), NS(open=lambda: None), lambda: heard.append("typed"))
+    assert heard == ["typed", "typed"]  # also when it got a few frames
+
+
+def test_speed_and_own_instructions(tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(live.recipe, "SETTLE", 1)
+    monkeypatch.setattr(live.recipe, "_manners", "old")
+    panel, words = NS(), tmp_path / "instructions.txt"
+    live.set_up(panel, "", words)
+    assert (live.recipe.SETTLE, panel.slowly, live.recipe._manners) == (0.35, 0, "")
+    words.write_text("Use Apple Mail for email.\n")
+    live.set_up(panel, "Deliberate", words)
+    assert panel.slowly > 0 and live.recipe._manners == "Use Apple Mail for email."
+    assert "Apple Mail" not in capsys.readouterr().out
+    with pytest.raises(RuntimeError, match="deliberate, balanced, fast"):
+        live.set_up(panel, "warp", words)
+
+
+def test_names_on_the_screen_go_to_the_ai_and_a_wipe_needs_none(monkeypatch):
+    monkeypatch.setattr(live, "mouth", lambda *_: "crops")
+    monkeypatch.setattr(live, "closest", lambda *a, **k: (["go back"], False))
+    texts, seen = ["open to modify"], []
+    monkeypatch.setattr(live, "readings", lambda *_: texts)
+    decide = live.decider(None, None, lambda system, user: seen.append(user) or '["open spotify"]', names=lambda: ["Spotify", "Mail"])
+    take = (np.zeros(2), [0.0, 1.0], None)
+    assert decide(take, lambda text: None) == "open spotify" and '"on_screen": ["spotify"]' in seen[0]
+    texts[:] = ["remove it"]
+    monkeypatch.setattr(live.recipe, "wipes", lambda words: words == "remove it")
+    assert decide(take, lambda text: None) == "clear the drawing" and len(seen) == 1

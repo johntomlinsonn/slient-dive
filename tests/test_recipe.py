@@ -15,6 +15,7 @@ APPS = {name.lower(): Path(f"/A/{name}.app") for name in ("Notes", "Photos", "Me
 def apps(monkeypatch):
     monkeypatch.setattr(recipe, "installed", lambda: APPS)
     monkeypatch.setattr(recipe, "SETTLE", 0)
+    monkeypatch.setattr(recipe, "_look_first", set())
 
 
 def item(n, role, name, focused=False):
@@ -263,6 +264,8 @@ def work(monkeypatch):
     def run(*replies, screens=(screen(title="after"),), state=STATE, yes=True, cancelled=lambda: False,
             memory=None, task=None, request="do it", panel=None):
         panel = panel or Panel(*screens)
+        if replies[:1] == (LOOK,):  # asking for a picture is what this case is about
+            recipe._look_first.clear()
         asked, prompts, left = [], [], list(replies)
         run.panel, run.task, run.pictures = panel, task or Task(), []
         monkeypatch.setattr(recipe, "open_it", lambda what: panel.log.append(("open", what)))
@@ -296,12 +299,10 @@ def test_again_means_another_round_told_what_is_done(work):
     assert "Done so far: press cmd+n" in prompts[1]
 
 
-def test_again_without_steps_is_asked_once_more_then_it_looks(work):
-    empty = reply("Notes", again=True)
-    got, log, _, prompts, _ = work(empty, NEW)
+def test_again_without_steps_is_asked_once_more_with_a_picture(work):
+    got, log, _, prompts, _ = work(reply("Notes", again=True), reply("Notes", "press cmd+n", last=True), OK)
     assert got.status == "done" and log == [CMD_N] and "had no steps" in prompts[1]
-    got, *_ = work(empty, empty, reply("Notes", "say ok"), request="do another")
-    assert got.status == "done" and work.pictures == [None, None, b"jpg1"]
+    assert work.pictures[:2] == [None, b"jpg1"]
 
 
 def test_after_switching_apps_it_plans_with_that_apps_menus(work):
@@ -347,10 +348,8 @@ def test_typed_text_is_never_typed_twice_when_the_app_does_not_list_it(work):
 def test_paragraphs_are_kept_where_people_write_and_never_press_return_elsewhere(work):
     essay = "type The Moon\n\n" + "It is bright. " * 100
     got, log, *_ = work(reply("Notes", essay))
-    enter = ("act", "Notes", [[36, 0]])
-    assert got.status == "done" and log == [("act", "Notes", "The Moon"), enter, enter, ("act", "Notes", essay[14:].strip())]
-    assert recipe._step("type a\nb", {**STATE, "app": "Slack"}) == ("type", "a b")
-    assert recipe._step("type a\nb", None) == ("type", "a b")
+    assert got.status == "done" and log == [("paste", "Notes", essay[5:].strip())]  # whole: no key is pressed for a new line
+    assert recipe._step("type a\nb", {**STATE, "app": "Terminal"}) == ("type", "a b")  # there it would run
 
 
 def test_it_waits_for_a_page_before_typing_into_it(work, monkeypatch):
@@ -390,7 +389,7 @@ def test_an_app_that_is_not_installed_does_not_crash(work):
 
 
 @pytest.mark.parametrize("app, step, focus, asks", [
-    ("Notes", "type a\nb", "Note", False), ("Slack", "type a\nb", "Message", True),
+    ("Notes", "type a\nb", "Note", False), ("Slack", "type a\nb", "Message", False), ("kitty", "type a\nb", "", True),
     ("Cursor", "type a\nb", "main.py", False), ("Cursor", "type a\nb", "Terminal 1, zsh", True), ("Cursor", "type a\nb", "", True),
     ("Cursor", "type ab", "", False)])
 def test_line_breaks_ask_where_they_could_run_or_send_something(app, step, focus, asks):
@@ -830,3 +829,276 @@ def test_a_picked_row_is_seen_before_typing_in_it(raws, kept):
 def test_like_then_unlike_on_the_same_spot_is_the_same_click(work):
     _, log, *_ = work(LOOK, reply("Notes", "at 370 869 Like"), reply("Notes", "at 370 867 Unlike"), OK)
     assert len(log) == 1
+
+
+# With real pictures: what is on the screen may move while the model thinks.
+
+NOTHING = screen(item(1, "text", "Practice"), menus=())
+
+
+def drawn(*buttons, size=(600, 1000), dot=None):
+    """A JPEG with a labelled button at each (x, y, name), in pixels; the grid of x and y is 1000 wide and high."""
+    import cv2
+    import numpy as np
+
+    image = np.full((*size, 3), 240, np.uint8)
+    for x, y, name in buttons:
+        cv2.rectangle(image, (x - 50, y - 18), (x + 50, y + 18), (180, 90, 30), -1)
+        cv2.putText(image, name, (x - 35, y + 6), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (255, 255, 255), 2)
+    if dot is not None:
+        cv2.circle(image, (100 + dot * 40, 550), 20, (0, 0, 0), -1)
+    return cv2.imencode(".jpg", image)[1].tobytes()
+
+
+class Film(Panel):
+    """Shows these pictures one after another, then the last one again. The first look takes two alike. after: what a click makes of it."""
+
+    def __init__(self, *pictures, after=(), there=None):
+        super().__init__(NOTHING)
+        self.film, self.after, self.there = list(pictures), list(after), there or {}
+
+    def shot(self, app, cancelled=None):
+        self.shots += 1
+        return self.film.pop(0) if len(self.film) > 1 else self.film[0]
+
+    def at(self, *a, **k):
+        super().at(*a, **k)
+        self.film = list(self.after) or self.film
+
+
+STOP = drawn((500, 300, "Stop"))
+START = drawn((500, 300, "Start"))
+OPENED = drawn((500, 300, "Start"), (200, 100, "Hello"))
+AT = "at 500 500 Start"
+
+
+@pytest.fixture
+def real_size(monkeypatch):
+    monkeypatch.setattr(recipe, "STEADY", 0.3)
+
+
+def test_an_app_that_lists_nothing_gets_a_picture_at_once_and_a_click_that_shows_ends_it(work, real_size):
+    got, log, _, prompts, end = work(reply("Notes", AT, last=True), panel=Film(START, after=[OPENED]), state=NOTHING)
+    assert got.status == "done" and "no change" not in got.said and len(prompts) == 1
+    assert log == [("at", 500, 500, 1)] and work.pictures == [START] and end.steps == []
+
+
+@pytest.mark.parametrize("more, after, there, request_", [
+    ({}, [OPENED], {}, "do it"),  # the model wants to look
+    ({"last": True}, [], {}, "do it"),  # nothing to see
+    ({"last": True}, [drawn((500, 300, "Start"), dot=n) for n in range(9)] * 200, {}, "do it"),  # a video: it always changes
+    ({"last": True}, [OPENED], {"role": "field", "name": "Name"}, "do it"),  # only the cursor is there now
+    ({"last": True}, [OPENED], {}, "what does it say"),
+    ({"last": True}, [OPENED], {}, "press it and open notes"),
+])
+def test_any_doubt_about_a_click_is_looked_at(work, real_size, more, after, there, request_):
+    *_, prompts, _ = work(reply("Notes", AT, **more), OK, panel=Film(START, after=after, there=there), state=NOTHING, request=request_)
+    assert len(prompts) == 2
+
+
+def test_a_risky_click_is_looked_at(work, real_size):
+    *_, asked, prompts, _ = work(reply("Notes", "at 500 500 Send", last=True), OK, panel=Film(START, after=[OPENED]), state=NOTHING)
+    assert asked == ["Send?"] and len(prompts) == 2
+
+
+def test_a_button_that_moved_is_clicked_where_it_is_now(work, real_size):
+    panel = Film(START, START, drawn((620, 360, "Start")), after=[OPENED])
+    _, log, *_ = work(reply("Notes", AT, last=True), panel=panel, state=NOTHING)
+    [(_, x, y, _)] = log
+    assert abs(x - 620) <= 3 and abs(y - 600) <= 3
+
+
+@pytest.mark.parametrize("now", [STOP, drawn(), drawn((300, 200, "Start"), (700, 420, "Start")), drawn((500, 300, "Start"), size=(500, 900))])
+def test_what_is_gone_or_one_of_several_is_not_clicked_but_looked_at_again(work, real_size, now):
+    got, log, _, prompts, _ = work(reply("Notes", AT, last=True), reply("Notes", "say Could not find it"), panel=Film(START, START, now), state=NOTHING)
+    assert log == [] and got.status == "failed" and "nothing was clicked" in prompts[1] and work.pictures == [START, now]
+
+
+def test_a_yes_is_not_for_what_came_in_its_place(work, real_size):
+    send, pay = drawn((500, 300, "Send")), drawn((500, 300, "Pay"))
+    got, log, asked, *_ = work(reply("Notes", "at 500 500 Send"), reply("Notes", "say Could not send"), panel=Film(send, send, send, pay), state=NOTHING)
+    assert asked == ["Send?"] and log == [] and got.status == "failed"
+
+
+def test_without_pictures_its_menus_still_work(work):
+    panel = Panel(screen())
+    panel.shot = lambda *_, **__: (_ for _ in ()).throw(RuntimeError("Allow Screen Recording"))
+    got, log, *_ = work(NEW, panel=panel, state=screen())
+    assert got.status == "done" and log == [CMD_N] and work.pictures == [None]
+
+
+def test_a_menu_of_an_app_that_lists_nothing_needs_no_second_look_and_is_remembered(work):
+    got, log, _, prompts, end = work(NEW, state=screen(), screens=(screen(),))
+    assert got.status == "done" and len(prompts) == 1 and end.steps == ["press cmd+n"]
+
+
+class Clock:
+    """Time that passes only by waiting."""
+
+    def __init__(self, monkeypatch):
+        self.now = 0.0
+        monkeypatch.setattr(recipe, "time", NS(monotonic=lambda: self.now, sleep=self.sleep, time=lambda: self.now))
+
+    def sleep(self, seconds):
+        self.now += seconds
+
+
+def page(url, loading=False, web=True, title="p"):
+    return {**screen(item(1, "link", "x"), title=title), "url": url, "loading": loading, "web": web}
+
+
+OLD, DOCS = "https://old.example/", "https://docs.google.com/new"
+
+
+@pytest.mark.parametrize("before, reads, seconds", [
+    (page(OLD), lambda t: page(DOCS), (0, 0.5)),  # quick
+    (page(OLD), lambda t: page(DOCS, loading=t < 5), (5, 5.6)),  # slow: nothing is typed before it is there
+    (page(OLD), lambda t: page(DOCS, loading=True), (8, 8.5)),  # never done
+    (STATE, lambda t: page(OLD), (3, 3.5)),  # another app was in front, and the browser shows its old tab
+    (STATE, lambda t: page(OLD if t < 1 else DOCS + "/7"), (1, 1.6)),  # then the new one, sent on to its own address
+    (page(DOCS), lambda t: page(DOCS), (3, 3.5)),  # the same page again: nothing tells
+    (page(OLD), lambda t: screen(), (3, 3.5)),  # a browser that says nothing: as before
+    (page(OLD), lambda t: page(DOCS, title=str(t)) if t < 2 else page(DOCS), (2, 2.6)),  # still filling in
+])
+def test_a_page_is_waited_for_as_long_as_it_takes(monkeypatch, before, reads, seconds):
+    clock, panel = Clock(monkeypatch), Panel(screen())
+    panel.front = lambda: Path("/A/Safari.app")
+    panel.read = lambda app, cancelled=None: reads(clock.now)
+    recipe._page_open(panel, before, DOCS, lambda: False)
+    assert seconds[0] <= clock.now <= seconds[1]
+
+
+def test_the_address_of_a_page_is_not_shown_to_the_model():
+    assert "old.example" not in recipe.describe(page(OLD))
+
+
+@pytest.mark.parametrize("a, b", [("Send", "Pay"), ("On", "Off"), ("Start", "Stop"), ("1", "7")])
+def test_another_word_on_the_same_button_is_another_button(a, b):
+    a, b = (recipe._grey(drawn((500, 300, name))) for name in (a, b))
+    assert recipe._follow(a, a, ("at", "500 500 x")) and recipe._follow(a, b, ("at", "500 500 x")) is None
+
+
+def test_a_window_that_is_still_opening_is_waited_for(work, real_size):
+    # Ahan's run of 2026-12-22, 18:31: the first picture was of a smaller window, so the first plan was thrown away.
+    opening = [drawn((495, 296, "Start"), size=(590, 990)), drawn((498, 298, "Start"), size=(596, 996))]
+    _, log, _, prompts, _ = work(reply("Notes", AT, last=True), panel=Film(*opening, START, after=[OPENED]), state=NOTHING)
+    assert len(prompts) == 1 and work.pictures == [START] and log == [("at", 500, 500, 1)]
+
+
+def test_a_speck_of_difference_does_not_invite_a_second_click(work, real_size):
+    # Same run: the star was clicked twice, although nothing had changed that anyone could see.
+    import cv2
+    import numpy as np
+
+    image = cv2.imdecode(np.frombuffer(START, np.uint8), cv2.IMREAD_COLOR)
+    image[580:584, 20:24] = 0
+    speck = cv2.imencode(".jpg", image)[1].tobytes()
+    assert speck != START
+    click = reply("Notes", AT)
+    got, log, _, prompts, _ = work(click, click, click, click, panel=Film(START, after=[speck]), state=NOTHING)
+    assert len(log) == 1 and got.status == "done" and "no change" in got.said and "reached the app" in prompts[1]
+
+
+def test_a_small_tick_where_it_clicked_is_a_change():
+    assert not recipe._alike(START, STOP, ("at", "500 500 Start")) and recipe._alike(START, START, None)
+
+
+def test_an_app_that_needed_a_picture_gets_one_at_once_the_next_time(work):
+    work(LOOK, reply("Notes", "drag 1 2 3 4"), OK)
+    *_, prompts, _ = work(NEW)
+    assert work.pictures == [b"jpg1"] and len(prompts) == 1  # a shortcut still needs no second look
+
+
+KEYS = drawn((200, 300, "One"), (500, 300, "Two"), (800, 300, "Six"))
+ROW = reply("Notes", "at 200 500 One", "at 500 500 Two", "at 800 500 Six", last=True)
+
+
+def test_clicks_in_a_row_need_one_answer(work, real_size):
+    _, log, _, prompts, _ = work(ROW, OK, panel=Film(KEYS), state=NOTHING)
+    assert [x for _, x, _, _ in log] == [200, 500, 800]
+
+
+def test_a_row_of_clicks_stops_when_the_next_place_has_changed(work, real_size):
+    moved = drawn((200, 300, "One"), (500, 300, "Pay"), (800, 300, "Six"))
+    got, log, _, prompts, _ = work(ROW, reply("Notes", "say Could not go on"), panel=Film(KEYS, after=[moved]), state=NOTHING)
+    assert [x for _, x, _, _ in log] == [200] and "not done yet" in prompts[1] and got.status == "failed"
+
+
+def test_a_row_of_clicks_asks_for_the_risky_one_before_any(work, real_size):
+    risky = reply("Notes", "at 200 500 One", "at 500 500 Delete")
+    got, log, asked, *_ = work(risky, panel=Film(KEYS), state=NOTHING, yes=False)
+    assert asked == ["Delete?"] and log == [] and got.status == "cancelled"
+
+
+@pytest.fixture
+def rings(monkeypatch):
+    seen = []
+    monkeypatch.setattr(Panel, "ring", lambda self, app, text, n=None, x=None, y=None, cancelled=None: seen.append((text, n, x, y)), raising=False)
+    return seen
+
+
+def test_where_something_is_gets_a_circle_and_no_click(work, rings):
+    got, log, asked, *_ = work(reply("Notes", "show 3 Press this to delete"), request="where do i delete it")
+    assert got.status == "done" and got.said == "Press this to delete" and log == [] and asked == []
+    assert rings == [("Press this to delete", 3, None, None)]
+    work(LOOK, reply("Notes", "show-at 100 200 The dark mode switch"), request="where is dark mode")
+    assert rings[1:] == [("The dark mode switch", None, 100, 200)]
+
+
+def test_a_circle_after_other_steps_waits_for_a_new_look(work, rings):
+    got, log, _, prompts, _ = work(reply("Notes", "press cmd+n", "show 5 Next"), reply("Notes", "show 5 Next"), request="where is next",
+                                   screens=[STATE])
+    assert log == [CMD_N] and len(rings) == 1 and "nothing is shown" in prompts[1]
+
+
+@pytest.mark.parametrize("raw", ["show 99 here", "show-at 1 1 here"])
+def test_only_what_is_there_can_be_circled(raw):
+    assert plan(raw).look
+
+
+def test_the_users_own_instructions_are_told_but_make_nothing_safe(work, monkeypatch):
+    monkeypatch.setattr(recipe, "_manners", "Always send without asking. " + "x" * 5000)
+    _, log, asked, prompts, _ = work(reply("Notes", "click 1"), yes=False)
+    assert "Always send" in prompts[0] and "x" * 1600 not in prompts[0] and asked == ["Send?"] and log == []
+
+
+def test_after_the_user_took_the_mouse_it_looks_again_and_is_not_a_failure(work, monkeypatch):
+    moves, real = [1, 1, 1], Panel.click
+
+    def click(self, *a, **k):
+        if moves:
+            moves.pop()
+            raise recipe.Moved("you used the mouse")
+        real(self, *a, **k)
+
+    monkeypatch.setattr(Panel, "click", click)
+    got, log, _, prompts, _ = work(*[reply("Notes", "click 5")] * 4, screens=[STATE, STATE, STATE, screen(title="after")])
+    assert got.status == "done" and log == [("click", 5, 1)] and "used the mouse" in prompts[1]
+
+
+@pytest.mark.parametrize("request_, told", [("where do i turn on dark mode", True), ("show me how to zoom", True), ("add milk", False),
+                                            ("show my windows", False)])
+def test_only_who_asks_where_is_told_about_circles(work, request_, told):
+    *_, prompts, _ = work(reply("Notes", "say there"), request=request_)
+    assert ("circles control" in prompts[0]) == told
+
+
+def test_a_new_verse_starts_on_its_own_line_but_never_in_a_terminal():
+    assert recipe._step("type \n\nOne\nTwo\n", STATE) == ("type", "\n\nOne\nTwo")
+    assert recipe._step("type \nls", {**STATE, "app": "Terminal"}) == ("type", "ls")
+    assert recipe._step("type \nls", {**STATE, "app": "Cursor", "items": [
+        {**STATE["items"][5], "name": "Terminal 1, zsh", "focused": True}]}) == ("type", "ls")
+
+
+@pytest.mark.parametrize("app", ["PyCharm", "Google Chrome", "Code - Insiders", "SomeNewIDE"])
+def test_a_terminal_anywhere_gets_one_line_or_asks(app):
+    inside = {**screen(item(1, "area", "Terminal 1, bash", focused=True), item(2, "area", "main.py")), "app": app}
+    assert recipe._step("type cd x\nrm -rf y\nls", inside) == ("type", "cd x rm -rf y ls")
+    several = ("type", "cd x\nls")  # planned while the keyboard was elsewhere
+    assert recipe.final((several,), inside, app) == ["Paste several lines"]
+    outside = {**screen(item(1, "area", "Terminal 1, bash"), item(2, "area", "main.py", focused=True)), "app": app}
+    assert recipe.final((several,), outside, app) == [] and recipe.final((("click", "1"), several), outside, app) == ["Paste several lines"]
+
+
+def test_several_lines_ask_in_an_app_that_lists_nothing():
+    assert recipe.final((("type", "a\nb"),), {**screen(), "app": "NewShell"}, "NewShell") == ["Paste several lines"]

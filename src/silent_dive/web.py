@@ -61,7 +61,7 @@ def closest(ranker, crops, helper=None, commands=None, meaning=lambda c: c) -> t
     sure = meaning(best) == meaning(ranked[0][0]) and score - free >= ranker.threshold
     # A short command such as "go back" can score well on any long mumble, but its letters are not in the rough reading.
     if sure:
-        rough = ranker.model.greedy(ranker.model.encode(crops))
+        rough = ranker.model.greedy(ranker.model.encoded(crops))
         sure = SequenceMatcher(None, rough, best).ratio() >= LIKE
     first = {}
     for command, _ in ranked:

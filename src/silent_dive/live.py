@@ -1,5 +1,7 @@
 """Hold right Option in any app, mouth a request, let go: it happens. Press the key again to cancel. Ctrl-C quits.
 
+Tap right Option to type a request instead. While it works, Esc twice stops it, and it waits while you use the mouse.
+
     uv run python -m silent_dive.live --participant p1 [--act] [--more-commands] [--free-text] [--save-takes] [--replay VIDEO]
 
 Without --act it only shows what it would do. --replay reads one saved video instead of the camera, never acting.
@@ -17,15 +19,20 @@ from pathlib import Path
 
 import numpy as np
 
-from . import RECORDINGS, UNREVIEWED, actions, recipe
+from . import RECORDINGS, RUNS, UNREVIEWED, actions, recipe
+from .ahead import Ahead
 from .clip import save_clip
-from .intent import resolve
-from .memory import forgets_all
+from .intent import look_alikes, resolve
+from .memory import Task, forgets_all
+from .pair import quick
 from .serve import decode
 from .track import Tracker
 from .web import closest, load_reader, mouth, readings
 
 TAP_SECONDS = 0.35
+SPEEDS = {"deliberate": (0.6, 0.8), "balanced": (0.35, 0.0), "fast": (0.15, 0.0)}  # pause after a step, circle before a click
+MANNERS = RUNS / "instructions.txt"  # the user's own, never in git
+BEAM = 5  # 40 in the experiments. See plan/loops/step-12-reader-speed.md
 RECENT_SECONDS = 120  # a request that went wrong is said again about this soon
 
 
@@ -37,7 +44,19 @@ def finished(job, cancelled) -> bool:
     return not cancelled()
 
 
-def handle(take, decide, do, show, cancelled, pool) -> dict:
+def set_up(panel, speed: str, manners: Path) -> None:
+    """How fast it acts, and how the user likes things done."""
+    speed = (speed or "balanced").lower()
+    if speed not in SPEEDS:
+        raise RuntimeError(f"SILENT_DIVE_SPEED in .env is not one of {', '.join(SPEEDS)}")
+    recipe.SETTLE, panel.slowly = SPEEDS[speed]
+    recipe._manners = manners.read_text(encoding="utf-8").strip() if manners.is_file() else ""
+    if recipe._manners:
+        print(f"Your own instructions are used ({manners.relative_to(RUNS.parent) if manners.is_relative_to(RUNS.parent) else manners})."
+              + " Only the start of them: they are too long." * (len(recipe._manners) > recipe.MANNERS), flush=True)
+
+
+def handle(take, decide, do, show, cancelled, pool, first="Reading your lips") -> dict:
     """One take, from key release (now) to the outcome, which it returns. Errors are shown and printed, never raised.
 
     decide(take, think) -> the request or None, do(request, think) -> (status, what to say). think(text) tells the user what is going on. cancelled() is true once the user has
@@ -45,7 +64,7 @@ def handle(take, decide, do, show, cancelled, pool) -> dict:
     """
     released = time.perf_counter()
     since = lambda: f"{time.perf_counter() - released:.1f} s"  # noqa: E731
-    state = ["think", "Reading your lips"]
+    state = ["think", first]
     out = {"taken_for": None, "outcome": "failed"}
 
     def think(text):
@@ -107,17 +126,19 @@ def written(texts: list[str]) -> str | None:
     return next((text for text in texts[:3] if actions.from_words(actions.find(text))), None)
 
 
-def decider(ranker, helper, chat, free_text=False, front=lambda: "", ended=list):
+def decider(ranker, helper, chat, free_text=False, front=lambda: "", ended=list, early=lambda text: None, names=list):
     """(take, think) -> request: the lips against every known command, and the AI only when none of them fits.
     front(): the app and window in front, which tells the AI what odd words may be. ended(): Memory.recent, how the last
-    requests went: one that was cancelled or corrected was a wrong guess."""
+    requests went: one that was cancelled or corrected was a wrong guess. early(reading): hears the best free reading at once.
+    names(): what the screen and the installed apps are called, for words the reader does not know."""
     recent = deque(maxlen=3)  # (when, what was read, what it was taken for)
+    texts = []  # the last free reading
 
-    def context():
+    def context():  # asked for after the free reading
         how = {task["taken_for"]: task["ended"] for task in ended()}
         said = [{"read": read, "taken_for": taken} | ({"ended": how[taken]} if taken in how else {})
                 for when, read, taken in recent if time.monotonic() - when < RECENT_SECONDS]
-        return {k: v for k, v in (("in_front", front()), ("recent", said)) if v}
+        return {k: v for k, v in (("in_front", front()), ("on_screen", look_alikes(texts, names())), ("recent", said)) if v}
 
     def decide(take, think):
         start = time.perf_counter()
@@ -127,12 +148,13 @@ def decider(ranker, helper, chat, free_text=False, front=lambda: "", ended=list)
         commands, sure = closest(ranker, crops, helper, meaning=lambda c: actions.find(c) or c)
         print(f"Closest: {commands[:5]}, {'sure' if sure else 'not sure'} ({time.perf_counter() - start:.1f} s)", flush=True)
 
-        texts = []
+        texts.clear()
 
         def free():
             texts[:] = readings(ranker, crops, helper)
             print(f"The lips said something like: {texts[:3]} ({time.perf_counter() - start:.1f} s)", flush=True)
             if texts:
+                early(texts[0])
                 think(f"Looks like “{texts[0]}”. Working out what you meant")
             return texts
 
@@ -140,7 +162,9 @@ def decider(ranker, helper, chat, free_text=False, front=lambda: "", ended=list)
             if sure or not free_text:
                 return commands[0] if sure else None
             return written(free())
-        request = resolve(commands, sure, free, chat, context)
+        if not sure and recipe.wipes(next(iter(free()), "")):  # needs no AI
+            return "clear the drawing"
+        request = resolve(commands, sure, lambda: texts, chat, context)
         recent.append((time.monotonic(), texts[0] if texts else commands[0], request))
         return request
 
@@ -153,19 +177,46 @@ class Eyes:
     def __init__(self, panel, chat):
         self.panel, self.chat, self.pool, self.last = panel, chat, ThreadPoolExecutor(1), None
         self.front = ""  # the app and its window, empty until they are read
+        self.seen = None  # (app, state)
 
     def open(self) -> None:
-        self.front = ""  # what was in front for the last request may not be now
+        self.front, self.seen = "", None  # what was in front for the last request may not be now
         if not self.last or self.last.done():
             self.last = self.pool.submit(self._read)
+
+    def names(self) -> list[str]:
+        """What the screen shows and which apps there are, for the one who guesses at misread words."""
+        try:
+            items = (self.seen[1] or {}).get("items", []) if self.seen else []
+            return [path.stem for path in recipe.installed().values()] + [i["name"][:100] for i in items if i["name"]]
+        except (OSError, RuntimeError) as e:
+            print(f"No names from the screen: {e}", flush=True)
+            return []
 
     def _read(self) -> None:
         try:
             here, state = recipe.look_at(self.panel)
+            self.seen = here, state
             self.front = f"{here.stem}: {state['title'][:100]}" if state else here.stem
             recipe.warm(here.stem, state, self.chat)
         except (OSError, RuntimeError, ValueError) as e:  # it only saves time
             print(f"Not read in advance: {e}", flush=True)
+
+
+def starter(chat: Ahead, eyes, memory):
+    """early(reading): has the planner start on it, as it would for that request. Nothing is done with it: see ahead.py."""
+    def early(text):
+        try:
+            if not eyes.seen or actions.find(text) or memory.recall(text, eyes.seen[0].stem, eyes.seen[1]):
+                return
+            here, state = eyes.seen
+            asked = recipe.first_question(text, here, state, memory, Task(memory, text, here.stem).context())
+            if asked:
+                chat.start(*asked)
+        except Exception as e:  # it only saves time
+            print(f"Not started early: {type(e).__name__}: {e}", flush=True)
+
+    return early
 
 
 class NoPlanner:
@@ -272,13 +323,17 @@ def who_thinks(chosen: dict[str, str]) -> str:
             f"asked before and what the app in front shows (text, and sometimes a picture of its window) go to {name}.")
 
 
-def run(film, one, held, eyes) -> None:
+def run(film, one, held, eyes, typed=None) -> None:
+    """typed: called after a tap, for a request that is typed."""
     while True:
         while not held():
             time.sleep(0.005)
         eyes.open()
+        pressed = time.monotonic()
         take = film()
-        if take is not None:
+        if typed and time.monotonic() - pressed < TAP_SECONDS:
+            typed()
+        elif take is not None:
             one(take)
 
 
@@ -312,6 +367,7 @@ def main() -> None:
     from .memory import Memory
     from .panel import Panel
     from .settings import open_brain, settings
+    from .watch import Hands
 
     helper = None
     try:
@@ -321,31 +377,47 @@ def main() -> None:
             with Panel() as panel:  # before the models, which take most of a minute to load
                 check_allowed(panel, a.act)
         ranker, helper = load_reader(a.participant)
+        quick(ranker, helper, BEAM)
         ranker.commands = actions.vocabulary(a.more_commands)
         # The key first: it fails at once without permission, and the models take most of a minute.
         with (TalkKey() if take is None else nullcontext() as key, Panel() as panel,
               (NoPlanner() if a.no_planner else open_brain(chosen=chosen)) as brain,
               ThreadPoolExecutor(1) as saving,  # leaving waits for the last take
               closing(Memory() if a.act else Memory(":memory:")) as memory):  # what a dry run would do was not done
+            set_up(panel, settings().get("SILENT_DIVE_SPEED", ""), MANNERS)
+            hands = panel.hands = Hands() if a.act else None
             pool = ThreadPoolExecutor(1)  # one reading at a time: the models are shared
             session = datetime.now().strftime("%Y%m%d-%H%M")
             eyes = NoEyes() if a.no_planner else Eyes(panel, brain.chat)
-            decide = decider(ranker, helper, brain.chat, a.free_text, lambda: eyes.front, memory.recent)
+            chat, early = brain.chat, lambda text: None  # noqa: E731
+            if not a.no_planner and chosen.get("SILENT_DIVE_BRAIN", "local").lower() != "local":  # that one can do one thing at a time
+                chat = Ahead(brain.chat)
+                early = starter(chat, eyes, memory)
+            decide = decider(ranker, helper, brain.chat, a.free_text, lambda: eyes.front, memory.recent, early, [].copy if a.no_planner else eyes.names)
 
             def show(state, title="", text=""):
                 panel.show(state, f"Dry run. {title}" if state == "done" and not a.act else title, text)
 
-            def one(take):
+            def one(take, words=""):
                 before = key.presses if key else 0
-                cancelled = lambda: bool(key) and key.presses != before  # noqa: E731
+                cancelled = lambda: bool(key) and key.presses != before or bool(hands) and hands.stopped  # noqa: E731
 
-                outcome = handle(take, decide, doer(panel, brain.chat, a.act, cancelled, pool, memory, not a.no_planner),
-                                 show, cancelled, pool)
-                if a.save_takes and key:
+                with hands or nullcontext():
+                    outcome = handle(take, (lambda *_: words) if words else decide,
+                                     doer(panel, chat, a.act, cancelled, pool, memory, not a.no_planner),
+                                     show, cancelled, pool, *["One moment"] * bool(words))
+                if a.save_takes and key and not words:
                     saving.submit(save, take, a.participant, session, outcome)
                 end = time.monotonic() + TAP_SECONDS
                 while key and key.held() and time.monotonic() < end:
                     time.sleep(0.01)  # a tap only cancels; still held after this, it is the next request
+
+            def typed():
+                before = key.presses
+                if words := panel.compose(cancelled=lambda: key.presses != before):
+                    one(None, words)
+                while key.held():  # the press that closed the box is not the next request
+                    time.sleep(0.01)
 
             if a.no_planner:
                 print("No planner: known commands only. Anything that needs a model is refused, not guessed.")
@@ -363,12 +435,12 @@ def main() -> None:
             with Tracker() as tracker, Camera() as camera:
                 eyes.open()
                 camera.ready()  # the light stays on from here; a no from macOS shows at the first press
-                print("Hold right Option, mouth a request, let go. Ctrl-C quits.", flush=True)
+                print("Hold right Option, mouth a request, let go. Tap it to type instead. Esc twice stops a task. Ctrl-C quits.", flush=True)
                 if a.save_takes:
                     print("SAVING: the video of each request is kept on this Mac. When you are done, say what each one was: "
                           f"uv run python -m silent_dive.browse review {a.participant}", flush=True)
                 show("done", "Ready", "Hold right ⌥, mouth a request, let go" + ". Takes are saved" * a.save_takes)
-                run(lambda: film(key.held, camera, tracker, show), one, key.held, eyes)
+                run(lambda: film(key.held, camera, tracker, show), one, key.held, eyes, typed)
     except KeyboardInterrupt:
         print("\nStopped.")
     except (ImportError, OSError, RuntimeError) as e:  # a missing client or model at start-up

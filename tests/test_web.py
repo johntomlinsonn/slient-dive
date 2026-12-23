@@ -13,6 +13,9 @@ class Model:
     def read(self, crops):
         return f"{len(crops)} frames"
 
+    def encoded(self, crops):
+        return self.encode(crops)
+
     def encode(self, crops):
         return crops
 

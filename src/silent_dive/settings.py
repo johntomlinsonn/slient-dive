@@ -12,7 +12,7 @@ from pathlib import Path
 
 from . import ROOT
 
-NAMES = ("SILENT_DIVE_BRAIN", "SILENT_DIVE_MODEL", "OPENROUTER_API_KEY")
+NAMES = ("SILENT_DIVE_BRAIN", "SILENT_DIVE_MODEL", "OPENROUTER_API_KEY", "SILENT_DIVE_SPEED")
 BRAINS = ("local", "openrouter", "claude", "codex")
 
 

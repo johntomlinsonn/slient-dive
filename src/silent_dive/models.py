@@ -48,6 +48,7 @@ class Chaplin:
     """LRS3_V_WER19.1, from Visual_Speech_Recognition_for_Multiple_Languages, as shipped by Chaplin."""
 
     name, repo, lm_weight = "chaplin", "chaplin", 0.3
+    _quick, _last = False, None  # (clip, its features), see encoded
 
     def __init__(self, device: str = "cpu"):
         import sentencepiece
@@ -90,6 +91,11 @@ class Chaplin:
             weights={"decoder": 1 - ctc, "ctc": ctc, "lm": self.lm_weight, "length_bonus": 0.0},
             token_list=self.tokens, pre_beam_score_key="decoder").eval()
 
+    def quick(self, beam: int) -> None:
+        """For use while someone waits: the search keeps fewer readings going. The weights must not change after this."""
+        self._quick = True
+        self.beam.beam_size, self.beam.pre_beam_size = beam, int(1.5 * beam)  # the share espnet uses
+
     def to(self, device: str):
         self.device = device
         self.model.to(device)
@@ -99,6 +105,17 @@ class Chaplin:
         """[T, D] features. Gradients flow when enabled, so tuning uses this too."""
         x = pixels(crops).to(self.device)[None, None]
         return self.model.encoder(x, None)[0][0]
+
+    @torch.no_grad()
+    def encoded(self, crops: np.ndarray) -> torch.Tensor:
+        """encode() for reading. Once quick() was called it is remembered for the last clip, which ranking, searching and
+        judging all need. Not before: experiments change the weights in between."""
+        if not self._quick:
+            return self.encode(crops)
+        key = crops.shape, crops.tobytes(), self.device
+        if self._last is None or self._last[0] != key:
+            self._last = key, self.encode(crops)
+        return self._last[1]
 
     @torch.no_grad()
     def greedy(self, enc: torch.Tensor) -> str:

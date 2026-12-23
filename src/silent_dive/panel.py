@@ -1,11 +1,13 @@
 """The box in the notch (panel.swift): what is being thought and done, and a yes or no before anything that cannot be undone."""
 
 import base64
+import contextlib
 import json
 import queue
 import shutil
 import subprocess
 import threading
+import time
 from collections.abc import Callable
 from pathlib import Path
 
@@ -34,6 +36,13 @@ class Gone(RuntimeError):
     """The app is there, but that control is not, or it refused."""
 
 
+class Moved(Gone):
+    """The user was using the mouse, so the screen may be another one now. Nothing was done."""
+
+
+ACTS = {"act", "menu", "click", "set", "at", "drag", "scroll"}  # what the user's own hands go before
+
+
 class Panel:
     """One panel process, kept for the whole session so the box appears at once."""
 
@@ -43,6 +52,8 @@ class Panel:
                                       start_new_session=True)
         self._answers: queue.Queue[str | None] = queue.Queue()
         self._writing, self._asking = threading.Lock(), threading.Lock()
+        self.hands = None  # watch.Hands, when the user's mouse goes first
+        self.slowly = 0.0  # seconds a circle shows where it will click, before it does
         self._late = 0  # answers still to come for requests that were cancelled
         threading.Thread(target=self._pump, daemon=True).start()
 
@@ -79,6 +90,41 @@ class Panel:
         finally:
             self.show("hide")
 
+    def compose(self, cancelled: Callable[[], bool] = lambda: False) -> str:
+        """What the user types in the box, "" when they press Esc."""
+        with self._asking:  # as ask: a cancelled one is closed without an answer, so none is waited for later
+            self._forget()
+            self.show("compose", "Type a request")
+            try:
+                answer = self._answer(cancelled)
+            finally:
+                self.show("hide")
+        return answer.removeprefix("typed ").strip() if answer.startswith("typed ") else ""
+
+    def ring(self, app: Path, text: str, n: int | None = None, x: int | None = None, y: int | None = None,
+             seconds: float = 8, cancelled: Callable[[], bool] = lambda: False) -> None:
+        """A circle with words around item n of the last read, or x, y of the last shot. Clicks go through it."""
+        place = {"n": n} if n is not None else {"x": x, "y": y}
+        self._operate(app, "ring", cancelled, text=text, seconds=seconds, **place)
+
+    def draw(self, shapes: list[dict], over: Path | None = None, into: Path | None = None,
+             cancelled: Callable[[], bool] = lambda: False) -> None:
+        """Shapes (sketch.parse) on the screen until they are cleared; clicks go through them. over: places are those of
+        this app's last shot, else of a square in the middle. into: pasted into this app as a picture instead."""
+        if into:
+            self._after_user(into, cancelled)
+            if not cancelled() and self._request(cancelled, state="act", app=str(into), shapes=shapes) == "away":
+                raise RuntimeError(f"{into.stem} did not come to the front, so nothing was drawn")
+        elif self._request(cancelled, state="draw", shapes=shapes, text=str(over or "")) == "gone":
+            raise Gone("The window has changed, so nothing was drawn")
+
+    def drawn(self) -> bool:
+        """Whether a drawing is on the screen: the user can close it."""
+        return self._request(state="drawn") == "yes"
+
+    def wipe(self) -> None:
+        self._request(state="wipe")
+
     def front(self) -> Path:
         """The app in front; its name is .stem."""
         return Path(self._request(state="front"))
@@ -87,6 +133,9 @@ class Panel:
             cancelled: Callable[[], bool] = lambda: False, paste: bool = False) -> None:
         """Press keys or type in this app, once it is in front with a window. RuntimeError, and no key, when it is not.
         paste: the text goes in at once, through the clipboard, which then gets back what was on it."""
+        self._after_user(app, cancelled)
+        if cancelled():
+            return
         answer = self._request(cancelled, state="act", app=str(app), strokes=strokes or [], text=text, paste=paste)
         if answer == "away":
             raise RuntimeError(f"{app.stem} did not come to the front, so nothing was typed")
@@ -141,8 +190,27 @@ class Panel:
         found = json.loads(self._request(state="missing") or "[]")
         return [name for name in found if screen or name != "Screen Recording"]
 
+    def _after_user(self, app: Path, cancelled: Callable[[], bool]) -> None:
+        if self.hands and self.hands.busy():
+            self.show("think", "Your turn", "I go on when the mouse is still")
+            if self.hands.wait(cancelled) and not cancelled():
+                raise Moved(f"You used the mouse, so nothing was done in {app.stem}")
+
     def _operate(self, app: Path, state: str, cancelled: Callable[[], bool], **message) -> str:
-        answer = self._request(cancelled, state=state, app=str(app), **message)
+        if state in ACTS:
+            if self.slowly and state in ("click", "at"):
+                place = {k: message[k] for k in ("n", "x", "y") if k in message}
+                self._request(cancelled, state="ring", app=str(app), text="", seconds=self.slowly, **place)
+                end = time.monotonic() + self.slowly
+                while time.monotonic() < end and not cancelled():
+                    time.sleep(0.02)
+            self._after_user(app, cancelled)
+            if cancelled():
+                return ""
+            with self.hands.ours() if self.hands else contextlib.nullcontext():
+                answer = self._request(cancelled, state=state, app=str(app), **message)
+        else:
+            answer = self._request(cancelled, state=state, app=str(app), **message)
         if answer == "away":
             raise RuntimeError(f"{app.stem} is not running or not in front, so nothing was done")
         if answer == "gone":

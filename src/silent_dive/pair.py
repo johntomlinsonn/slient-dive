@@ -34,14 +34,25 @@ def start_helper(weights: Path) -> ProcessPoolExecutor:
 
 @torch.no_grad()
 def suggest(model, crops: np.ndarray) -> list[str]:
-    texts = [model.text(h.yseq.tolist()) for h in model.beam(model.encode(crops))[:SUGGESTIONS]]
+    texts = [model.text(h.yseq.tolist()) for h in model.beam(model.encoded(crops))[:SUGGESTIONS]]
     return [t for t in texts if t]
 
 
 @torch.no_grad()
 def judge(model, crops: np.ndarray, texts: list[str]) -> np.ndarray:
-    decoder, ctc = model.log_probs(model.encode(crops), texts)
+    decoder, ctc = model.log_probs(model.encoded(crops), texts)
     return ((1 - CTC_WEIGHT) * decoder + CTC_WEIGHT * ctc.clamp(min=-1e4)).numpy()
+
+
+def _quick(beam: int) -> None:
+    _helper.quick(beam)
+
+
+def quick(ranker, helper, beam: int) -> None:
+    """A smaller search for both, for use while someone waits. Scores in runs/ were made with the full one."""
+    ranker.model.quick(beam)
+    if helper:
+        helper.submit(_quick, beam).result()
 
 
 def _suggest(crops):

@@ -24,7 +24,7 @@ LOSE = 0.05  # share of right answers the threshold may refuse on the clips it i
 @torch.no_grad()
 def score_commands(model, crops: np.ndarray, commands: list[str]) -> tuple[list[tuple[str, float]], float]:
     """(the closest SHORTLIST commands with scores, best first; score of the free reading, infinite when the lips say nothing)."""
-    enc = model.encode(crops)
+    enc = model.encoded(crops)
     free = model.greedy(enc)
     if len(commands) > SHORTLIST:
         ctc = model.ctc_log_probs(enc, commands)

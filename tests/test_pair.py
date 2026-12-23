@@ -13,6 +13,9 @@ class Model:
         self.reads, self.scores = reads, scores
         self.beam = lambda enc: [SimpleNamespace(yseq=torch.tensor([i])) for i in range(len(reads))]
 
+    def encoded(self, crops):
+        return self.encode(crops)
+
     def encode(self, crops):
         return crops
 
@@ -45,3 +48,21 @@ def test_a_long_list_that_the_models_shorten_differently(monkeypatch):
     ranker = SimpleNamespace(model=Model([], {"a": -1, "b": -2, "c": -9}))
     with ThreadPoolExecutor(1) as pool:
         assert [c for c, _ in pair.rank_together(ranker, pool, None, ["a", "b", "c", "d"])[0]] == ["b", "a"]
+
+
+def test_a_clip_is_encoded_once_only_while_someone_waits():
+    import numpy as np
+
+    from silent_dive.models import Chaplin
+
+    model, runs = Chaplin.__new__(Chaplin), []
+    model.device, model.beam = "cpu", SimpleNamespace()
+    model.encode = lambda crops: runs.append(1) or crops.sum()
+    a, b = np.zeros((2, 3), np.uint8), np.ones((2, 3), np.uint8)
+    model.encoded(a), model.encoded(a)
+    assert len(runs) == 2  # an experiment may have changed the weights
+    runs.clear()
+    model.quick(5)
+    assert (model.beam.beam_size, model.beam.pre_beam_size) == (5, 7)
+    assert model.encoded(a) == model.encoded(a.copy()) == 0 and len(runs) == 1
+    assert model.encoded(b) == 6 and len(runs) == 2

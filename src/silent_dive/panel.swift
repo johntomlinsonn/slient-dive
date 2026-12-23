@@ -5,16 +5,28 @@
 // "paste": true puts that text in through the clipboard, which then gets back what was on it.
 // {"state": "front"} answers with the path of the app in front.
 // It reads and operates a running app through Accessibility. {"state": "read", "app": path} answers with one line of JSON
-// {app, title, menus, items}; {"state": "menu", "app", "text": "File > New"}, {"state": "click", "app", "n", "count"} and
+// {app, title, web, url, loading, menus, items}; {"state": "menu", "app", "text": "File > New"}, {"state": "click", "app", "n", "count"} and
 // {"state": "set", "app", "n", "text"} (n: an item of the last read) answer "ok", "away" or "gone".
 // {"state": "shot", "app"} answers with a JPEG of its front window in base64, or "denied", "away" or "late". Over that
 // picture, x and y on a 0-1000 grid: "under" answers {role, name}; "at" (x, y, count), "drag" (x, y, x2, y2) and "scroll"
 // (x, y, dy) answer "ok", "away" or "gone" (the window moved or closed, or something covers the point).
+// {"state": "compose"} asks for a typed request: "typed WORDS", or "no" after Esc. {"state": "ring", "app", "text", "seconds"
+// and "n" or "x" and "y"} draws a circle there that clicks go through.
+// {"state": "draw", "shapes", "text": app or ""} draws over the screen, over the last shot of that app or in a square in the
+// middle; "drawn" answers "yes" or "no", "wipe" clears it. "act" with "shapes" pastes them into the app as a picture.
 // {"state": "missing"} answers with a JSON list of the macOS permissions not given. It never asks for one.
 // Colours taken from Freefall's Theme.swift, so the two read as one product. The box is black like the notch itself.
 import AppKit
 import ScreenCaptureKit
 import SwiftUI
+
+/// Places from 0 to 1000 (sketch.py).
+struct Mark: Decodable, Equatable {
+    var kind: String
+    var color: Int
+    var at: [Double]
+    var text: String
+}
 
 struct Message: Decodable, Equatable {
     var state: String  // go, think, act, ask, done, error, hide
@@ -26,6 +38,8 @@ struct Message: Decodable, Equatable {
     var count: Int?
     var paste: Bool?
     var x, y, x2, y2, dy: Int?
+    var seconds: Double?
+    var shapes: [Mark]?
 }
 
 func color(_ hex: UInt32) -> Color {
@@ -37,10 +51,11 @@ let ink = color(0xF3F4F7), ink2 = color(0xA4A9B5)
 final class Model: ObservableObject {
     @Published var message = Message(state: "hide")
     @Published var open = false
+    @Published var words = ""  // typed so far. Not @State: that needs all of Xcode to build
     var notch = CGSize(width: 190, height: 32)
 
     func answer(_ text: String) {
-        guard open, message.state == "ask" else { return }  // one answer a question, however fast the keys come
+        guard open, ["ask", "compose"].contains(message.state) else { return }  // one answer a question, however fast the keys come
         message.state = "think"
         say(text)
     }
@@ -83,6 +98,23 @@ struct Key: View {
     }
 }
 
+/// One line to type a request in.
+struct Compose: View {
+    @ObservedObject var model: Model
+    @FocusState private var typing: Bool
+    var body: some View {
+        TextField("What should I do?", text: $model.words)
+            .textFieldStyle(.plain).font(.system(size: 14, weight: .medium)).foregroundStyle(ink).colorScheme(.dark)
+            .focused($typing)
+            .onAppear { DispatchQueue.main.async { typing = true } }
+            .onSubmit {
+                let line = model.words.split(whereSeparator: \.isWhitespace).joined(separator: " ")
+                model.answer(line.isEmpty ? "no" : "typed " + line.prefix(500))
+            }
+            .onExitCommand { model.answer("no") }
+    }
+}
+
 struct Content: View {
     @ObservedObject var model: Model
     var body: some View {
@@ -93,6 +125,7 @@ struct Content: View {
                 case "think", "act": ProgressView().controlSize(.small).colorScheme(.dark).brightness(0.5)
                 case "done": Image(systemName: "checkmark.circle.fill").foregroundStyle(landed)
                 case "error": Image(systemName: "exclamationmark.circle.fill").foregroundStyle(cutaway)
+                case "compose": Image(systemName: "keyboard").foregroundStyle(canopy)
                 case "ask": Image(systemName: "questionmark.circle.fill").foregroundStyle(canopy)
                 default: Image(systemName: "mouth.fill").foregroundStyle(canopy)
                 }
@@ -100,7 +133,9 @@ struct Content: View {
             .font(.system(size: 17)).frame(width: 22)
             VStack(alignment: .leading, spacing: 3) {
                 // The words come from a lip reader and a language model: shown verbatim, never as markup.
-                Text(verbatim: m.title ?? "").font(.system(size: 14, weight: .semibold)).foregroundStyle(ink).lineLimit(2)
+                Text(verbatim: m.title ?? "").font(.system(size: m.state == "compose" ? 11 : 14, weight: .semibold))
+                    .foregroundStyle(m.state == "compose" ? ink2 : ink).lineLimit(m.state == "done" ? 6 : 2)
+                if m.state == "compose" { Compose(model: model) }
                 if let text = m.text, !text.isEmpty {
                     Text(verbatim: text).font(.system(size: 12)).foregroundStyle(ink2).lineLimit(2)
                 }
@@ -111,6 +146,7 @@ struct Content: View {
             case "ask":
                 Button { model.answer("yes") } label: { Key(text: "return", what: "yes") }.buttonStyle(.plain)
                 Button { model.answer("no") } label: { Key(text: "esc", what: "no") }.buttonStyle(.plain)
+            case "compose": Key(text: "return", what: "go")
             default: EmptyView()
             }
         }
@@ -153,11 +189,11 @@ final class Panel: NSPanel {
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         contentView = Host(rootView: Root(model: model))
     }
-    override var canBecomeKey: Bool { model.message.state == "ask" }
+    override var canBecomeKey: Bool { ["ask", "compose"].contains(model.message.state) }
     override func constrainFrameRect(_ rect: NSRect, to screen: NSScreen?) -> NSRect { rect }  // over the menu bar
 
     override func keyDown(with event: NSEvent) {
-        guard !event.isARepeat, event.modifierFlags.intersection([.command, .control]).isEmpty else { return }
+        guard model.message.state == "ask", !event.isARepeat, event.modifierFlags.intersection([.command, .control]).isEmpty else { return }
         switch event.keyCode {
         case 36, 76: model.answer("yes")
         case 53: model.answer("no")
@@ -200,7 +236,7 @@ func type(_ text: String) {
 /// The text in one piece: code editors add closing tags and brackets to what is typed. The clipboard is the user's, so it
 /// gets back what was on it, unless they copied something in the meantime.
 var giveBack: (() -> Void)?
-func paste(_ text: String, on board: NSPasteboard = .general, then done: @escaping () -> Void) {
+func paste(_ text: String, picture: Data? = nil, on board: NSPasteboard = .general, then done: @escaping () -> Void) {
     giveBack?()  // from a paste just before
     let kept = (board.pasteboardItems ?? []).map { old in
         let item = NSPasteboardItem()
@@ -208,7 +244,7 @@ func paste(_ text: String, on board: NSPasteboard = .general, then done: @escapi
         return item
     }
     let ours = NSPasteboardItem()
-    ours.setString(text, forType: .string)
+    if let picture { ours.setData(picture, forType: .png) } else { ours.setString(text, forType: .string) }
     ours.setString("", forType: .init("org.nspasteboard.TransientType"))  // clipboard managers leave it out
     board.prepareForNewContents(with: .currentHostOnly)  // not to the user's phone
     board.writeObjects([ours])
@@ -239,6 +275,7 @@ func isReady(_ path: String) -> Bool {
 func act(_ message: Message, in app: String, tries: Int = 100) {
     if isReady(app) {
         press(message.strokes ?? [])
+        if let shapes = message.shapes { return paste("", picture: picture(of: shapes)) { say("ok") } }
         if message.paste == true { return paste(message.text ?? "") { say("ok") } }
         type(message.text ?? "")
         return say("ok")
@@ -379,7 +416,7 @@ struct Item {
 }
 
 /// Sheets, popovers, open menus and dialogs first, then the window; each top to bottom.
-func readItems(_ app: AXUIElement, until deadline: Double) -> (title: String, items: [Item], web: Bool) {
+func readItems(_ app: AXUIElement, until deadline: Double) -> (title: String, items: [Item], web: Bool, url: String, loading: Bool) {
     let window = elementAttribute(app, "AXFocusedWindow") ?? elementAttribute(app, "AXMainWindow")
         ?? (attribute(app, "AXWindows") as? [AXUIElement])?.first
     let focus = elementAttribute(app, "AXFocusedUIElement")
@@ -399,6 +436,7 @@ func readItems(_ app: AXUIElement, until deadline: Double) -> (title: String, it
     }
 
     var walked: [AXUIElement] = [], items: [Item] = [], seen = 0, web = false
+    var page: (url: String, loading: Bool)?
     func walk(_ element: AXUIElement, clip: CGRect, inside: String, inRow: Bool, over onTop: Bool, depth: Int) {
         guard items.count < 250, seen < 5000, depth < 60, now() < deadline,
               !walked.contains(where: { CFEqual($0, element) }) else { return }
@@ -411,6 +449,10 @@ func readItems(_ app: AXUIElement, until deadline: Double) -> (title: String, it
             if n.role == "AXScrollArea" { clip = clip.intersection(f) }
         }
         if n.role == "AXWebArea", !n.children.isEmpty { web = true }
+        if n.role == "AXWebArea", page == nil {  // the outermost: frames come later. No word about loading is no "loading"
+            page = ((attribute(element, "AXURL") as? URL)?.absoluteString ?? "",
+                    (attribute(element, "AXLoaded") as? Bool).map { !$0 } ?? false)
+        }
         var inside = inside, inRow = inRow
         let onTop = onTop || over.contains(n.role)
         // Inside a row its text is already the row's name.
@@ -453,7 +495,7 @@ func readItems(_ app: AXUIElement, until deadline: Double) -> (title: String, it
     fronts.forEach(take)
     if let window { take(window) }
     let title = window.flatMap { attribute($0, "AXTitle") as? String } ?? ""
-    return (String(title.prefix(120)), Array(out.prefix(250)), web)
+    return (String(title.prefix(120)), Array(out.prefix(250)), web, page?.url ?? "", page?.loading ?? false)
 }
 
 let keyNames: [Int: String] = [36: "return", 76: "return", 48: "tab", 49: "space", 51: "delete", 53: "escape",
@@ -561,6 +603,7 @@ func read(_ path: String) -> String {
     let state: [String: Any] = [
         "app": (path as NSString).lastPathComponent.replacingOccurrences(of: ".app", with: ""),
         "title": seen.title,
+        "web": seen.web, "url": seen.url, "loading": seen.loading,  // only for waiting: never shown to a model
         "menus": readMenus(app, until: start + 1.3).map { [$0.path, $0.key] },
         "items": seen.items.enumerated().map { i, item in
             ["n": i + 1, "role": item.kind, "name": item.name, "value": item.value, "on": item.on,
@@ -809,6 +852,217 @@ func point(_ message: Message, in path: String) -> String {
     return "ok"
 }
 
+/// A circle around something, with a few words, over everything. Clicks and pictures go past it.
+struct Circled: View {
+    let text: String, size: CGSize, below: Bool
+    var body: some View {
+        VStack(spacing: 6) {
+            if !below { note }
+            RoundedRectangle(cornerRadius: min(16, size.height / 2)).strokeBorder(canopy, lineWidth: 3)
+                .shadow(color: .black.opacity(0.4), radius: 3).frame(width: size.width, height: size.height)
+            if below { note }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: below ? .top : .bottom)
+    }
+    @ViewBuilder var note: some View {
+        if !text.isEmpty {
+            Text(verbatim: text).font(.system(size: 13, weight: .semibold)).foregroundStyle(ink).lineLimit(3)
+                .padding(.horizontal, 10).padding(.vertical, 6).background(RoundedRectangle(cornerRadius: 8).fill(.black))
+        }
+    }
+}
+
+var circle: NSPanel?, circles = 0
+
+/// place: from the top left of the main screen, as Accessibility has it.
+func ring(_ place: CGRect, _ text: String, _ seconds: Double) {
+    circles += 1
+    let this = circles, r = place.insetBy(dx: -8, dy: -8), note: CGFloat = 90, wide = max(r.width, 320)
+    let height = CGDisplayBounds(CGMainDisplayID()).height, below = r.maxY + note < height
+    let frame = CGRect(x: r.midX - wide / 2, y: height - (below ? r.maxY + note : r.maxY), width: wide, height: r.height + note)
+    let p = circle ?? NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    p.level = .screenSaver
+    p.isOpaque = false
+    p.backgroundColor = .clear
+    p.hasShadow = false
+    p.hidesOnDeactivate = false
+    p.ignoresMouseEvents = true
+    p.sharingType = .none
+    p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+    p.contentView = NSHostingView(rootView: Circled(text: text, size: r.size, below: below))
+    p.setFrame(frame, display: true)
+    p.orderFrontRegardless()
+    circle = p
+    DispatchQueue.main.asyncAfter(deadline: .now() + max(0.2, min(seconds, 20))) { if circles == this { p.orderOut(nil) } }
+}
+
+/// Draws shapes in a view whose y goes down. area: where 0 to 1000 is. shown: from 0 to 1, how much is there already.
+func render(_ shapes: [Mark], in area: CGRect, shown: Double = 1) {
+    let sx = area.width / 1000, sy = area.height / 1000, s = min(sx, sy)
+    func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: area.minX + x * sx, y: area.minY + y * sy) }
+    func corners(_ at: [Double]) -> [CGPoint] { stride(from: 0, to: at.count - 1, by: 2).map { point(at[$0], at[$0 + 1]) } }
+    let each = shown * Double(shapes.count)
+    for (i, shape) in shapes.enumerated() where Double(i) < each {
+        let part = min(1, each - Double(i)), at = shape.at
+        let color = NSColor(srgbRed: Double(shape.color >> 16 & 0xFF) / 255, green: Double(shape.color >> 8 & 0xFF) / 255,
+                            blue: Double(shape.color & 0xFF) / 255, alpha: 1)
+        color.set()
+        let line = NSBezierPath()
+        line.lineWidth = max(3, 7 * s)
+        line.lineCapStyle = .round
+        line.lineJoinStyle = .round
+        let words = String(shape.text.prefix(Int((Double(shape.text.count) * part).rounded(.up))))
+        switch shape.kind {
+        case "rect", "oval", "box", "ring":
+            guard at.count == 4 else { continue }
+            let r = CGRect(origin: point(at[0], at[1]), size: CGSize(width: at[2] * sx, height: at[3] * sy)).standardized
+            let round = ["oval", "ring"].contains(shape.kind)
+            let path = round ? NSBezierPath(ovalIn: r) : NSBezierPath(rect: r)
+            path.lineWidth = line.lineWidth
+            if ["rect", "oval"].contains(shape.kind) { path.fill() } else { path.stroke() }
+        case "shape":
+            for (n, p) in corners(at).enumerated() { if n == 0 { line.move(to: p) } else { line.line(to: p) } }
+            line.close()
+            line.fill()
+        case "line", "arrow", "path":
+            let p = corners(at)
+            guard p.count > 1 else { continue }
+            line.move(to: p[0])
+            if shape.kind == "path", p.count > 2 {  // through the middles, bent by the points
+                for n in 1..<(p.count - 1) {
+                    let to = n == p.count - 2 ? p[n + 1] : CGPoint(x: (p[n].x + p[n + 1].x) / 2, y: (p[n].y + p[n + 1].y) / 2)
+                    let from = line.currentPoint, c = p[n]
+                    line.curve(to: to, controlPoint1: CGPoint(x: from.x + (c.x - from.x) * 2 / 3, y: from.y + (c.y - from.y) * 2 / 3),
+                               controlPoint2: CGPoint(x: to.x + (c.x - to.x) * 2 / 3, y: to.y + (c.y - to.y) * 2 / 3))
+                }
+            } else {
+                p.dropFirst().forEach { line.line(to: $0) }
+            }
+            if shape.kind == "arrow" {
+                let a = atan2(p[1].y - p[0].y, p[1].x - p[0].x), size = max(14, 32 * s)
+                for turn in [2.6, -2.6] {
+                    line.move(to: p[1])
+                    line.line(to: CGPoint(x: p[1].x + cos(a + turn) * size, y: p[1].y + sin(a + turn) * size))
+                }
+            }
+            line.stroke()
+        case "text":
+            guard at.count == 3 else { continue }
+            let font = NSFont.systemFont(ofSize: max(11, min(300, at[2]) * s), weight: .bold)
+            words.draw(at: point(at[0], at[1]), withAttributes: [.font: font, .foregroundColor: color])
+        case "note":
+            guard at.count == 2 else { continue }
+            let light = 0.3 * color.redComponent + 0.59 * color.greenComponent + 0.11 * color.blueComponent > 0.55
+            let how: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: max(14, 30 * s), weight: .medium),
+                                                      .foregroundColor: light ? NSColor.black : NSColor.white]
+            // As big as all of its words, so that the card stands still while they are typed on it.
+            let size = shape.text.boundingRect(with: CGSize(width: max(200, 420 * s), height: 4000), options: .usesLineFragmentOrigin, attributes: how).size
+            let r = CGRect(origin: point(at[0], at[1]), size: CGSize(width: ceil(size.width) + 24, height: ceil(size.height) + 18))
+            NSBezierPath(roundedRect: r, xRadius: 10, yRadius: 10).fill()
+            words.draw(with: r.insetBy(dx: 12, dy: 9), options: .usesLineFragmentOrigin, attributes: how)
+        default: continue
+        }
+    }
+}
+
+/// The drawing alone, on nothing, as a PNG.
+func picture(of shapes: [Mark]) -> Data? {
+    guard let bitmap = NSBitmapImageRep(bitmapDataPlanes: nil, pixelsWide: 1200, pixelsHigh: 1200, bitsPerSample: 8, samplesPerPixel: 4,
+                                        hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+          let plain = NSGraphicsContext(bitmapImageRep: bitmap) else { return nil }
+    bitmap.size = CGSize(width: 600, height: 600)
+    NSGraphicsContext.saveGraphicsState()
+    defer { NSGraphicsContext.restoreGraphicsState() }
+    plain.cgContext.translateBy(x: 0, y: 1200)
+    plain.cgContext.scaleBy(x: 1, y: -1)
+    NSGraphicsContext.current = NSGraphicsContext(cgContext: plain.cgContext, flipped: true)
+    render(shapes, in: CGRect(x: 0, y: 0, width: 1200, height: 1200))
+    return bitmap.representation(using: .png, properties: [:])
+}
+
+final class Sketch: NSView {
+    var shapes: [Mark] = [], area = CGRect.zero, shown = 1.0
+    override var isFlipped: Bool { true }
+    override func draw(_ dirty: NSRect) { render(shapes, in: area, shown: shown) }
+}
+
+final class Closer: NSObject {
+    @objc func close() { wipe() }
+}
+let closer = Closer()
+var sheet: NSPanel?, cross: NSPanel?, drawing: Timer?
+
+func layer(_ frame: CGRect, clicks: Bool) -> NSPanel {
+    let p = NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+    p.level = .screenSaver
+    p.isOpaque = false
+    p.backgroundColor = .clear
+    p.hasShadow = false
+    p.hidesOnDeactivate = false
+    p.ignoresMouseEvents = !clicks
+    p.sharingType = .none
+    p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+    return p
+}
+
+func wipe() {
+    drawing?.invalidate()
+    sheet?.orderOut(nil)
+    cross?.orderOut(nil)
+    (drawing, sheet, cross) = (nil, nil, nil)
+}
+
+/// On the main screen, appearing bit by bit unless they asked macOS for less movement.
+func sketch(_ shapes: [Mark], in place: CGRect?) {
+    let height = CGDisplayBounds(CGMainDisplayID()).height, screen = CGDisplayBounds(CGMainDisplayID())
+    let side = height * 0.72
+    let area = place ?? CGRect(x: screen.midX - side / 2, y: screen.midY - side / 2, width: side, height: side)
+    let before = (sheet?.contentView as? Sketch).map { $0.area == area ? $0.shapes : [] } ?? []
+    let same = !before.isEmpty && shapes.count > before.count && Array(shapes.prefix(before.count)) == before
+    wipe()
+    let view = Sketch(frame: CGRect(origin: .zero, size: screen.size)), p = layer(CGRect(x: 0, y: 0, width: screen.width, height: height), clicks: false)
+    (view.shapes, view.area) = (shapes, area)
+    view.shown = same ? Double(before.count) / Double(shapes.count) : 0  // only what is new appears
+    p.contentView = view
+    p.orderFrontRegardless()
+    sheet = p
+    let corner = CGPoint(x: max(4, area.minX - 14), y: min(height - 28, height - area.minY - 10))
+    let c = layer(CGRect(x: corner.x, y: corner.y, width: 24, height: 24), clicks: true)
+    let button = NSButton(title: "✕", target: closer, action: #selector(Closer.close))
+    button.isBordered = false
+    button.wantsLayer = true
+    button.layer?.backgroundColor = NSColor.black.withAlphaComponent(0.8).cgColor
+    button.layer?.cornerRadius = 12
+    button.contentTintColor = .white
+    button.toolTip = "Clear the drawing"
+    c.contentView = button
+    c.orderFrontRegardless()
+    cross = c
+    if NSWorkspace.shared.accessibilityDisplayShouldReduceMotion { view.shown = 1; return }
+    let from = view.shown, letters = shapes.map(\.text.count).reduce(0, +)
+    let seconds = min(2.5, 0.5 + 0.06 * Double(shapes.count) + 0.012 * Double(letters)), start = now()
+    drawing = Timer.scheduledTimer(withTimeInterval: 1 / 30, repeats: true) { timer in
+        view.shown = min(1, from + (1 - from) * (now() - start) / seconds)
+        view.needsDisplay = true
+        if view.shown >= 1 { timer.invalidate() }
+    }
+}
+
+/// Where item n of the last read is, or a place in the last picture.
+func circled(_ message: Message, in path: String) -> String {
+    var place: CGRect?
+    if let n = message.n, lastRead.app == path, lastRead.items.indices.contains(n - 1) {
+        let e = lastRead.items[n - 1]
+        place = rectangle(attribute(e, "AXPosition"), attribute(e, "AXSize"))
+    } else if let x = message.x, let y = message.y, (0...1000).contains(x), (0...1000).contains(y), let last = lastShot, last.app == path {
+        place = CGRect(x: last.area.minX + last.area.width * CGFloat(x) / 1000 - 22,
+                       y: last.area.minY + last.area.height * CGFloat(y) / 1000 - 22, width: 44, height: 44)
+    }
+    guard let place, place.width > 1 else { return "gone" }
+    DispatchQueue.main.sync { ring(place, message.text ?? "", message.seconds ?? 8) }
+    return "ok"
+}
+
 func missing() -> String {
     var out: [String] = []
     if !AXIsProcessTrusted() { out.append("Accessibility") }
@@ -818,6 +1072,7 @@ func missing() -> String {
 
 func operate(_ message: Message, in path: String) -> String {
     if message.state == "shot" { return shot(path) }
+    if message.state == "ring" { return circled(message, in: path) }
     if ["under", "at", "drag", "scroll"].contains(message.state) { return point(message, in: path) }
     if message.state == "read" { return read(path) }
     guard let target = running(path) else { return "away" }
@@ -855,8 +1110,18 @@ func place() {
 func show(_ message: Message) {
     if message.state == "front" { return say(NSWorkspace.shared.frontmostApplication?.bundleURL?.path ?? "") }
     if message.state == "missing" { return say(missing()) }
+    if message.state == "drawn" { return say(sheet == nil ? "no" : "yes") }
+    if message.state == "wipe" { wipe(); return say("ok") }
+    if message.state == "draw" {
+        let over = message.text ?? ""
+        return axQueue.async {  // that is where the last shot is kept
+            let last = over.isEmpty ? nil : lastShot.flatMap { s in s.app == over && onScreen().contains { $0.id == s.id && $0.frame == s.frame } ? s.area : nil }
+            if !over.isEmpty, last == nil { return say("gone") }
+            DispatchQueue.main.async { sketch(message.shapes ?? [], in: last); say("ok") }
+        }
+    }
     if let app = message.app {
-        if ["read", "menu", "click", "set", "shot", "under", "at", "drag", "scroll"].contains(message.state) {
+        if ["read", "menu", "click", "set", "shot", "under", "at", "drag", "scroll", "ring"].contains(message.state) {
             return axQueue.async { say(operate(message, in: app)) }
         }
         return act(message, in: app)
@@ -871,7 +1136,7 @@ func show(_ message: Message) {
         }
     }
     shown += 1
-    let this = shown, asking = message.state == "ask", wasAsking = panel.isKeyWindow
+    let this = shown, asking = ["ask", "compose"].contains(message.state), wasAsking = panel.isKeyWindow
     let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     if message.state == "hide" {
         withAnimation(still ? nil : .easeIn(duration: 0.18)) { model.open = false }
@@ -882,13 +1147,15 @@ func show(_ message: Message) {
     if !model.open { place() }
     panel.ignoresMouseEvents = !asking
     if wasAsking && !asking { panel.orderOut(nil) }
+    if message.state == "compose" { model.words = "" }
     withAnimation(still ? nil : .spring(response: 0.32, dampingFraction: 0.8)) {
         model.message = message
         model.open = true
     }
     if asking { panel.makeKeyAndOrderFront(nil) } else { panel.orderFrontRegardless() }
     if ["done", "error"].contains(message.state) {
-        DispatchQueue.main.asyncAfter(deadline: .now() + (message.state == "done" ? 2 : 4)) {
+        let reading = min(12, Double((message.title ?? "").count) / 14)  // an answer has to be read
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(message.state == "done" ? 2 : 4, reading)) {
             if shown == this { show(Message(state: "hide")) }
         }
     }
