@@ -34,7 +34,7 @@ Steps, one string each, done in order:
 "click 'Save'", "set 'To:' Sam", "switch 'Bluetooth' off" (a control by its name instead of a number, only for one that shows after an earlier step here: a save box, a draft, a page of settings, another app. When you are sure what it is called, go on with it in the same reply, without "again")
 "open https://..." (a page or a site's own search results; also spotify:search:WORDS, sms:&body=WORDS for a message draft, mailto:?subject=WORDS&body=WORDS for an email draft)
 "settings wifi" (a page of System Settings; no other step needed first. Pages: PAGES)
-"ask QUESTION" alone in the current app when only the user can supply a missing detail. Never request secrets or approval here. For sign-in ask them to sign in directly and reply ready.
+"ask QUESTION" alone in the current app when only the user can supply a missing detail, never for something that may be in another folder, list or tab: look there first. Never request secrets or approval here. For sign-in ask them to sign in directly and reply ready.
 "wait SECONDS REASON" alone in the current app (1 to 86400 whole seconds). You will see it again afterwards. For example "wait 10 until export finishes". If still pending, wait again without repeating the action. Space checks further apart for slow jobs. For a fixed delay use elapsed time and wait only the remaining seconds.
 "say ANSWER" (answers them in a few words, with what the screen shows: ANSWER is the real name, number or text, never its control number; when they ask something the screen shows, or it is already as they want)
 Rules:
@@ -456,9 +456,7 @@ def _step(raw: str, state: dict | None, picture: tuple[int, int] | None = None) 
         name = what.split(maxsplit=2)[2:]
         what = f"{x} {y} {name[0] if name else ''}"
     elif picture and kind == "drag":
-        if len(what.split()) != 4:
-            raise ValueError(raw)
-        what = " ".join(map(str, _spot(what, 4, picture)))
+        what = " ".join(map(str, _spot(what, 4, picture)))  # a name after the places, as "at" has one, does no harm
     elif picture and kind == "scroll":
         if what not in ("up", "down"):
             raise ValueError(raw)
@@ -1184,6 +1182,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             elif building:
                 think("Planning milestones and checks")
                 before.append(BUILD)
+            elif not review and not did and len(PARTS.findall(request)) == 1:  # a graph for two small parts took 6 or 7 calls
+                before.append('This has two parts. Do the first now and put the other in "left"; when one app does both, do both now. Leave "left" out once nothing is left.')
             elif review or not did and PARTS.search(request):
                 before.append("If this involves multiple dependent goals, first return a graph instead of steps. " + BUILD)
             now = plan(request, here, state, chat, "\n".join(filter(None, before)), picture)
@@ -1326,6 +1326,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             continue
         if now.refused and now.refused not in refused:
             refused.add(now.refused)
+            seen = b""  # nothing was done, so the same picture is no failure
             log.append(f'the step "{now.refused}" is not possible here, do it another way')
             continue
         if now.look or not now.steps:
@@ -1397,6 +1398,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             ahead = seen = b""
             continue
         verify = bool(graph or paused or active > ROUNDS or cycle)
+        checked = checked or bool(pending) and not now.left  # it kept count of the parts, and this does the last one
         pending = now.left
         opens = next((n for n, (kind, what) in enumerate(now.steps) if kind == "open" and (
             now.again or now.then or what.startswith("spotify:") and PLAY.match(request) or any(later != "say" for later, _ in now.steps[n + 1:]))), None)

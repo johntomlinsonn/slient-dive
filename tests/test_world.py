@@ -7,7 +7,7 @@ import pytest
 
 from silent_dive import actions, recipe, sessions
 from silent_dive.panel import Gone
-from silent_dive.world import APPS, World
+from silent_dive.world import page_of, APPS, World
 
 DEV = {s["id"]: s for s in json.loads((sessions.SESSIONS / "dev.json").read_text())}
 
@@ -471,3 +471,8 @@ def test_the_live_program_can_ask_in_this_world_too():
     with ThreadPoolExecutor(1) as pool:
         doer(world, None, True, lambda: False, pool, Memory(":memory:"))("forget everything", lambda text: None)
     assert any(line.startswith("ask 'Forget everything") for line in world.trace)
+
+
+def test_a_page_shows_the_colour_of_a_nested_rule():
+    page = "<style>header { color: white } header h1 { color: red }</style><header><h1>Dogs</h1></header>"
+    assert page_of(page, {}, "a.html")[3] == "red"

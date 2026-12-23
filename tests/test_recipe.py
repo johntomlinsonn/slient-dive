@@ -1724,3 +1724,26 @@ def test_a_text_whose_end_was_cut_off_is_never_written_back():
 def test_only_opening_an_app_needs_no_second_look(work, request_, calls):
     got, log, _, prompts, _ = work(reply("Photos", again=True), OK, request=request_)
     assert got.status == "done" and len(prompts) == calls and log == [("open", "/A/Photos.app")]
+
+
+def test_two_small_parts_need_neither_a_graph_nor_a_last_look(work):
+    got, log, _, prompts, _ = work(reply("Notes", "press cmd+n", "type hi", left=["remind me"], again=True), reply("Notes", "press cmd+z"),
+                                   request="write hi and add a line")
+    assert got.status == "done" and len(prompts) == 2 and len(log) == 3
+    assert "two parts" in prompts[0] and "graph" not in prompts[0] and "two parts" not in prompts[1]
+
+
+def test_two_parts_it_never_counted_are_still_checked(work):
+    got, _, _, prompts, _ = work(reply("Notes", "press cmd+n"), OK, request="write hi and add a line")
+    assert got.status == "done" and "more than one part" in prompts[1]
+
+
+def test_a_refused_step_does_not_count_as_one_that_did_nothing(work):
+    panel = Panel(STATE)
+    panel.picture = b"same"
+    got, log, _, prompts, _ = work(LOOK, reply("Notes", "launch it"), reply("Notes", "at 1 2 Knob"), OK, panel=panel)
+    assert got.status == "done" and log == [("at", 1, 2, 1)] and "is not possible here" in prompts[2]
+
+
+def test_a_drag_may_say_what_it_drags():
+    assert recipe._step("drag 10 20 30 40 Volume slider", STATE, (1000, 1000)) == ("drag", "10 20 30 40")

@@ -1355,7 +1355,7 @@ def page_of(source: str, files: dict, path: str) -> tuple[str, list[str], str, s
     def rule(tag: str, prop: str) -> str:
         found = ""
         for selector, body in re.findall(r"([^{}]+)\{([^}]*)\}", css):
-            if tag in [s.strip().lower() for s in selector.split(",")]:
+            if tag in [s.lower().split()[-1] for s in selector.split(",") if s.strip()]:  # also "header h1"
                 if m := re.search(rf"(?<![-\w]){prop}\s*:\s*([^;]+)", body, re.I):
                     found = m[1].strip()
         inline = re.search(rf"<{tag}\b[^>]*style=[\"']([^\"']*)", source, re.I)
