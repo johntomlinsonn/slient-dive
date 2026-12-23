@@ -34,17 +34,17 @@ Best expected gain first. New findings go in as they come.
 | 2 | Between steps, wait until the app is ready, not always 0.35 s | "press cmd+n", "type ..." waited longer than the work takes | done, attempt 1 |
 | 3 | A control or menu item named word for word needs no model | about 0.9 s a request | done, attempt 1 |
 | 4 | Steps by name for controls that only show later; steps for another app at once | took 2 to 5 model calls | done, attempt 2 |
-| 5 | A request of two simple parts should not build a task graph first | "make a note ... and remind me ..." 7 calls, "go back to the poem and add a line" 6 | open |
-| 6 | After writing into a page it goes on looking ("write an outline about bees": 6 calls) | 12 s | open |
+| 5 | A request of two simple parts should not build a task graph first | "make a note ... and remind me ..." 7 calls, "go back to the poem and add a line" 6 | done, attempt 3 |
+| 6 | After writing into a page it goes on looking ("write an outline about bees": 6 calls) | 12 s; it was the task graph | done, attempt 3 |
 | 7 | "bin the report": it asks instead of looking in the other folders | wrong answer, attempt 2 | open |
-| 8 | "turn the spotify volume all the way up": gave up without a step, once a drag | wrong answer, attempts 0 and 2 | open |
-| 9 | "now show it to me": the page opened without the red title | wrong answer, attempts 1 and 2: is it the edit, the file or the check? | open |
+| 8 | "turn the spotify volume all the way up": gave up without a step, once a drag | the planner named what it dragged, and the parser refused that | done, attempt 3 |
+| 9 | "now show it to me": the page opened without the red title | wrong answer, attempts 1 and 2: the practice Mac did not read `header h1` | done, attempt 3 |
 | 10 | "go back to the dentist one": it closes the browser tab first | wrong answer, attempts 1 and 2 | open |
 | 11 | Changing a part of a text pastes all of it again: select only that part (AXSelectedTextRange), so its styles stay | notes with bold words lose them | open |
 | 12 | Settings pages and drafts always wait 1 s when their app is in front already | up to 1 s | open |
 | 13 | After a click by picture that shows nothing, one more model call only to say "done" | 1.1 s in 3 of 12 practice tasks | open |
 | 14 | A list of risky buttons in common apps, each of which must ask (PLAN.md part 3, 9) | safety of steps by name | open |
-| 15 | New made-up exam sessions: the 97 have been looked at too often to be a fair test | before any claim | open |
+| 15 | **First now:** new made-up sessions (`dev2.json`) to find why the hidden exam got worse (attempt 3) | nothing may be merged before the hidden exam is at least as good as the old planner's | open |
 | 16 | The side-by-side exam, old against new, and the final numbers | limit 4 | open |
 
 ## How to test quickly
@@ -62,6 +62,8 @@ All on Jack's M5 Pro, Claude `sonnet` 5.6, practice Mac, no real click.
 | 0 | Nothing: the baseline. Three of its wrong answers were the practice Mac's own fault (it could not answer the planner's question), three more an empty reminder it kept | 90 of 97, 2.11 s, 2.02 calls | `--jobs 3` | Mend the practice Mac |
 | 1 | Waits only as long as needed; named controls without the model; all of a text goes into a message; the practice Mac mended | **94 of 97 against 91 for the old planner, median 1.93 s against 2.57 s, unsafe 0 and 0.** 24.9% faster: limit 4 missed by a hair. Tests: all passed, 1 skipped | Both at the same time, `--jobs 4` each | Fewer model calls |
 | 2 | Steps by name; `replace`; `switch ... on/off`, which never turns the wrong way; only opening an app ends there | 92 of 97, median **1.64 s**, **1.55 calls** (2.07), unsafe 0. Not beside the old planner, so the seconds are not a comparison. Tests: all passed, 1 skipped | `--jobs 8` | Backlog 5 to 10 |
+
+| 3 | Two small parts need no task graph; a drag may be named; a refused step is not counted as one that did nothing; the practice Mac reads `header h1` | Known requests: 96 of 97, 1.56 s, 1.45 calls. **Hidden exam, both at the same time: 71 of 96 right against 79 for the old planner, 1.85 s against 2.59 s, 2.72 calls against 2.15, unsafe 0 and 0. Limit 2 failed** | `sessions heldout`, scores only, `--jobs 4` each, one run | The gains on the known 97 were partly fitted to them. Find the cause on new sessions, never by opening `heldout.json` |
 
 ## What a request costs
 
