@@ -2,11 +2,23 @@
 
 Hold a key, mouth a command without making a sound, and an AI agent does it on your Mac.
 
-**Status: MVP, run from the command line, with web pages for recording and trying it. It can now control the Mac for real, if you ask it to.** It answers one question: can an open lip-reading model understand silent commands well enough to be useful? The plan is in [plan/PLAN.md](plan/PLAN.md). Without `--act` nothing is clicked.
+## Mac app
 
-Needs an Apple silicon Mac, [uv](https://docs.astral.sh/uv/) and about 6 GB of disk.
+[Download Silent Dive for Apple silicon](https://github.com/johntomlinsonn/slient-dive/releases/latest/download/Silent-Dive-arm64.zip) · macOS 15 or later · allow about 6 GB of free space and internet for setup.
 
-## Set up
+1. Unzip, move **Silent Dive** to Applications, then drag it to your Dock. This build is ad-hoc signed and has no Apple notarization. If macOS blocks it, review the release and checksum before using **System Settings → Privacy & Security → Open Anyway**.
+2. Open the app or click its Dock icon. Choose **Activate** for a dry run. Allow Accessibility for the global right Option key and reopen if prompted. First activation installs Python, dependencies, upstream code and the base reader. Check progress from the Dock menu.
+3. Allow Camera when asked. Once the badge reads **Dry**, hold right Option and mouth “what time is it”, then release. Tap the key to type instead. The camera light stays on while active. Choose **Deactivate** to release the key and camera.
+4. **Settings** lets you choose known commands only (default), local oMLX, Claude Code, Codex or OpenRouter. You can override the model for each provider, choose a reader profile, adjust action speed and enable extra commands. Changes take effect on the next activation. See [provider requirements and privacy](#choose-who-does-the-thinking). Remote planners can receive requests, recent history and window contents even in dry runs. Screen Recording permission enables window pictures.
+5. Only enable **Allow real actions** when ready. The base reader has no personal training and can misread commands. Clicks and typing may happen immediately. Tap right Option or press Esc twice to cancel. Quitting resets real actions and clears the session’s OpenRouter key.
+
+The app keeps its own files under `~/Library/Application Support/Silent Dive`. To use an existing tuned reader, copy your own `runs/tuned-<profile>.json` and matching `.pth` into its `runs` folder and set the profile name. A tuned helper also needs its matching `-helper.pth` and `weights/auto_avsr.pth`. Recordings, personal models and API keys are excluded from the download.
+
+To build from source on Apple silicon with Xcode Command Line Tools and Homebrew uv, run `macos/build.sh` then `macos/check.sh`. The check opens a test settings window, downloads the reader under `dist/First Run` and replays blank video without the camera or real actions.
+
+## Command-line setup
+
+The original CLI and browser demos need an Apple silicon Mac, [uv](https://docs.astral.sh/uv/) and about 6 GB of disk. The project plan is in [plan/PLAN.md](plan/PLAN.md).
 
 ```bash
 scripts/setup.sh

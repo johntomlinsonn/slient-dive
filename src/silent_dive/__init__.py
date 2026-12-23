@@ -1,8 +1,9 @@
 """Silent Dive MVP: read mouthed commands from a webcam."""
 
+import os
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(os.environ.get("SILENT_DIVE_HOME", Path(__file__).resolve().parents[2]))
 VENDOR = ROOT / "vendor"
 WEIGHTS = ROOT / "weights"
 RECORDINGS = ROOT / "recordings"

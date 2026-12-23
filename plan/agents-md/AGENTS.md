@@ -82,3 +82,5 @@ Add one line each, with the source. Fix or remove lines that turn out to be wron
 - A git worktree has no `vendor/`: copy `vendor/freefall` in (`cp -Rc`), or the Codex, yardstick and Freefall tests cannot start. To run `live.py` there, link the other `vendor` folders, `weights`, `runs/tuned-*` and `runs/memory.db` too. Work there while a live session runs, for a rebuilt panel stops its pictures. (2026-12-22)
 - The box can be drawn without showing it: `panel.swift` up to `AXUIElementSetMessagingTimeout`, then an `NSWindow` at x -5000 with `Root` in it and `cacheDisplay`. So wording and layout can be checked while a live session runs. (2026-12-22)
 - Work on the box in a git worktree with its own `vendor/`: a build in the shared one breaks the pictures of a live session that is running. (`step-12-skydive-features.md`, done this way 2026-12-22)
+
+- Test the Mac distribution with `macos/check.sh` after `macos/build.sh`. Its isolated dry replay uses no personal videos (step-12-dock.md).

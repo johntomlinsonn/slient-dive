@@ -3,6 +3,7 @@
 import base64
 import contextlib
 import json
+import os
 import queue
 import shutil
 import subprocess
@@ -19,6 +20,8 @@ BINARY = VENDOR / "silent-dive-panel"
 
 def build() -> Path:
     """The compiled panel; compiling takes about 15 s, the first time and after a change."""
+    if bundled := os.environ.get("SILENT_DIVE_PANEL"):
+        return Path(bundled)
     if not BINARY.exists() or BINARY.stat().st_mtime < SOURCE.stat().st_mtime:
         if not shutil.which("swiftc"):
             raise RuntimeError("The panel needs Apple's Swift compiler. Install it with: xcode-select --install")

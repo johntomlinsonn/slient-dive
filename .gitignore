@@ -13,3 +13,4 @@ __pycache__/
 
 # Holds your API key
 .env
+/dist/
