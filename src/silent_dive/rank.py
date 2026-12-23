@@ -49,6 +49,23 @@ class LipRanker:
         return ranked[:3] if ranked[0][1] - free >= self.threshold else NOT_SURE
 
 
+def in_use(participant: str) -> str:
+    """The name of the models the app reads this person with: tuned-<name>.json, .pth and -helper.pth in runs/.
+
+    Those tuned on longer requests too (tune_requests.py) once all three files are there and the short commands
+    passed their floor, else those of tune.py. Only the app asks this: a test names the models it reads with.
+    To go back to tune.py's, rename runs/tuned-<participant>-req.json.
+    """
+    name = f"{participant}-req"
+    saved = RUNS / f"tuned-{name}.json"
+    if not all(p.exists() for p in (saved, saved.with_suffix(".pth"), RUNS / f"tuned-{name}-helper.pth")):
+        return participant
+    if json.loads(saved.read_text()).get("floor_passed") is not True:
+        return participant
+    print(f"Reading with the models tuned on longer requests too (runs/tuned-{name}*).", flush=True)
+    return name
+
+
 def load_ranker(participant: str) -> LipRanker:
     """The participant's tuned model and threshold if tune.py has made them, else the untuned model."""
     model = Chaplin(DEVICE)

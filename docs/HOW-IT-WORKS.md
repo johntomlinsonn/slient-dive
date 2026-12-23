@@ -12,7 +12,7 @@ For people changing the code. The [README](../README.md) covers setup and use, a
 ```
 
 1. **Filming.** `listen.TalkKey` watches right Option. Frames are only read while it is held. `track.py` finds the face with MediaPipe, and `web.mouth` cuts 96×96 mouth crops.
-2. **Reading.** Two lip readers, each tuned to the person: **Chaplin** (`runs/tuned-<p>.pth`) and **Auto-AVSR** (`runs/tuned-<p>-helper.pth`). `pair.py` reads with both together: each model proposes its 5 best texts, both models score all of them, and the highest summed score wins. Auto-AVSR runs in its own process, because the two upstream packages clash (`models.py`).
+2. **Reading.** Two lip readers, each tuned to the person: **Chaplin** (`runs/tuned-<p>.pth`) and **Auto-AVSR** (`runs/tuned-<p>-helper.pth`). If models tuned on longer requests exist and passed their check (`runs/tuned-<p>-req*`), the app reads with those instead, threshold included (`rank.in_use`). `pair.py` reads with both together: each model proposes its 5 best texts, both models score all of them, and the highest summed score wins. Auto-AVSR runs in its own process, because the two upstream packages clash (`models.py`).
 3. **Deciding** (`live.decider`). The lips are scored against every phrase in the command list (`web.closest`). The best command counts as **sure** only if all of these hold:
    - both models put the same command first;
    - its score beats the free reading's score by the person's threshold (`runs/tuned-<p>.json`);

@@ -25,6 +25,7 @@ from .clip import save_clip
 from .intent import look_alikes, resolve
 from .memory import Task, forgets_all
 from .pair import quick
+from .rank import in_use
 from .serve import decode
 from .track import Tracker
 from .web import closest, load_reader, mouth, readings
@@ -376,7 +377,7 @@ def main() -> None:
             print(who_thinks(chosen), flush=True)
             with Panel() as panel:  # before the models, which take most of a minute to load
                 check_allowed(panel, a.act)
-        ranker, helper = load_reader(a.participant)
+        ranker, helper = load_reader(in_use(a.participant))
         quick(ranker, helper, BEAM)
         ranker.commands = actions.vocabulary(a.more_commands)
         # The key first: it fails at once without permission, and the models take most of a minute.

@@ -10,7 +10,8 @@ Reads what live_cv.py saved. No training. Two rules, as in web.closest:
 each with two thresholds:
 
     recalibrated  refuses at most 5% of the right first answers of the person's other folds, read with this list
-    carried over  the one in runs/tuned-<person>.json, set with 100 commands: live with this one is what ships
+    carried over  the one in runs/tuned-<person>.json, set with 100 commands: live with this one is what
+                  ships, unless rank.in_use picks models tuned on longer requests
 
 An empty free reading (still lips) is refused by every variant.
 """

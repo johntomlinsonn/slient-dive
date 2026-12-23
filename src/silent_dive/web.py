@@ -19,7 +19,7 @@ from . import RUNS
 from .clip import crop_mouth
 from .pair import rank_together, read_together, start_helper
 from .phrases import COMMANDS, DISTRACTORS
-from .rank import load_ranker, score_commands
+from .rank import in_use, load_ranker, score_commands
 from .serve import LocalHandler, decode
 from .track import track_all
 
@@ -126,7 +126,7 @@ def main() -> None:
     ap.add_argument("--participant", default="nobody", help="use this person's tuned model, if tune.py has made one")
     ap.add_argument("--port", type=int, default=8766)
     a = ap.parse_args()
-    ranker, helper = load_reader(a.participant)
+    ranker, helper = load_reader(in_use(a.participant))
     print(f"Reading with {'two tuned models' if helper else 'one model'}. Ready: http://localhost:{a.port}", flush=True)
     make_server(ranker, a.port, helper).serve_forever()
 

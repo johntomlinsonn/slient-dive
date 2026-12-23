@@ -2,7 +2,7 @@
 
 - **Plan step:** Part 3, rows 1 and 2 (collect real requests, tune on them)
 - **Owner:** Ahan, with Claude
-- **Status:** passed, 2026-12-22, for `p2`. The app still uses the earlier models.
+- **Status:** passed, 2026-12-22, for `p2`. The app uses the new models since the same day (see the last section).
 
 ## Goal
 
@@ -72,3 +72,9 @@ Limits of this result: one person, one Mac, takes of a single day, lighting not 
 ## Before the app uses the new models
 
 Rule written before the run, 2026-12-22: the app switches for `p2` only if the new **pair**, tuned with recipe C and read on the 50 short commands held out by phrase (`pair_cv.py`'s 5 folds), is not worse than the old pair in the same test: at least 78.5% of words right **and** the right command first for at least 44 of 50. If either is lower, Ahan decides. The old models are kept as a backup.
+
+**Switched before that test had finished, 2026-12-22, at Ahan's request.** The rule above was not met or failed at that moment: 1 of 5 folds was tuned and no score had been seen. The run goes on, and its result is added here either way. If it misses a limit, Ahan decides again.
+
+How the app picks: `rank.in_use()` takes `runs/tuned-<person>-req*` when all three files are there and the short commands passed the floor, else `runs/tuned-<person>*`. The live app and both demos ask it; `requests.py` does not, so the baseline is still scored with the baseline models. The old files are unchanged. To go back: rename `runs/tuned-p2-req.json`.
+
+Not measured: the new models with the live app's smaller search (a beam of 5; the 63.7% was read with 40), and their confidence limit (-3.0, set on 100 commands) on the live app's longer command list.

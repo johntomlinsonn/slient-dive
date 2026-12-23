@@ -238,7 +238,7 @@ class Still:
 
 @pytest.fixture
 def app(monkeypatch, notes):
-    log = NS(closed=[], shown=[], pressed=[], takes=[TAKE], request="tell sam hello", held=None, chosen={}, stored=[],
+    log = NS(closed=[], shown=[], pressed=[], takes=[TAKE], request="tell sam hello", held=None, chosen={}, stored=[], read_with=[],
              missing=[])
 
     class Closes:
@@ -278,7 +278,8 @@ def app(monkeypatch, notes):
     monkeypatch.setattr(live, "TAP_SECONDS", 0)  # this film takes no time, which would be a tap
     monkeypatch.setattr(live, "MANNERS", Path("/nowhere/instructions.txt"))
     monkeypatch.setitem(sys.modules, "silent_dive.watch", NS(Hands=Still))
-    monkeypatch.setattr(live, "load_reader", lambda p: (NS(), None))
+    monkeypatch.setattr(live, "in_use", lambda p: f"{p}-chosen")  # never the user's runs/
+    monkeypatch.setattr(live, "load_reader", lambda p: (log.read_with.append(p), (NS(), None))[1])
     monkeypatch.setattr(live, "quick", lambda *_: None)
     monkeypatch.setattr(live, "decider", lambda *_: lambda take, think: log.request)
     monkeypatch.setattr(live, "decode", lambda video: TAKE[:2])
@@ -344,6 +345,10 @@ def test_another_brain_is_named_and_the_key_is_not(app, capsys, monkeypatch):
     out = capsys.readouterr().out
     assert "openrouter, a/b" in out and "picture of its window" in out and "sk-secret" not in out
     assert log.closed == ["panel", "camera", "memory", "planner", "panel", "key"]
+
+
+def test_reads_with_the_models_in_use(app):
+    assert app().read_with == ["p1-chosen"]
 
 
 @pytest.mark.parametrize("chosen", [{"SILENT_DIVE_BRAIN": "gpt"}, {"SILENT_DIVE_BRAIN": "openrouter"}])

@@ -27,7 +27,7 @@ import torch.nn.functional as F
 from . import RECORDINGS, RUNS, WEIGHTS
 from .clip import Clip, list_clips
 from .models import DEVICE, AutoAvsr, Chaplin
-from .rank import pick_threshold
+from .rank import in_use, pick_threshold
 from .score import READINGS, commands_for, phrase_fold, record, word_accuracy
 
 EPOCHS, LR, BATCH = 8, 5e-5, 8
@@ -202,6 +202,8 @@ def main() -> None:
     # Its own process: the upstream packages clash.
     subprocess.run([sys.executable, "-m", "silent_dive.tune", "--participant", a.participant, "--root", str(a.root),
                     "--only-helper"], check=True)
+    if in_use(a.participant) != a.participant:
+        print("Note: the app goes on reading with those, not with the models just tuned.", flush=True)
 
 
 if __name__ == "__main__":

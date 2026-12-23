@@ -17,7 +17,7 @@ import pygame
 from . import RECORDINGS, RUNS, phrases
 from .clip import save_clip
 from .freefall import Brain, describe
-from .rank import NOT_SURE, load_ranker
+from .rank import NOT_SURE, in_use, load_ranker
 
 ATTEMPTS = 20
 SIZE = (960, 720)
@@ -158,7 +158,7 @@ def main() -> None:
     args = args.parse_args()
     if not re.fullmatch(r"[\w-]+", args.participant):  # it names folders and files
         raise SystemExit("participant: letters, digits, - and _ only")
-    ranker = load_ranker(args.participant)
+    ranker = load_ranker(in_use(args.participant))
     from .track import Tracker
 
     with Brain() as brain, Tracker() as tracker:

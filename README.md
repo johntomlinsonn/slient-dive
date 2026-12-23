@@ -24,6 +24,8 @@ Open http://localhost:8766, turn the camera on, hold Space and mouth a phrase. T
 
 Already tuned before the second model was added? Run `uv run python -m silent_dive.tune --participant p1 --only-helper` (about 2 minutes).
 
+Tuned on longer requests as well (`tune_requests.py`, all three stages)? The web demo, the terminal demo and the live app then read with those models by themselves, if the short commands passed their check. To go back, rename `runs/tuned-p1-req.json`.
+
 ## Let it control your Mac
 
 Needs a tuned participant (below). With the local AI, the default, it also needs [oMLX](https://github.com/jundot/omlx) and the model `lmstudio-community/Qwen3.8-27B-MLX-4bit` in LM Studio's model folder (16 GB of memory while it runs). If `underlotus/Qwen3.8-27B-heretic-ara-oQ4e-mtp` is there too, it uses that: the same model, writing twice as fast. Lip reading and clicking always happen on this Mac. With the local AI the planning does too, so everything stays on it.
