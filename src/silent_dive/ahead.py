@@ -18,6 +18,8 @@ class Ahead:
         self._asked = (system, user.casefold()), self._pool.submit(self._chat, system, user)
 
     def __call__(self, system: str, user: str, *more, **named) -> str:
+        if self._asked and self._asked[0][0] != system:  # another kind of question, such as the general plan, asked meanwhile
+            return self._chat(system, user, *more, **named)
         asked, self._asked = self._asked, None  # an answer to something else is never used
         # cancel() is True when it still waits behind an older question: then asking now is quicker.
         if asked and not more and not named and asked[0] == (system, user.casefold()) and not asked[1].cancel():

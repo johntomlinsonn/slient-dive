@@ -91,3 +91,10 @@ def test_what_is_asked_early_is_what_the_planner_then_asks(chat, tmp_path):
 def test_nothing_starts_early_for_a_picture_a_wipe_or_a_known_command(chat, tmp_path, request_):
     live.starter(Ahead(chat), Eyes, Memory(tmp_path / "m.db"))(request_)
     assert chat.asked == []
+
+
+def test_another_kind_of_question_meanwhile_leaves_the_early_answer_alone():
+    ahead = Ahead(lambda system, user: f"{system} {user}")
+    ahead.start("plan", "open notes")
+    assert ahead("general", "open notes") == "general open notes" and ahead.used == 0
+    assert ahead("plan", "open notes") == "plan open notes" and ahead.used == 1

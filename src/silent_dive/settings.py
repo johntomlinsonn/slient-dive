@@ -34,6 +34,7 @@ def open_brain(model: str | None = None, chosen: dict[str, str] | None = None):
     brain = chosen.get("SILENT_DIVE_BRAIN", "local").lower()
     model = model or chosen.get("SILENT_DIVE_MODEL")
     recipe.own_grid = brain == "local"
+    recipe.brews = brain != "local"  # that one does one thing at a time
     if brain == "local":
         from .planner import Planner
         return Planner(model)

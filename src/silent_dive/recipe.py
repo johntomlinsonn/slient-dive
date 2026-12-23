@@ -16,6 +16,7 @@ from dataclasses import dataclass, field, replace
 from difflib import get_close_matches
 from math import ceil
 from pathlib import Path
+from threading import Thread
 from time import strftime
 from urllib.parse import quote, unquote, urlsplit
 
@@ -488,9 +489,43 @@ def _prompt(front: str, state: dict | None, before: str, request: str) -> tuple[
         strftime("Local time: %Y-%m-%d %H:%M %Z"), before, AT_ONCE, f"Request: {request}"]))
 
 
+brews = False  # settings.py turns it on for a brain that can answer two questions at once
+GENERAL = """You make the general plan for a request on a Mac, while somebody else already does the first step. You give no clicks or keys.
+Reply with one JSON object only: {"parts": ["..."], "done": "..."}
+parts: what has to come about, in order, at most 6, each under 12 words, in their words. A simple request is one part. Never add what they did not ask for.
+done: what can be seen once all of it is done, under 20 words. For a message or mail: sent, or only written, as they asked.
+The request was read from lips, so a word that makes no sense may be one that looks alike: p b m, t d n, f v.
+Answer at once, without thinking first."""
+
+
+class Brew:
+    """The general plan, made behind the first steps. Nothing waits for it, and without it all goes on as before."""
+
+    def __init__(self, chat, request: str, front: str, context: str):
+        self.parts: tuple[str, ...] = ()
+        self.done = ""
+        Thread(target=self._make, args=(chat, f"In front: {front}\n{context}\nRequest: {request}"), daemon=True).start()
+
+    def _make(self, chat, question: str) -> None:
+        try:
+            found = json.loads(re.search(r"\{.*\}", chat(GENERAL, question), re.S)[0])
+            self.done = str(found["done"])[:200]
+            self.parts = tuple(str(part)[:120] for part in found["parts"])[:6]  # last: this says it is ready
+        except Exception as error:  # it only helps
+            print(f"No general plan: {type(error).__name__}", flush=True)
+
+    def words(self) -> str:
+        if not self.parts:
+            return ""
+        return (f"General plan: {'; '.join(f'{n}. {part}' for n, part in enumerate(self.parts, 1))}. All is done when: {self.done} "
+                "Go along it in small steps. What the screen shows and what they asked count more than this plan.")
+
+
 def warm(front: str, state: dict | None, chat) -> None:
     """Let the model read the app before the request is known: that is most of the wait (4 to 7 s, then 1 to 2)."""
     chat(*_prompt(front, state, "", ""), 1)
+    if brews:
+        chat(GENERAL, "", 1)
 
 
 def _after_row(steps, state: dict | None, here: Path) -> int | None:
@@ -1091,6 +1126,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
     made: list[str] = []
     kept["made"] = made
     waiting = None  # a plan whose last steps are for what shows now
+    brew = None  # the general plan, on its way
     elsewhere = False  # it was told to look for the answer in other apps too
 
     def done(said="", keep=True):
@@ -1189,7 +1225,13 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                                'else go on with what is left, or say it is done')
                 elif misses:
                     log.append("nothing on screen changed, so that did not work; try another way")
+            if brews and turn == 1 and not building and (len(request.split()) > 4 or PARTS.search(request)):
+                brew = Brew(chat, request, front, task.context())
+            if brew and brew.parts and not graph:
+                checked = checked or len(brew.parts) == 1
             before = _worked(memory, request, front)
+            if brew and turn > 1 and not graph:
+                before.append(brew.words())
             before += [task.context(), carried]
             if turn > 1:
                 before.append(f"Elapsed: {time.monotonic() - started:.1f} seconds. Local clock: {strftime('%H:%M:%S')}.")
@@ -1231,8 +1273,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             elif building:
                 think("Planning milestones and checks")
                 before.append(BUILD)
-            elif not review and not did and len(PARTS.findall(request)) == 1:  # a graph for two small parts took 6 or 7 calls
-                before.append('This has two parts. Do the first now and put the other in "left"; when one app does both, do both now. Leave "left" out once nothing is left.')
+            elif not review and not did and (len(PARTS.findall(request)) == 1 or brew and PARTS.search(request)):  # a graph for two small parts took 6 or 7 calls
+                before.append('This has more than one part. Do the first now and put the others in "left"; what one app does together, do now. Leave "left" out once nothing is left.')
             elif review or not did and PARTS.search(request):
                 before.append("If this involves multiple dependent goals, first return a graph instead of steps. " + BUILD)
             now = plan(request, here, state, chat, "\n".join(filter(None, before)), picture)

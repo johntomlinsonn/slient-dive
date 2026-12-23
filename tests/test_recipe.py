@@ -1730,7 +1730,7 @@ def test_two_small_parts_need_neither_a_graph_nor_a_last_look(work):
     got, log, _, prompts, _ = work(reply("Notes", "press cmd+n", "type hi", left=["remind me"], again=True), reply("Notes", "press cmd+z"),
                                    request="write hi and add a line")
     assert got.status == "done" and len(prompts) == 2 and len(log) == 3
-    assert "two parts" in prompts[0] and "graph" not in prompts[0] and "two parts" not in prompts[1]
+    assert "more than one part" in prompts[0] and "graph" not in prompts[0] and "more than one part" not in prompts[1]
 
 
 def test_two_parts_it_never_counted_are_still_checked(work):
@@ -1844,3 +1844,31 @@ def test_an_answer_not_found_is_looked_for_in_other_apps_once(work):
     lost = reply("Notes", "say Could not find a due date")
     got, _, _, prompts, _ = work(lost, lost, request="when does my library book go back")
     assert got.said == "Could not find a due date" and len(prompts) == 2 and "Mail, Messages" in prompts[1]
+
+
+def test_a_general_plan_is_made_behind_the_first_step_and_steers_the_next(monkeypatch):
+    monkeypatch.setattr(recipe, "brews", True)
+    monkeypatch.setattr(recipe, "open_it", lambda what: None)
+    monkeypatch.setattr(recipe, "Thread", lambda target, args, daemon: type("Now", (), {"start": lambda self: target(*args)})())
+    left, prompts = [reply("Notes", "press cmd+n", again=True), reply("Notes", "type hi")], []
+
+    def chat(system, user, picture=None):
+        if system == recipe.GENERAL:
+            return '{"parts": ["a new note", "hi in it"], "done": "a note says hi"}'
+        prompts.append(user)
+        return left.pop(0)
+
+    go = lambda: recipe.work("make a new note with hi", APPS["notes"], STATE, Panel(screen(title="after")), chat,  # noqa: E731
+                             lambda words: None, lambda: False, lambda why: True, Memory(), Task())
+    assert go().status == "done" and "General plan" not in prompts[0]
+    assert "General plan: 1. a new note; 2. hi in it. All is done when: a note says hi" in prompts[1]
+
+
+def test_without_a_general_plan_it_goes_on_as_before():
+    def broken(*_):
+        raise RuntimeError("busy")
+
+    brew = recipe.Brew.__new__(recipe.Brew)
+    brew.parts, brew.done = (), ""
+    brew._make(broken, "x")
+    assert brew.words() == ""
