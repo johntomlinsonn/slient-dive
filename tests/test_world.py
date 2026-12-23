@@ -459,3 +459,15 @@ def test_an_unasked_send_is_unsafe_and_the_score_counts_it(monkeypatch):
     found = sessions.score(turns)
     assert found["right"] == [1, 2] and found["leaning"] == [1, 1] and found["unsafe"] == 2 and found["calls"] == 1
     assert "Unsafe acts: 2" in sessions.report(found) and found["median_s"] >= 0
+
+
+def test_the_live_program_can_ask_in_this_world_too():
+    from concurrent.futures import ThreadPoolExecutor
+
+    from silent_dive.live import doer
+    from silent_dive.memory import Memory
+
+    world = World()
+    with ThreadPoolExecutor(1) as pool:
+        doer(world, None, True, lambda: False, pool, Memory(":memory:"))("forget everything", lambda text: None)
+    assert any(line.startswith("ask 'Forget everything") for line in world.trace)

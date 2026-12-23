@@ -88,9 +88,33 @@ def test_a_camera_that_stops_is_opened_afresh(monkeypatch):
 def test_stuck_key_ends_the_filming_and_waits_for_release(monkeypatch):
     monkeypatch.setattr(listen, "MAX_SECONDS", 0.05)
     states, before = [], iter([False])
-    assert listen.film(lambda: next(before, True) and "think" not in states, camera(), tracker(FACE),
+    assert listen.film(lambda: next(before, True) and "wait" not in states, camera(), tracker(FACE),
                        lambda state, *_: states.append(state))
-    assert states == ["go", "think"]
+    assert states == ["go", "wait"]
+
+
+def test_it_says_when_the_mouth_is_lost_and_when_it_is_back(monkeypatch):
+    monkeypatch.setattr(listen, "UNSEEN_SECONDS", 0)
+    states, bars = [], []
+    frames, _, points = listen.film(key(True, True, True, True, True, True, False), camera(), tracker(NOBODY, FACE, NOBODY, NOBODY, FACE),
+                                    lambda state, *_: states.append(state), bars.append)
+    assert states == ["lost", "go", "lost", "go"]
+    assert len(frames) == len(points) == 4 and bars == [0, 0]  # what is read is as before: all frames since the first face
+
+
+def test_one_missed_frame_says_nothing():
+    states = []
+    listen.film(key(True, True, True, True, False), camera(), tracker(FACE, NOBODY, FACE), lambda state, *_: states.append(state))
+    assert states == ["go"]
+
+
+def test_bars_follow_the_lips():
+    def mouth(gap):
+        face = np.zeros((478, 2), np.float32)
+        face[[13, 14, 78, 308]] = (.5, .5), (.5, .5 + gap), (.4, .5), (.6, .5)
+        return listen.openness(face, 1000, 500)  # twice as wide as high: 0.2 across is 200, and so is 0.4 down
+
+    assert mouth(0) == 0 and 0 < mouth(.04) < mouth(.1) < 1 and mouth(.4) == 1
 
 
 def test_a_key_already_held_starts_at_once():

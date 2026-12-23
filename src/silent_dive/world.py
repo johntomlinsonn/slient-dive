@@ -180,7 +180,7 @@ class World:
     def show(self, state: str, title: str = "", text: str = "") -> None:
         pass
 
-    def ask(self, title: str, cancelled: Callable[[], bool] = lambda: False) -> bool:
+    def ask(self, title: str, text: str = "", cancelled: Callable[[], bool] = lambda: False) -> bool:
         yes = self.said_yes and not cancelled()
         self.trace.append(f"ask {title!r} -> {'yes' if yes else 'no'}")
         self._yes_at = self._count if yes else None

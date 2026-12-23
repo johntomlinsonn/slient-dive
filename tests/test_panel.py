@@ -31,7 +31,9 @@ for line in sys.stdin:
                 "scroll": {{"x": 1, "y": 2, "dy": -300}}}}[m["state"]]
         print("ok" if all(m[k] == v for k, v in want.items()) else "gone", flush=True)
     elif m["state"] == "compose":
-        if {answer!r}:  # closed from outside, it says nothing
+        if m["text"]:  # there to be put right
+            print("typed " + m["text"], flush=True)
+        elif {answer!r}:  # closed from outside, it says nothing
             print({{"yes": "typed open my notes"}}.get({answer!r}, "no"), flush=True)
     elif m["state"] == "ring":
         print("ok" if m.get("n") == 3 or m.get("x") == 5 else "gone", flush=True)
@@ -161,6 +163,7 @@ def test_missing_permissions(panel):
 def test_a_typed_request(panel):
     assert panel("yes").compose() == "open my notes"
     assert panel("no").compose() == ""
+    assert panel("yes").compose("Put it right", "open the file") == "open the file"
     p, start = panel(""), time.monotonic()
     assert p.compose(cancelled=lambda: time.monotonic() - start > 0.1) == ""
     assert p.read(Path("/A/Notes.app"), cancelled=lambda: time.monotonic() - start > 3)["app"] == "Notes"  # it once hung here

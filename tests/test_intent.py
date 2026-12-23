@@ -64,6 +64,21 @@ def test_the_log_says_why_there_was_no_guess(capsys):
     assert "No guess: ValueError" in capsys.readouterr().out
 
 
+def test_a_model_that_cannot_be_used_says_why():
+    def signed_out(system, user):
+        raise RuntimeError("sign in first")
+
+    with pytest.raises(RuntimeError, match="sign in first"):
+        guesses(["open the pile"], [], signed_out)
+
+    def not_running(system, user):
+        raise ConnectionRefusedError(61, "Connection refused")
+
+    with pytest.raises(RuntimeError, match="cannot reach the AI"):
+        guesses(["open the pile"], [], not_running)
+    assert resolve(["go back"], True, None, signed_out) == "go back"  # a sure command needs no model
+
+
 def test_names_that_look_like_a_reading_are_found():
     apps = ["Spotify", "Google Chrome", "Mail", "Calendar"]
     assert look_alikes(["open to modify"], apps) == ["spotify"]

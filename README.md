@@ -55,7 +55,7 @@ SILENT_DIVE_BRAIN=claude SILENT_DIVE_MODEL=sonnet uv run python -m silent_dive.l
 
 `scripts/live-p2.sh` runs all of this for real as `p2`, after you type `yes`. `FEWER=1` drops the extra commands, and `--planner` uses the full AI instead.
 
-Hold **right Option** in any app, mouth a request, and let go. A box drops out of the notch and says what it is thinking and doing. While it runs, other apps do not see that key; they get it back when you quit.
+Hold **right Option** in any app, mouth a request, and let go. A box drops out of the notch and says what it is thinking and doing. While you hold the key, the bars in it move with your lips: that is how you know it sees you. It says so when it cannot. While it runs, other apps do not see that key; they get it back when you quit.
 
 It knows over 500 commands: every installed app, common websites, shortcuts, volume and brightness (`src/silent_dive/actions.py` lists them). One it is sure of runs in under a second, in the app in front, with no AI involved. So bring the app you want to control to the front first: "close this tab" closes a tab there.
 
@@ -74,6 +74,8 @@ Some apps list nothing (Spotify's window, games). There the same AI gets a pictu
 **Other ways to steer it:**
 
 - **Type instead of mouthing:** tap right Option when nothing is running, type in the box, press Return.
+- **Put a misread right:** when a request was cancelled, failed or not understood, tap right Option within two minutes. What it understood is in the box already: correct it, or type over it.
+- **See what you can say:** type "what can I say". The empty box also names two examples for the app in front.
 - **Stop:** press Esc twice within a second, or tap right Option.
 - **Watch the orange pointer:** it is the program's own and shows where the mouse is used. Most buttons and menus need no mouse, so then it stays away. For a real click your pointer is borrowed for less than a tenth of a second and put back; after a hover it is put back with the next real click.
 - **Take the mouse:** move it and it waits, then looks at the screen again before it goes on. Known commands such as "scroll down" do not wait.

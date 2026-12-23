@@ -1,3 +1,4 @@
+import re
 import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -16,13 +17,15 @@ from silent_dive.recipe import Plan, Result
 TAKE = (["frame", "frame"], [100.0, 101.0], None)
 
 
-def handle(request, do=lambda request, think: ("done", f"did {request}"), cancelled=lambda: False):
+def handle(request, do=lambda request, think: ("done", f"did {request}"), cancelled=lambda: False, read=""):
     """What it showed."""
     shown = []
 
     def decide(take, think):
         if isinstance(request, Exception):
             raise request
+        if read:
+            think("Looks like that", read)
         return request() if callable(request) else request
 
     with ThreadPoolExecutor(1) as pool:
@@ -38,12 +41,15 @@ READING = ("think", "Reading your lips", "")
 
 
 def test_it_says_what_it_does_and_does_it_at_once():
-    assert handle("go back") == [READING, ("act", "Go back", ""), ("done", "did go back")]
-    assert handle("x", do=lambda *_: ("cancelled", ""))[-1] == ("error", "Cancelled")
+    assert handle("go back") == [READING, ("act", "Go back", ""), ("done", "did go back", "Understood: “go back”")]
+    assert handle("go back", do=lambda *_: ("done", "Go back"))[-1] == ("done", "Go back", "")  # once is enough
+    assert handle("x", do=lambda *_: ("cancelled", ""))[-1][:2] == ("stop", "Cancelled")
     assert handle("x", do=broken)[-1] == ("error", "the panel broke")
-    assert handle("x", do=lambda *_: ("stopped", "stopped"))[-1] == ("error", "stopped")
-    assert handle(ValueError("I saw no words."))[-1] == ("error", "I saw no words.")
-    assert handle(None)[-1][1] == "I did not get that"
+    assert handle("x", do=lambda *_: ("stopped", "stopped"))[-1] == ("error", "stopped", "Understood: “x”")
+    assert handle(ValueError("I saw no words."))[-1] == ("error", "I saw no words.", live.AGAIN)
+    assert handle(None)[-1] == ("error", "I did not get that", live.AGAIN)
+    assert "“open the pile”" in handle(None, read="open the pile")[-1][2]
+    assert handle(KeyError("5"))[-1][1] == "Something went wrong"  # not a bare '5'
     assert ("act", "X", "Clicked") in handle("x", do=lambda r, think: think("Clicked") or ("done", ""))
 
 
@@ -74,7 +80,7 @@ def test_the_quickest_way_and_only_what_cannot_be_undone_asks(monkeypatch, notes
     asks, done = [], []
     monkeypatch.setattr(live.recipe, "plan", lambda *_, **k: steps)
     monkeypatch.setattr(live.recipe, "open_it", lambda what: done.append("steps"))
-    panel = NS(ask=lambda title, cancelled: asks.append(title) or yes, front=lambda: Path("/A/Notes.app"),
+    panel = NS(ask=lambda title, text, cancelled: asks.append(title) or yes, front=lambda: Path("/A/Notes.app"),
                press=lambda *_: done.append("key"), read=lambda *_, **k: {},
                act=lambda *_, **k: done.append("steps"))
     with ThreadPoolExecutor(1) as pool:
@@ -134,10 +140,10 @@ def test_the_planner_hears_what_was_asked_before_and_forgets_on_request(monkeypa
 def test_forgetting_everything_asks_first(notes, yes):
     notes.begin("write a page about llamas", "Notes").end("done")
     asked = []
-    panel = NS(ask=lambda why, cancelled: asked.append(why) or yes)
+    panel = NS(ask=lambda why, text, cancelled: asked.append((why, text)) or yes)
     with ThreadPoolExecutor(1) as pool:
         status, _ = live.doer(panel, None, True, lambda: False, pool, notes)("forget everything", lambda words: None)
-    assert asked == ["Forget everything I remember?"] and status == ("done" if yes else "cancelled")
+    assert asked == [("Forget everything I remember?", "Understood: “forget everything”")] and status == ("done" if yes else "cancelled")
     assert bool(notes.recent()) is not yes
 
 
@@ -181,14 +187,14 @@ def test_the_ai_is_told_what_is_in_front(monkeypatch):
     monkeypatch.setattr(live, "closest", lambda *a, **k: (["go back"], False))
     chat = lambda system, user: seen.append(user) or '["ask chatgpt hi"]'  # noqa: E731
     decide = live.decider(None, None, chat, front=lambda: eyes.front)
-    assert decide((np.zeros(2), [0.0, 1.0], None), lambda text: None) == "ask chatgpt hi"
+    assert decide((np.zeros(2), [0.0, 1.0], None), lambda *_: None) == "ask chatgpt hi"
     assert '"in_front": "Safari: ChatGPT"' in seen[0] and "recent" not in seen[0]
-    decide((np.zeros(2), [0.0, 1.0], None), lambda text: None)
+    decide((np.zeros(2), [0.0, 1.0], None), lambda *_: None)
     assert '"recent": [{"read": "ask the child hi", "taken_for": "ask chatgpt hi"}]' in seen[1]
     ended = [{"taken_for": "ask chatgpt hi", "ended": "cancelled"}]
     decide = live.decider(None, None, chat, ended=lambda: ended)
     for _ in range(2):
-        decide((np.zeros(2), [0.0, 1.0], None), lambda text: None)
+        decide((np.zeros(2), [0.0, 1.0], None), lambda *_: None)
     assert '"taken_for": "ask chatgpt hi", "ended": "cancelled"' in seen[-1]  # so it is not guessed again
 
 
@@ -206,7 +212,7 @@ def test_cancel_while_reading_frees_the_user_and_does_nothing():
         going.wait(5)
         return "go back"
 
-    assert handle(slow, do=broken, cancelled=cancelled) == [READING, ("error", "Cancelled")]
+    assert [s[:2] for s in handle(slow, do=broken, cancelled=cancelled)] == [READING[:2], ("stop", "Cancelled")]
 
 
 def test_the_reader_tells_the_user_what_it_is_thinking(monkeypatch):
@@ -220,7 +226,7 @@ def test_the_reader_tells_the_user_what_it_is_thinking(monkeypatch):
     take = (np.zeros(2), [100.0, 101.0], None)
     for sure, request in ((True, "go back"), (False, "open the file")):
         monkeypatch.setattr(live, "closest", lambda *a, **k: (["go back"], sure))
-        assert live.decider(None, None, lambda *_: '["open the file"]')(take, said.append) == request
+        assert live.decider(None, None, lambda *_: '["open the file"]')(take, lambda text, read: said.append(text)) == request
     assert len(said) == 1 and "open the pile" in said[0]
 
 
@@ -250,7 +256,7 @@ def app(monkeypatch, notes):
                 chat=lambda *_: "", missing=lambda: log.missing, held=lambda: next(log.held), presses=0, ready=lambda: None,
                 read=lambda *_, **k: {},
                 ask=lambda *a, **k: True, show=lambda state, title, text: log.shown.append((state, title)),
-                press=lambda *keys: log.pressed.append(keys), front=lambda: Path("/A/Notes.app"))
+                press=lambda *keys: log.pressed.append(keys), lips=None, front=lambda: Path("/A/Notes.app"))
 
         def __exit__(self, *_):
             log.closed.append(self.name)
@@ -260,7 +266,7 @@ def app(monkeypatch, notes):
         return NS(begin=notes.begin, command=notes.command, recent=notes.recent, recall=notes.recall,
                   similar=notes.similar, close=lambda: log.closed.append("memory"))
 
-    def film(held, camera, tracker, show):
+    def film(held, camera, tracker, show, lips):
         if not log.takes:
             raise KeyboardInterrupt
         return log.takes.pop()
@@ -373,13 +379,6 @@ def test_no_planner_refuses_what_needs_a_model(app, capsys):
     assert "No planner" in capsys.readouterr().out
 
 
-def test_no_planner_chat_raises_so_guessing_goes_on_without_a_model():
-    from silent_dive import intent
-
-    assert intent.guesses(["open the file"], ["go back"], live.NoPlanner.chat) == []
-    assert intent.resolve(["go back"], False, lambda: ["open the file"], live.NoPlanner.chat) is None
-
-
 def test_a_tap_while_the_app_is_read_cancels_before_a_known_command_runs(monkeypatch, notes):
     pressed = []
     monkeypatch.setattr(live.recipe, "installed", lambda: {"safari": Path("/Applications/Safari.app")})
@@ -447,7 +446,7 @@ def test_free_text_is_off_by_default(monkeypatch):
 def test_no_planner_shows_the_words_and_runs_only_on_yes(monkeypatch, notes, request_, kind, shown, yes):
     asks, done = [], []
     monkeypatch.setattr(live.actions, "open_it", lambda target: done.append(("open", target)))
-    panel = NS(ask=lambda title, cancelled: asks.append(title) or yes, press=lambda *a: done.append(a),
+    panel = NS(ask=lambda title, text, cancelled: asks.append(title) or yes, press=lambda *a: done.append(a),
                front=lambda: pytest.fail("no need to read the app"), read=lambda *_, **k: {})
     with ThreadPoolExecutor(1) as pool:
         do = live.doer(panel, None, True, lambda: False, pool, notes, False)
@@ -577,7 +576,45 @@ def test_names_on_the_screen_go_to_the_ai_and_a_wipe_needs_none(monkeypatch):
     monkeypatch.setattr(live, "readings", lambda *_: texts)
     decide = live.decider(None, None, lambda system, user: seen.append(user) or '["open spotify"]', names=lambda: ["Spotify", "Mail"])
     take = (np.zeros(2), [0.0, 1.0], None)
-    assert decide(take, lambda text: None) == "open spotify" and '"on_screen": ["spotify"]' in seen[0]
+    assert decide(take, lambda *_: None) == "open spotify" and '"on_screen": ["spotify"]' in seen[0]
     texts[:] = ["remove it"]
     monkeypatch.setattr(live.recipe, "wipes", lambda words: words == "remove it")
-    assert decide(take, lambda text: None) == "clear the drawing" and len(seen) == 1
+    assert decide(take, lambda *_: None) == "clear the drawing" and len(seen) == 1
+
+
+def test_every_example_in_the_box_is_a_command_that_needs_no_ai():
+    named = {say for pair in [*live.EXAMPLES.values(), live.ANYWHERE] for say in pair} | {live.FIRST}
+    named |= set(re.findall("“([^”…]+)”", actions.CAN_SAY))
+    assert len(named) > 6 and [say for say in named if not actions.find(say)] == []
+    assert live.FIRST in actions.vocabulary()  # so the lips can pick it
+    assert "close this tab" in live.such_as("Safari: Apple") and "open notes" in live.such_as("")
+
+
+@pytest.mark.parametrize("ended, back", [(("failed", "no"), "tell sam hello"), (("cancelled", ""), "tell sam hello"), (("done", "sent"), "")])
+def test_a_tap_after_a_request_that_went_wrong_brings_its_words_back(app, monkeypatch, ended, back):
+    asked = []
+    monkeypatch.setattr(live, "doer", lambda *_: lambda request, think: ended)
+
+    def run(film, one, held, eyes, typed):
+        one(TAKE)
+        typed()
+
+    monkeypatch.setattr(live, "run", run)
+    fake = sys.modules["silent_dive.panel"].Panel
+
+    def with_compose():
+        made = fake()
+        enter = type(made).__enter__
+
+        class Typing(type(made)):
+            def __enter__(self):
+                panel = enter(self)
+                panel.compose = lambda title, words, cancelled: asked.append(words) or ""
+                return panel
+
+        made.__class__ = Typing
+        return made
+
+    monkeypatch.setattr(sys.modules["silent_dive.panel"], "Panel", with_compose)
+    app()
+    assert asked == [back]
