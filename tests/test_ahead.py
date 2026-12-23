@@ -69,6 +69,7 @@ def test_it_does_not_wait_behind_an_older_question():
 
 
 class Eyes:
+    panel = None
     seen = HERE, STATE
 
 

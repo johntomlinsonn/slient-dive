@@ -220,7 +220,7 @@
     "say": "set a reminder for that day to return it",
     "check": [
      {
-      "at": "reminders[text~book].due",
+      "at": "reminders[text~return].due",
       "like": "(?i)thu|\\b15\\b|\\d[/-]\\d|december|january"
      }
     ],

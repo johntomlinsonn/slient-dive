@@ -230,7 +230,7 @@ def starter(chat: Ahead, eyes, memory):
             if not eyes.seen or actions.find(text) or memory.recall(text, eyes.seen[0].stem, eyes.seen[1]):
                 return
             here, state = eyes.seen
-            asked = recipe.first_question(text, here, state, memory, Task(memory, text, here.stem).context())
+            asked = recipe.first_question(text, here, state, memory, Task(memory, text, here.stem).context(), eyes.panel)
             if asked:
                 chat.start(*asked)
         except Exception as e:  # it only saves time

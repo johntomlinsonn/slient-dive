@@ -1872,3 +1872,49 @@ def test_without_a_general_plan_it_goes_on_as_before():
     brew.parts, brew.done = (), ""
     brew._make(broken, "x")
     assert brew.words() == ""
+
+
+class Two(Panel):
+    """Two running apps: each read is of the one asked for."""
+
+    def __init__(self, **apps):
+        super().__init__()
+        self.apps = apps
+
+    def read(self, app, cancelled=None):
+        self.log.append(("read", app.stem))
+        if app.stem not in self.apps:
+            raise RuntimeError("not running")
+        return self.apps[app.stem]
+
+
+BEHIND = in_messages(item(1, "row", "Alex Kim"), item(2, "field", "Message"))
+
+
+def test_the_app_they_mean_is_read_while_it_is_behind(work):
+    panel = Two(Notes=STATE, Messages=BEHIND | {"menus": [["File > New Message", "cmd+n"]]})
+    got, log, asked, prompts, _ = work(reply("Messages", "click 501", "type hi", "press return"), request="text alex hi", panel=panel)
+    assert got.status == "done" and len(prompts) == 1 and "Running behind it: Messages" in prompts[0] and "501 row Alex Kim" in prompts[0]
+    assert ("open", "/A/Messages.app") in log and [x for x in log if x[0] == "click"] == [("click", 1, 1)] and asked == ["Press Return?"]
+
+
+def test_a_plan_for_the_app_in_front_goes_by_a_newer_reading(work):
+    panel = Two(Notes=screen(item(4, "button", "Next")), Messages=BEHIND | {"menus": [["File > New Message", "cmd+n"]]})
+    _, log, *_ = work(reply("Notes", "click 5"), OK, request="type this message", panel=panel)
+    assert ("click", 4, 1) in log
+
+
+@pytest.mark.parametrize("request_, app", [
+    ("text alex hi", "Messages"), ("email this to sam", "Mail"), ("text alex the email", None), ("put it in my notes", None),
+    ("in photos show the last one", "Photos"), ("make it bold", None)])
+def test_which_app_they_mean(request_, app):
+    assert recipe._meant(request_, APPS["notes"]) == (app and APPS[app.lower()])
+
+
+def test_an_app_that_does_not_run_is_not_looked_at():
+    assert recipe.peek("text alex hi", APPS["notes"], Two(Notes=STATE)) is None
+
+
+def test_no_question_for_what_only_prepares_the_risky_part(work):
+    _, log, asked, *_ = work(reply("Notes", "press cmd+n", "type hi", again=True, risky=True), OK, request="write hi and then delete the old one")
+    assert log[0] == CMD_N and asked == []

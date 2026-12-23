@@ -58,7 +58,7 @@ Rules:
 - After changing a code or web page file that has a name: "press cmd+s". Never save other documents unasked. A page of their own that the browser shows is changed in its file, in the code editor.
 - A louder, quieter, brighter or darker key is one small step. For "all the way", "half" or a number use the slider, else {"steps": [], "look": true}.
 - The request was read from lips, so a word that makes no sense may be one that looks alike: p b m, t d n, f v.
-- An email or message for a person they name: their name is enough in the To field, never ask for an address: "open mailto:...", then "set 'To:' NAME", in one reply. In a message app, Return after the name only picks the person: the message needs its own Return, with the cursor in it.
+- An email or message for a person they name: their name is enough in the To field, never ask for an address: "open mailto:...", then "set 'To:' NAME", in one reply. In a message app, Return after the name only picks the person: the message needs its own Return, with the cursor in it. To text somebody whose conversation is not open: "open sms:&body=WORDS", "set 'To:' NAME", "press return", "press return".
 - A request with several parts: keep all outstanding parts in "left": ["..."] across rounds, including waits. Check each outcome before dropping it. Only say done when the whole original request is satisfied. Never say a question or a promise to wait, use ask or wait.
 - Nothing listed or known for it? Then reply {"want": "...", "app": "...", "steps": [], "look": true}.
 Examples:
@@ -563,12 +563,13 @@ def question(request: str, here: Path, state: dict | None, before: str = "", siz
     return _prompt(front, state, "\n".join(filter(None, hints)), request)
 
 
-def first_question(request: str, here: Path, state: dict | None, memory, context: str) -> tuple[str, str] | None:
+def first_question(request: str, here: Path, state: dict | None, memory, context: str, panel=None) -> tuple[str, str] | None:
     """What the first round is going to ask for this request, if it asks without a picture: ahead.py starts on it early."""
     if (_blind(state) or not state or here.stem.lower() in _look_first or _needs_eyes(request, here.stem, state)
             or WIPE.fullmatch(request) or wipes(request) or needs_graph(request) or PARTS.search(request)):
         return None
-    return question(request, here, state, "\n".join(filter(None, [*_worked(memory, request, here.stem), context])))
+    return question(request, here, state, "\n".join(filter(None, [
+        *_worked(memory, request, here.stem), context, panel and _behind(peek(request, here, panel), request)])))
 
 
 def _worked(memory, request: str, front: str) -> list[str]:
@@ -576,9 +577,9 @@ def _worked(memory, request: str, front: str) -> list[str]:
 
 
 def plan(request: str, here: Path, state: dict | None, chat: Callable[..., str], before: str = "",
-         picture: bytes | None = None) -> Plan:
+         picture: bytes | None = None, other: tuple[Path, dict] | None = None) -> Plan:
     """One round, with the app here in front. chat(system, user) -> reply. before: what happened in the rounds so far.
-    picture: of the app's window; only then may the steps point at places in it."""
+    picture: of the app's window; only then may the steps point at places in it. other: from peek."""
     apps, front = installed(), here.stem
     email = front.lower() in EMAIL
     size = _size(picture) if picture else None
@@ -602,7 +603,9 @@ def plan(request: str, here: Path, state: dict | None, chat: Callable[..., str],
                 return Plan(here, look=True, left=left, refused="ask or wait must be alone in the current app")
         steps, raws = (), [str(s) for s in found["steps"]]
         flags = {"risky": bool(found.get("risky")), "left": left, "last": found.get("last") is True}
-        if app and app != here and raws and not any(raw.startswith(("open ", "say ", "settings ")) for raw in raws):
+        if other and app == other[0]:
+            state, size = other[1], None
+        elif app and app != here and raws and not any(raw.startswith(("open ", "say ", "settings ")) for raw in raws):
             return Plan(app, again=bool(found.get("again")), then=tuple(raws), **flags)  # checked once its menus are read
         for n, raw in enumerate(raws):
             # A page of their own is looked up by name, so only once it is saved: before that an older one is found. And a
@@ -625,7 +628,7 @@ def plan(request: str, here: Path, state: dict | None, chat: Callable[..., str],
         if all(kind in ("click", "drag", "draw") or kind == "press" and (len(what) == 1 or what == "escape") for kind, what in steps):
             row = len(steps)  # a tool and what is done with it
         later = next((n for n, (kind, _) in enumerate(steps) if n >= max(row, 1) and kind in POINTS
-                      or n and steps[n - 1][0] in ("hover", "right")), None) or _after_row(steps, state, here)
+                      or n and steps[n - 1][0] in ("hover", "right")), None) or _after_row(steps, state, app or here)
         if later:  # the screen will have changed by then
             return Plan(app, steps[:later], again=True, risky=bool(found.get("risky")), left=left)
         if email and app == here and len(steps) > 1 and (
@@ -735,6 +738,9 @@ def doubt(now: Plan, state: dict | None, request: str, pointed: dict | None = No
 def _only_prepares(step: tuple[str, str], state: dict | None) -> bool:
     """It fills in or picks something, which sends, deletes and pays nothing."""
     kind, what = step
+    if kind in ("menu", "press") and any(  # a new note or reminder, still empty
+            path.split(" > ")[-1].startswith("New ") and (path == what or keys == what) for path, keys in (state or {"menus": []})["menus"]):
+        return True
     if kind in ("click", "set"):
         return _item(state, what.partition(" ")[0])["role"] in ("field", "area", *(("row", "cell") if kind == "click" else ()))
     return kind == "type" and "\n" not in what or kind == "press" and what in IN_PLACE - {"delete", "cmd+x"}
@@ -1019,6 +1025,39 @@ def _arrows(steps) -> bool:
     return len(steps) >= 4 and all(kind == "press" and what in ARROWS for kind, what in steps)
 
 
+# What they say when they mean an app without naming it.
+MEANT = ((r"text|texts|message|messages", "messages"), (r"remind|reminders?", "reminders"), (r"e-?mails?|mail|inbox", "mail"),
+         (r"notes?", "notes"), (r"folders?|files?|downloads|documents|desktop", "finder"))
+BEHIND = 500  # added to the numbers of an app that is not in front, so that no number means two things
+
+
+def _meant(request: str, here: Path) -> Path | None:
+    """The one other app a request is clearly about. None when it is the one in front, or there are several."""
+    apps, words = installed(), request.lower()
+    named = {path for name, path in apps.items() if len(name) > 3 and re.search(rf"\b{re.escape(name)}\b", words)}
+    found = named or {apps[name] for pattern, name in MEANT if name in apps and re.search(rf"\b({pattern})\b", words)}
+    return next(iter(found)) if len(found) == 1 and here not in found else None
+
+
+def peek(request: str, here: Path, panel, cancelled=lambda: False) -> tuple[Path, dict] | None:
+    """The app they mean and what its window shows, read while it is still behind: that saves the round that only opens it."""
+    app = _meant(request, here)
+    if not app:
+        return None
+    try:
+        state = panel.read(app, cancelled=cancelled)
+    except RuntimeError:  # it is not running
+        return None
+    if not state or not state["menus"] or not state["items"]:
+        return None
+    return app, state | {"items": [i | {"n": i["n"] + BEHIND} for i in state["items"]]}
+
+
+def _behind(other: tuple[Path, dict] | None, request: str) -> str:
+    return other and (f'Running behind it: {other[0].stem}. When it is the one to use, name it in "app" and give its steps now, by the '
+                      f"numbers here:\n{describe(other[1], request)}")
+
+
 def look_at(panel, cancelled=lambda: False) -> tuple[Path, dict | None]:
     """The app in front and its state."""
     here = panel.front()
@@ -1127,6 +1166,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
     kept["made"] = made
     waiting = None  # a plan whose last steps are for what shows now
     brew = None  # the general plan, on its way
+    other = ready = None  # the app behind that they may mean, and a plan made for it before it was opened
     elsewhere = False  # it was told to look for the answer in other apps too
 
     def done(said="", keep=True):
@@ -1177,7 +1217,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             ahead = seen = b""
             continue
         turn += 1
-        now, picture, asked_at = None, None, time.time()
+        now, ready, picture, asked_at = ready, None, None, time.time()
         if waiting:
             now, state = _found(waiting, here, state, panel, cancelled)
             if not now:
@@ -1229,10 +1269,11 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 brew = Brew(chat, request, front, task.context())
             if brew and brew.parts and not graph:
                 checked = checked or len(brew.parts) == 1
+            other = peek(request, here, panel, cancelled) if turn == 1 and not building and not only else None
             before = _worked(memory, request, front)
             if brew and turn > 1 and not graph:
                 before.append(brew.words())
-            before += [task.context(), carried]
+            before += [task.context(), carried, _behind(other, request)]
             if turn > 1:
                 before.append(f"Elapsed: {time.monotonic() - started:.1f} seconds. Local clock: {strftime('%H:%M:%S')}.")
             if wait_notice:
@@ -1277,7 +1318,15 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 before.append('This has more than one part. Do the first now and put the others in "left"; what one app does together, do now. Leave "left" out once nothing is left.')
             elif review or not did and PARTS.search(request):
                 before.append("If this involves multiple dependent goals, first return a graph instead of steps. " + BUILD)
-            now = plan(request, here, state, chat, "\n".join(filter(None, before)), picture)
+            now = plan(request, here, state, chat, "\n".join(filter(None, before)), picture, other)
+            if other and (now.app or here) == here:  # the panel takes only the numbers of its last reading, which was of the other app
+                fresh = panel.read(here, cancelled=cancelled) or None
+                steps = tuple(_still(step, state, fresh) for step in now.steps)
+                state = fresh
+                if not all(steps) or not (fresh and fresh["items"]) and any(kind in ("click", "double", "set") for kind, _ in steps):
+                    log.append("the screen changed meanwhile, so nothing is done yet: look again")
+                    continue
+                now = replace(now, steps=steps)
             if review and now.progress:
                 reviews = [*reviews[-2:], now.progress]
                 think(now.progress[:140])
@@ -1409,6 +1458,13 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             state = panel.read(here, cancelled=cancelled) or None
             log.append(f"opened {front}")
             task.note(log[-1])
+            if other and other[0] == here and now.steps:
+                steps = tuple(_still(step, other[1], state) for step in now.steps)
+                waiting = None  # it comes after these steps
+                if all(steps) and state and state["items"]:
+                    ready = replace(now, steps=steps)
+                    eyes, seen, ahead = False, b"", b""
+                    continue
             if not did and not waiting and not pending and not graph and state and (m := OPENS.fullmatch(request)) and get_close_matches(
                     m[1].lower(), (front.lower(), front.lower().split()[-1]), 1, 0.7):  # that was all they asked for
                 return done(f"Opened {front}", keep=False)
@@ -1561,6 +1617,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
         said = {w.lower() for w in FINAL.findall(request)} if request in approved else set()
         why = [w for w in doubt(now, state, request, pointed) if w not in approved
                and not said & {f.lower() for f in FINAL.findall(w)} and not (w == "Press Return" and said)]
+        if why == [request] and (now.again or now.then) and sent is None and all(_only_prepares(step, state) for step in now.steps):
+            why = []  # the risky part comes later, and is asked then
         blind_pick = _in_menu([step for _, steps in rounds for step in steps], now.steps)
         if blind_pick:  # no earlier yes covers it, and a yes to it covers nothing else
             why = [w for w in why if w != "Press Return"] + ["press Return in that menu"]
