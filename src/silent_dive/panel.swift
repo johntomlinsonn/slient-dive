@@ -13,6 +13,8 @@
 // (x, y, x2, y2), "stroke" (path: x y x y ..., one line of a pen) and "scroll" (x, y, dy) answer "ok", "away" or "gone" (the window moved or closed, or something covers the
 // point). The mouse is only used for what Accessibility cannot press, open or give the keyboard. Then a pointer of our own
 // glides there, and the user's goes back to its place, after "hover" only with the next of these.
+// {"state": "settle", "app", "seconds", "n"} answers "ok" once the last step shows in the app and it has come to rest, after that many
+// seconds at most. "n": 1 also waits until the keyboard is in a text.
 // {"state": "compose"} asks for a typed request, with "text" there already: "typed WORDS", or "no" after Esc. {"state": "ring", "app", "text", "seconds"
 // and "n" or "x" and "y"} draws a circle there that clicks go through.
 // {"state": "draw", "shapes", "text": app or ""} draws over the screen, over the last shot of that app or in a square in the
@@ -1291,7 +1293,43 @@ func missing() -> String {
     return "[" + out.map { "\"\($0)\"" }.joined(separator: ",") + "]"
 }
 
+/// What changes first when an app has taken a step: where the keyboard is, and which window is in front.
+struct Feel: Equatable {
+    var focus, window: AXUIElement?
+    var title = "", windows = 0, parts = 0, writing = false
+
+    init(_ path: String) {
+        guard let pid = running(path)?.processIdentifier else { return }
+        let app = AXUIElementCreateApplication(pid)
+        focus = elementAttribute(app, "AXFocusedUIElement")
+        window = elementAttribute(app, "AXFocusedWindow")
+        windows = (attribute(app, "AXWindows") as? [AXUIElement])?.count ?? 0
+        if let window {
+            title = attribute(window, "AXTitle") as? String ?? ""
+            parts = (attribute(window, "AXChildren") as? [AXUIElement])?.count ?? 0
+        }
+        writing = focus.map { ["AXTextField", "AXTextArea", "AXComboBox"].contains(attribute($0, "AXRole") as? String ?? "") } ?? false
+    }
+}
+var before: Feel?  // the last step. Only used on the ax queue
+
+/// An app that shows no change gets all the time: it may be slow, or say nothing about it.
+func settle(_ path: String, _ most: Double, writing: Bool) -> String {
+    let end = now() + most
+    var last: Feel?, same = 0
+    while now() < end {
+        let here = Feel(path)
+        same = here == last ? same + 1 : 0
+        if same >= 2, here != before, here.writing || !writing { break }
+        last = here
+        usleep(15_000)
+    }
+    return "ok"
+}
+
 func operate(_ message: Message, in path: String) -> String {
+    if message.state == "settle" { return settle(path, min(message.seconds ?? 0, 5), writing: message.n == 1) }
+    if ["menu", "click", "set"].contains(message.state) { before = Feel(path) }
     if message.state == "shot" { return shot(path) }
     if message.state == "ring" { return circled(message, in: path) }
     if ["under", "at", "right", "hover", "drag", "stroke", "scroll"].contains(message.state) { return point(message, in: path) }
@@ -1343,10 +1381,13 @@ func show(_ message: Message) {
         }
     }
     if let app = message.app {
-        if ["read", "menu", "click", "set", "shot", "under", "at", "right", "hover", "drag", "stroke", "scroll", "ring"].contains(message.state) {
+        if ["read", "menu", "click", "set", "shot", "under", "at", "right", "hover", "drag", "stroke", "scroll", "ring", "settle"].contains(message.state) {
             return axQueue.async { say(operate(message, in: app)) }
         }
-        return act(message, in: app)
+        return axQueue.async {  // never sync: a click waits there for the main thread
+            before = Feel(app)
+            DispatchQueue.main.async { act(message, in: app) }
+        }
     }
     if message.state == "type" {
         return DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { type(message.text ?? "") }

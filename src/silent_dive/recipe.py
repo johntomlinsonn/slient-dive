@@ -46,7 +46,7 @@ Rules:
 - Shortcuts that no menu lists: Mac: ctrl+up all windows, ctrl+left and ctrl+right other space, cmd+` next window, shift+cmd+3 screenshot, shift+cmd+4 part of the screen, shift+cmd+5 record the screen. Finder: return renames the selected file, a new name (also of a new folder) ends with return, space previews it, shift+cmd+. hidden files, cmd+delete to the trash. A web video: space play, f full screen, c captions, m mute, j and l back and ahead 10 seconds, shift+n next. Browser: cmd+l address, option+cmd+i developer tools. A search or a form ends with "press return".
 - "Text", "tell", "reply" and "send" mean: write it and send it, with return or the app's own Send. "Write" and "draft" do not send.
 - To search inside an app: its own search shortcut or menu, then type the words. All in one go, no "again" needed.
-- "this" is what is open or selected now. Type exactly what they dictate, into what is open.
+- "this" is what is open or selected now. Type exactly what they dictate, into what is open. To send or email a text of theirs, put all of it in, word for word, its title too.
 - "it", "that", "the page" may be from the earlier requests listed: go on from what is open or was made, do not start again. Questions about those requests are answered from that list.
 - "Too", "another", "also": what was typed last is already there, so first make a new item, or a new line at the end of the text.
 - For a correction change only what they say, and take back what was wrongly done if it is still there (remove that text, switch it back). If a wrong message was sent already, send the right one too.
@@ -171,6 +171,10 @@ OPENING = 0.6  # the most to wait for a window that is still opening; a video ne
 STEADY = 1.5  # the most to wait for a window to stop moving after a step
 APP = 1  # for a settings page or a draft, whose app may be in front already
 SETTLE = 0.35  # an app needs a moment to put the cursor in the new note or search field
+QUEUED = 0.1  # for a key after which the next one goes to the same place: an app takes keys in order
+IN_PLACE = {"cmd+a", "cmd+up", "cmd+down", "cmd+c", "cmd+x", "delete", "tab", *("up", "down", "left", "right")}
+# Return right after typing: elsewhere it may have to wait for the contact, file or channel it is to pick.
+RETURNS_AT_ONCE = BROWSERS | {"finder", "notes", "reminders", "textedit"}
 CARRIED = 3000  # characters
 TEXT = 6000  # characters of the open document it gets; as in panel.swift
 MENUS, ITEMS = 300, 140  # what a prompt may carry; more makes it slow
@@ -824,6 +828,49 @@ def _page_open(panel, old: dict | None, target: str, cancelled) -> tuple[Path, d
         time.sleep(0.15)
 
 
+def _pause(panel, app: Path, step: tuple[str, str], after: tuple[str, str], cancelled) -> None:
+    """Between two steps. The panel says when the first one shows; an app that shows nothing gets SETTLE, as before."""
+    kind, what = step
+    if SETTLE > 0.35:  # "deliberate": they want to follow it
+        time.sleep(SETTLE)
+    elif after == step and kind == "press":  # the same key, over and over
+        time.sleep(0.05)
+    elif kind == "press" and what in IN_PLACE or (
+            kind == "type" and after == ("press", "return") and app.stem.lower() in RETURNS_AT_ONCE):
+        time.sleep(min(QUEUED, SETTLE))
+    elif after[0] == "type" and kind in ("press", "menu", "click"):
+        panel.settle(app, SETTLE, writing=True, cancelled=cancelled)
+    else:
+        time.sleep(SETTLE)
+
+
+NAMES = re.compile(r"\s*(?:please )?(?:click|press|tap|hit|push|choose|select)(?: on)? (?:the )?(.+?)[.!]?\s*", re.I)
+A_KIND = re.compile(r" (button|link|tab|option|menu item)$", re.I)
+WIPES_OUT = re.compile(r"\b(clear|empty|reset|revert|discard|close all)\b", re.I)
+
+
+def direct(request: str, here: Path, state: dict | None) -> Plan | None:
+    """The one button, link, tab or menu item they call by its full name: that needs no model. None when nothing or more
+    than one thing has that name, or when it might be hard to take back."""
+    if not state or needs_yes(request) or FINAL.search(request) or WIPES_OUT.search(request) or PARTS.search(request):
+        return None
+    plain = lambda text: " ".join(re.sub(r"[^\w%+&' ]", " ", text.casefold()).split())  # noqa: E731
+    asked = NAMES.fullmatch(request)
+    name = asked[1] if asked else request
+    for words in dict.fromkeys((plain(name), plain(A_KIND.sub("", name)))):
+        if not words or not asked and len(words.split()) < 2:  # one word alone is too easily misread
+            continue
+        found = [("click", str(i["n"])) for i in state["items"] if plain(i["name"]) == words] if asked else []
+        menus = [("menu", path) for path, _ in state["menus"] if plain(path.split(" > ")[-1]) == words]
+        if len(found) + len(menus) == 1:
+            kind, what = (found or menus)[0]
+            if kind == "menu" or _item(state, what)["role"] in ("button", "link", "tab", "menuitem"):
+                return Plan(here, ((kind, what),))
+        if found or menus:
+            return None
+    return None
+
+
 def _arrows(steps) -> bool:
     """Moves in a game."""
     return len(steps) >= 4 and all(kind == "press" and what in ARROWS for kind, what in steps)
@@ -977,6 +1024,10 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 now = Plan(here, tuple(_step(s, state) for s in old))
             except (ValueError, KeyError, IndexError):  # the app has changed since
                 pass
+        exact = False  # they named it, so pressing it is all they want
+        if not now and turn == 1 and not building and task.relation not in ("repeat", "correction"):
+            now = direct(request, here, state)
+            exact = bool(now)
         if not now:
             if eyes:
                 try:
@@ -1411,9 +1462,11 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 made.append(step[1])
             elif step[0] == "set" and saving and FILE.fullmatch(name := step[1].partition(" ")[2]):
                 made.append(name)
-            if sent is None or n < len(now.steps) and now.steps[n][0] not in ("at", "drag", "stroke"):  # else it is watched until it stops
-                again = n < len(now.steps) and step[0] == "press" and now.steps[n] == step  # the same key, over and over
-                time.sleep(0.05 if again or _arrows(now.steps) else SETTLE)
+            if n < len(now.steps) and (sent is None or now.steps[n][0] not in ("at", "drag", "stroke")):  # else it is watched until it stops
+                if _arrows(now.steps):
+                    time.sleep(0.05)
+                else:
+                    _pause(panel, here, step, now.steps[n], cancelled)
         if cancelled():
             break
         if log[-1].endswith("try another way"):
@@ -1468,7 +1521,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
         typed = any(kind == "type" for kind, _ in now.steps)
         # Reading only decides whether it is done; typing and the app's own menu items count as done whatever it shows.
         # Not every app lists its page of text (Word does not), and trying again would type it twice.
-        went = _only_went(now.steps, state, request)
+        went = not exact and _only_went(now.steps, state, request)
         finished = not (now.again or pending or check or went or verify)
         if finished and not checked:
             finished, checked = False, True
@@ -1477,6 +1530,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             log.append("so far something was only selected or opened: go on, or say it is done")
         if finished and (typed or changed or state and _listed(now.steps, state)):
             return done()
+        if sent is None:  # only now does anybody look at what the last step did
+            time.sleep(0.05 if _arrows(now.steps) else SETTLE)
         if (there := panel.front()).stem and there != here:  # a step opened another app
             here, front, state, ahead = there, there.stem, None, b""
             kept["app"] = front

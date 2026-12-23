@@ -236,6 +236,9 @@ class Panel:
     def click(self, app, n, count=1, cancelled=None):
         self.log.append(("click", n, count))
 
+    def settle(self, app, seconds, writing=False, cancelled=None):
+        recipe.time.sleep(seconds)  # as an app that shows nothing
+
 
 class Memory:
     """Stands in for memory.Memory: replays what `known` holds for a request."""
@@ -1568,3 +1571,68 @@ def test_task_graph_retry_can_switch_branches_and_clears_correction_after_recove
     assert g.current == 4 and "Check 4 failed" in g.correction
     assert g.check({"check": "pass", "node": 4, "evidence": "Fallback verified"})
     assert g.correction == "" and g.last_evidence == "Fallback verified"
+
+
+NAMED_ONES = screen(item(1, "button", "Export"), item(2, "tab", "Billing"), item(3, "button", "Delete"), item(4, "row", "Pelican"),
+                    item(5, "button", "Edit"), item(6, "button", "Edit"), item(7, "checkbox", "Remember me"), item(8, "button", "Next…"),
+                    menus=(("View > Zoom In", "cmd++"), ("File > New Folder", ""), ("File > Close All", ""), ("Edit > Undo", "cmd+z"),
+                           ("File > Export", "")))
+
+
+@pytest.mark.parametrize("request_, step", [
+    ("click the billing tab", ("click", "2")), ("Press Billing.", ("click", "2")), ("click next", ("click", "8")),
+    ("zoom in", ("menu", "View > Zoom In")), ("choose new folder", ("menu", "File > New Folder")),
+    ("click export", None),  # a button and a menu item
+    ("click edit", None),  # two of them
+    ("press delete", None), ("close all", None),  # hard to take back: with the model, and a question
+    ("click pelican", None), ("click remember me", None),  # a row may want opening, and a box may be ticked already
+    ("undo", None),  # one word alone may be a misreading
+    ("click billing and send it", None), ("press return", None), ("how do i zoom in", None), ("click", None),
+])
+def test_what_is_called_by_its_full_name_needs_no_model(request_, step):
+    got = recipe.direct(request_, APPS["notes"], NAMED_ONES)
+    assert got == (step and Plan(APPS["notes"], (step,)))
+    assert recipe.direct(request_, APPS["notes"], None) is None
+
+
+def test_a_named_tab_is_pressed_without_the_model_and_that_is_all(work):
+    got, log, _, prompts, _ = work(request="click the billing tab", state=NAMED_ONES, screens=[screen(title="Billing")])
+    assert got.status == "done" and log == [("click", 2, 1)] and prompts == []
+
+
+def test_a_named_button_that_shows_nothing_is_looked_into(work):
+    got, log, _, prompts, _ = work(OK, request="press billing", state=NAMED_ONES, screens=[NAMED_ONES])
+    assert got.status == "done" and log == [("click", 2, 1)] and "try another way" in prompts[0]
+
+
+@pytest.mark.parametrize("steps, waits", [
+    (["press cmd+n", "type hi"], ["settle"]),  # nobody looks after the last one
+    (["press cmd+a", "type hi"], [0.1]),
+    (["press down", "press down"], [0.05, 0.35]),  # no menu lists them, so the screen is looked at
+    (["type taxes", "press return"], [0.1]),
+    (["set 2 hi", "click 5"], [0.35, 0.35]),  # the click has to show something
+])
+def test_it_waits_only_as_long_as_a_step_needs(work, monkeypatch, steps, waits):
+    slept = []
+    monkeypatch.setattr(recipe, "SETTLE", 0.35)
+    monkeypatch.setattr(recipe.time, "sleep", slept.append)
+    monkeypatch.setattr(Panel, "settle", lambda self, app, seconds, writing=False, cancelled=None: slept.append("settle"))
+    got, *_ = work(reply("Notes", *steps), screens=[screen(title="new")])
+    assert got.status == "done" and slept == waits
+
+
+def test_deliberate_speed_still_waits_after_each_step(work, monkeypatch):
+    slept = []
+    monkeypatch.setattr(recipe, "SETTLE", 0.6)
+    monkeypatch.setattr(recipe.time, "sleep", slept.append)
+    work(reply("Notes", "press cmd+n", "type hi"))
+    assert slept == [0.6]
+
+
+def test_return_waits_for_the_contact_it_is_to_pick(monkeypatch):
+    slept = []
+    monkeypatch.setattr(recipe, "SETTLE", 0.35)
+    monkeypatch.setattr(recipe.time, "sleep", slept.append)
+    for app in ("Mail", "Notes"):
+        recipe._pause(None, APPS[app.lower()], ("type", "Sam"), ("press", "return"), None)
+    assert slept == [0.35, 0.1]
