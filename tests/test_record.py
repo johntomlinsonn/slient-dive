@@ -10,6 +10,7 @@ import pytest
 
 from silent_dive import browse, record
 from silent_dive.clip import list_clips
+from silent_dive.requests import REQUESTS
 from silent_dive.phrases import CLASSIFIER, COMMANDS, IDLE_CLIPS, OFF_LIST, fold_of
 
 RATE = record.RATE
@@ -186,3 +187,67 @@ def test_browse_list_and_delete(recorder, monkeypatch, capsys):
     monkeypatch.setattr("builtins.input", lambda _: "y")
     browse.main(["delete-session", "p1", "s1"], tmp_path)
     assert not (tmp_path / "p1" / "s1").exists()
+
+
+def fake_clip_of(queue_item, session="s1"):
+    class Fake:
+        meta = dict(zip(("kind", "mode", "phrase", "take"), queue_item)) | {"session": session}
+    return Fake()
+
+
+def test_all_never_queues_requests():
+    assert not {q[0] for q in record.build_queue("all")} & {"request"}
+    assert not {q[2] for q in record.build_queue("all")} & set(REQUESTS)
+    assert not {q[2] for q in record.build_queue("all", None)} & set(REQUESTS)
+
+
+def test_request_queue_is_100_mouthed_takes_one_each_in_a_fixed_order():
+    queue = record.build_queue("request")
+    assert len(queue) == len(REQUESTS) == 100
+    assert sorted(q[2] for q in queue) == sorted(REQUESTS) and len({q[2] for q in queue}) == 100
+    assert {(k, m, t) for k, m, _, t in queue} == {("request", "mouthed", 1)}
+    assert queue == record.build_queue("request") == record.build_queue("request", None)
+
+
+def test_request_halves_are_the_whole_list_without_overlap():
+    one, two = record.build_queue("request", 1), record.build_queue("request", 2)
+    assert len(one) == len(two) == 50
+    assert not {q[2] for q in one} & {q[2] for q in two}
+    assert sorted(q[2] for q in one + two) == sorted(REQUESTS)
+
+
+@pytest.mark.parametrize("kind", ["command", "offlist", "idle", "classifier", "all"])
+@pytest.mark.parametrize("part", ["1", "2"])
+def test_part_with_another_kind_is_rejected(kind, part):
+    with pytest.raises(SystemExit):
+        record.main(["--participant", "p1", "--kind", kind, "--part", part])
+
+
+def test_part_without_kind_is_rejected():
+    with pytest.raises(SystemExit):
+        record.main(["--participant", "p1", "--part", "1"])
+
+
+def test_resumed_request_sitting_continues_where_it_stopped():
+    queue = record.build_queue("request", 1)
+    saved = [fake_clip_of(q, "s1") for q in queue[:7]]
+    left = record.pending(queue, saved, "s2")  # a new session name still resumes: requests are not per session
+    assert left == queue[7:] and len(left) == 43
+    assert record.pending(queue, saved, "s1") == queue[7:]
+    assert record.pending(queue, [], "s1") == queue
+
+
+def test_no_tuning_in_a_request_sitting(recorder, monkeypatch):
+    def fail(*a, **k):
+        raise AssertionError("tune started a subprocess")
+
+    monkeypatch.setattr(record.subprocess, "Popen", fail)
+    recorder.no_tuning = True
+    assert recorder.state()["can_tune"] is False
+    out = recorder.act("tune", 0)
+    assert "Tuning is off" in out["message"] and not out["tuning"] and recorder.tuning is None
+    assert not recorder.log.exists()
+
+
+def test_tuning_is_on_by_default(recorder):
+    assert record.Recorder.no_tuning is False and recorder.state()["can_tune"] is True

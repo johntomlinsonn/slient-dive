@@ -93,8 +93,13 @@ def train(model: Chaplin, start: dict, clips: list[Clip], seed: int = 0) -> dict
     return {n: p.detach().cpu().clone() for n, p in model.model.named_parameters() if p.requires_grad}
 
 
-def usable(clips: list[Clip], modes: tuple[str, ...], kinds=("command", "sample", "classifier", "live")) -> list[Clip]:
-    return [c for c in clips if c.meta["kind"] in kinds and c.meta["mode"] in modes]
+TRAINED_KINDS = ("command", "sample", "classifier", "live")  # never "request", and "trainreq" only where asked for
+
+
+def usable(clips: list[Clip], modes: tuple[str, ...], kinds=TRAINED_KINDS, repeat: dict[str, int] | None = None) -> list[Clip]:
+    """The clips to train on. repeat: kind -> how many times each of its clips is listed (once if not given)."""
+    return [c for c in clips if c.meta["kind"] in kinds and c.meta["mode"] in modes
+            for _ in range((repeat or {}).get(c.meta["kind"], 1))]
 
 
 _reader = None
@@ -110,13 +115,21 @@ def read_clips(weights: Path, clips: list[Clip], commands: list[str]) -> dict:
     return {c.id: record(_reader, c, commands) for c in clips}
 
 
-def cross_validate(name: str, model: Chaplin, start: dict, clips: list[Clip], modes: tuple[str, ...], readers) -> dict:
-    """One record per clip, always from a model that never trained on that clip's phrase."""
+def cross_validate(name: str, model: Chaplin, start: dict, clips: list[Clip], modes: tuple[str, ...], readers,
+                   split=None, folder: Path | None = None) -> dict:
+    """One record per clip, always from a model that never trained on that clip's phrase.
+
+    split(fold) -> (clips to train on, clips to read) replaces the usual folds; together its folds must read all of `clips`.
+    folder: where the readings go instead of READINGS.
+    """
     commands, jobs, records = commands_for(clips), [], {}
     with tempfile.TemporaryDirectory() as tmp:
         for fold in range(5):
-            test = [c for c in clips if phrase_fold(c.meta["phrase"]) == fold]
-            fit = usable([c for c in clips if phrase_fold(c.meta["phrase"]) != fold], modes)
+            if split:
+                fit, test = split(fold)
+            else:
+                test = [c for c in clips if phrase_fold(c.meta["phrase"]) == fold]
+                fit = usable([c for c in clips if phrase_fold(c.meta["phrase"]) != fold], modes)
             assert not {c.meta["phrase"] for c in test} & {c.meta["phrase"] for c in fit}
             t, weights = time.time(), Path(tmp) / f"{fold}.pth"
             torch.save(train(model, start, fit), weights)
@@ -125,8 +138,9 @@ def cross_validate(name: str, model: Chaplin, start: dict, clips: list[Clip], mo
         for job in jobs:
             records |= job.result()
     assert records.keys() == {c.id for c in clips}
-    READINGS.mkdir(parents=True, exist_ok=True)
-    (READINGS / f"{name}.json").write_text(json.dumps({"clips": records}))
+    folder = folder or READINGS
+    folder.mkdir(parents=True, exist_ok=True)
+    (folder / f"{name}.json").write_text(json.dumps({"clips": records}))
     return records
 
 
@@ -157,7 +171,7 @@ def main() -> None:
     out = RUNS / f"tuned-{a.participant}.json"
 
     clips = [c for c in list_clips(a.root, participant=a.participant)
-             if c.meta["kind"] != "demo"]
+             if c.meta["kind"] not in ("demo", "request", "trainreq")]  # not read here either: see tune_requests.py
     variants = {"aloud": ("aloud",), "aloud+mouthed": ("aloud", "mouthed")}
     if not usable(clips, ("mouthed",)):
         del variants["aloud+mouthed"]

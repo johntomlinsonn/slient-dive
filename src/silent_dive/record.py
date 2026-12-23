@@ -22,19 +22,27 @@ import numpy as np
 from . import RECORDINGS, RUNS
 from .clip import NAME, list_clips, save_clip
 from .phrases import CLASSIFIER, FOLDS, IDLE_CLIPS, OFF_LIST
+from .requests import REQUESTS
 from .serve import LocalHandler, decode
 from .track import track_all
+from .train_requests import TRAIN_REQUESTS
 
 SEED = 0
 MARGIN_DB = 12.0
 CLASSIFIER_TAKES = 5
 RATE = 48000
+PHRASES = {"request": REQUESTS, "trainreq": TRAIN_REQUESTS}  # longer requests, to test on and to tune on: never part of "all"
+PARTS = {"request": 2, "trainreq": 3}  # sittings of 50
 ACTIONS = ("noise", "take", "skip", "redo", "tune")
 
 
-def build_queue(kind: str = "all") -> list[tuple[str, str, str, int]]:
-    """(kind, mode, phrase, take) in recording order. Same order on every run."""
+def build_queue(kind: str = "all", part: int | None = None) -> list[tuple[str, str, str, int]]:
+    """(kind, mode, phrase, take) in recording order. Same order on every run. part: that sitting of the requests."""
     rng = random.Random(SEED)
+    if kind in PHRASES:
+        queue = [(kind, "mouthed", p, 1) for p in rng.sample(PHRASES[kind], len(PHRASES[kind]))]
+        size = -(-len(queue) // PARTS[kind])
+        return queue[(part - 1) * size : part * size] if part else queue
     queue = []
     # One phrase from each fold in turn, so look-alikes (same fold) are never next to each other.
     folds = [rng.sample(f, len(f)) for f in FOLDS]
@@ -95,6 +103,8 @@ def sound(media: bytes) -> np.ndarray:
 class Recorder:
     """One sitting. The page shows whatever state() says, and every action answers with the new state."""
 
+    no_tuning = False  # request sittings: tuning would replace the models the baseline measures
+
     def __init__(self, queue, participant: str, session: str, root=RECORDINGS):
         self.queue, self.participant, self.session, self.root = queue, participant, session, root
         self.at, self.done, self.last = 0, set(), None  # last: (index, clip) of the last take, for redo
@@ -110,6 +120,7 @@ class Recorder:
         return {
             "at": self.at, "total": len(self.queue), "left": len(self.queue) - len(self.done), "kind": kind, "mode": mode,
             "phrase": phrase, "take": take, "redo": self.last is not None, "ready": self.noise_db is not None,
+            "can_tune": not self.no_tuning,
             "message": message, "tuning": self.is_tuning, "tuned": self.tuning is not None and self.tuning.poll() == 0,
             "log": self.log.read_text(errors="replace")[-3000:] if self.tuning else "",
         }
@@ -171,6 +182,8 @@ class Recorder:
         return "Previous take deleted. Record it again."
 
     def tune(self, _) -> str:
+        if self.no_tuning:
+            raise ValueError("Tuning is off in a request sitting: it would replace the models the baseline measures.")
         self.log.parent.mkdir(parents=True, exist_ok=True)
         with self.log.open("w") as out:
             self.tuning = subprocess.Popen([sys.executable, "-u", "-m", "silent_dive.tune", "--participant",
@@ -219,14 +232,19 @@ def main(argv=None):
 
     p = argparse.ArgumentParser(description="Record the Step 1 phrases in the browser, then tune to them.")
     p.add_argument("--participant", required=True, type=name)
-    p.add_argument("--kind", choices=("command", "offlist", "idle", "classifier", "all"), default="all")
+    p.add_argument("--kind", choices=("command", "offlist", "idle", "classifier", "request", "trainreq", "all"), default="all",
+                   help="all leaves out the longer requests: request (the test set) and trainreq (to tune on)")
+    p.add_argument("--part", type=int, choices=(1, 2, 3), help="one sitting of 50: 1 or 2 with --kind request, 1 to 3 with --kind trainreq")
     p.add_argument("--session", type=name, default=datetime.now().strftime("%Y%m%d-%H%M"), help="reuse one to resume it")
     p.add_argument("--port", type=int, default=8767)
     a = p.parse_args(argv)
+    if a.part and a.part > PARTS.get(a.kind, 0):
+        p.error("--part goes with --kind request (1 or 2) or --kind trainreq (1 to 3)")
 
     from .track import Tracker
 
-    recorder = Recorder(pending(build_queue(a.kind), list_clips(participant=a.participant), a.session), a.participant, a.session)
+    recorder = Recorder(pending(build_queue(a.kind, a.part), list_clips(participant=a.participant), a.session), a.participant, a.session)
+    recorder.no_tuning = a.kind in PARTS
     with Tracker() as tracker:
         server = make_server(recorder, tracker, a.port)
         print(f"Ready: http://localhost:{a.port}   (Ctrl-C stops it)", flush=True)
@@ -234,7 +252,8 @@ def main(argv=None):
             server.serve_forever()
         except KeyboardInterrupt:
             left = recorder.state()["left"]
-            print(f"\n{left} left. Resume with: --participant {a.participant} --session {a.session} --kind {a.kind}")
+            print(f"\n{left} left. Resume with: --participant {a.participant} --session {a.session} --kind {a.kind}"
+                  + (f" --part {a.part}" if a.part else ""))
 
 
 if __name__ == "__main__":

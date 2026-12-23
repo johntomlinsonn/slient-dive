@@ -255,7 +255,7 @@ def main() -> None:
         sys.exit("Arms B and C need exactly two participants.")
     if Path(a.out).name != a.out or not a.out.endswith(".md"):
         sys.exit("--out is a file name ending in .md, without a folder.")
-    clips = {who: [c for c in list_clips(a.root, participant=who) if c.meta["kind"] not in ("demo", "live")] for who in people}
+    clips = {who: [c for c in list_clips(a.root, participant=who) if c.meta["kind"] not in ("demo", "live", "request", "trainreq")] for who in people}
     folds, out = range(5), RUNS
     if a.smoke:
         tune.EPOCHS, folds, out = 2, range(1), RUNS / "smoke"  # its own folder: score.py reads all of runs/readings

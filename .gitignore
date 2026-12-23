@@ -4,6 +4,8 @@ weights/
 runs/
 samples/
 vendor/
+# Results brought over from another Mac: they hold readings of recordings.
+silent-dive-results-*.zip
 
 .venv/
 __pycache__/

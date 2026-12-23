@@ -176,7 +176,7 @@ def main() -> None:
         sys.exit("--resume keeps the old readings and --force deletes them: give one.")
     if not (WEIGHTS / "auto_avsr.pth").exists():
         sys.exit("weights/auto_avsr.pth is missing (scripts/setup.sh fetches it).")
-    clips = {who: [c for c in list_clips(a.root, participant=who) if c.meta["kind"] not in ("demo", "live")] for who in people}
+    clips = {who: [c for c in list_clips(a.root, participant=who) if c.meta["kind"] not in ("demo", "live", "request", "trainreq")] for who in people}
     folds, out = range(5), RUNS
     if a.smoke:
         tune.EPOCHS, folds, out = 2, range(2), RUNS / "smoke"  # two folds: live_rule fits on one, scores on the other

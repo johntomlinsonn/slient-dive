@@ -34,10 +34,12 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 13px; max-heigh
     <progress id="bar" aria-label="Phrases recorded"></progress>
     <p id="count"></p>
     <p class="soft">Stop any time. Every saved take is kept, and the same command picks up where you left off.</p>
+    <div id="tunebox">
     <h1 style="margin-top:24px">2. Tune to you</h1>
     <p class="soft">About 25 minutes, on this Mac. It needs phrases said aloud from all 5 groups, and gets better with all of them. You cannot record while it runs.</p>
     <button id="tune" class="plain">Start tuning</button>
     <p id="tuned" hidden>Done. To try it, run <code>uv run python -m silent_dive.web --participant <span id="who2"></span></code></p>
+    </div>
     <pre id="log" tabindex="0" aria-label="Tuning progress" hidden></pre>
   </aside>
 </main>
@@ -63,7 +65,8 @@ function render(next) {
   $("card").className = `result ${state.mode ?? ""}`;
   $("how").textContent = more ? HOW[state.mode] + (state.kind === "classifier" ? `, take ${state.take}` : "") : "";
   $("phrase").textContent = more ? state.phrase || "Hold the key for 3 seconds"
-    : state.left ? `${state.left} skipped. Restart the recorder to do them.` : "All recorded. Now tune.";
+    : state.left ? `${state.left} skipped. Restart the recorder to do them.` : state.can_tune === false ? "All recorded. You can close this tab." : "All recorded. Now tune.";
+  $("tunebox").hidden = state.can_tune === false;
   $("bar").max = state.total || 1; $("bar").value = state.total ? state.total - state.left : 1;
   $("count").textContent = `${state.left} left`;
   if (state.message) note(state.message);

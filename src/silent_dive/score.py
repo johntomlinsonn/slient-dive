@@ -203,7 +203,7 @@ def main() -> None:
     ap.add_argument("--lighting", default="not noted")
     a = ap.parse_args()
     where = {"participant": a.participant} if a.participant else {}
-    clips = [c for c in list_clips(a.root, **where) if c.meta["kind"] != "demo"]
+    clips = [c for c in list_clips(a.root, **where) if c.meta["kind"] not in ("demo", "request", "trainreq")]
     if not clips:
         sys.exit(f"No clips in {a.root}. Record some: uv run python -m silent_dive.record --participant p1")
 
