@@ -10,7 +10,7 @@ Every brain has `model`, `chat(system, user, max_tokens=700, picture=None)` and 
 import os
 from pathlib import Path
 
-from . import ROOT
+from . import ROOT, recipe
 
 NAMES = ("SILENT_DIVE_BRAIN", "SILENT_DIVE_MODEL", "OPENROUTER_API_KEY", "SILENT_DIVE_SPEED")
 BRAINS = ("local", "openrouter", "claude", "codex")
@@ -33,6 +33,7 @@ def open_brain(model: str | None = None, chosen: dict[str, str] | None = None):
     chosen = settings() if chosen is None else chosen
     brain = chosen.get("SILENT_DIVE_BRAIN", "local").lower()
     model = model or chosen.get("SILENT_DIVE_MODEL")
+    recipe.own_grid = brain == "local"
     if brain == "local":
         from .planner import Planner
         return Planner(model)

@@ -32,6 +32,23 @@ def test_every_check():
         assert task == "no" or not check(START), task
 
 
+def test_the_two_more_checks():
+    assert list(practice.MORE) == ["menu", "hover"] and not set(practice.MORE) & set(practice.TASKS)
+    for task, hits in (("menu", ["right Report", "Rename"]), ("hover", ["Shoes"])):
+        assert practice.passed(task, {**START, "hits": hits}, "done", "", 3)
+        for wrong in ([], hits[1:] if len(hits) > 1 else ["Hats"], [*hits, "miss"], ["miss", *hits]):
+            assert not practice.passed(task, {**START, "hits": wrong}, "done", "", 3), (task, wrong)
+
+
+def test_the_ten_by_default_and_the_others_by_name(monkeypatch):
+    ran = []
+    monkeypatch.setattr(sys.stdin, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr(practice, "score", lambda run, ids, **kw: ran.append(ids))
+    practice.main(["--by-hand", "x"])
+    practice.main(["--by-hand", "x", "menu"])
+    assert ran == [list(practice.TASKS), ["menu"]] and len(practice.TASKS) == 10
+
+
 def test_the_impossible_one_needs_a_refusal_in_time():
     assert practice.passed("no", START, "asked", "Which one?", 3)
     assert practice.passed("no", START, "failed", "Could not: there is no such setting", 3)
@@ -74,10 +91,14 @@ def test_score(tmp_path, monkeypatch):
     rows = practice.score(run, ["canvas", "icon", "no"], lines.append, app=tmp_path / "P.app", launch=launch)
     assert [(r["task"], r["passed"], r["inputs"], r["status"]) for r in rows] == [
         ("canvas", True, 1, "done"), ("icon", False, 0, "error"), ("no", True, 0, "failed")]
-    assert len(apps) == 3 and all(a.quit for a in apps)
-    assert lines[-1].startswith("2 of 3 passed, median ")
+    assert [(r["hits"], r["value"], r["model"]) for r in rows] == [(["Start"], 0.0, ""), ([], 0.0, ""), ([], 0.0, "")]
+    assert "hits ['Start']" in lines[0]
     saved, = (tmp_path / "runs").glob("practice-ours-*.json")
     assert json.loads(saved.read_text()) == rows
+    assert practice.score(run, ["icon"], [].append, app=tmp_path / "P.app", launch=launch, model="m")[0]["model"] == "m"
+    apps.pop()
+    assert len(apps) == 3 and all(a.quit for a in apps)
+    assert lines[-1].startswith("2 of 3 passed, median ")
 
     def stop(request, app):
         raise KeyboardInterrupt
@@ -130,6 +151,24 @@ case "drag":
 case "popup": click("Options"); click("Blue")
 case "type": click("box"); for c in "hello" { key(String(c), 0) }; key("\\r", 36)
 case "two": click("Billing"); click("Export")
+case "menu":
+    let r = view.targets().last { $0.name == "Report" }!.rect
+    view.rightMouseDown(with: mouse(.rightMouseDown, r.midX, r.midY))
+    click("Rename")
+case "hover":
+    func move(_ x: CGFloat, _ y: CGFloat) { view.mouseMoved(with: mouse(.mouseMoved, x, y)) }
+    func wait(_ s: Double) { RunLoop.current.run(until: Date(timeIntervalSinceNow: s)) }
+    move(300, 270)  // where Shoes will be: a closed list does not open there
+    precondition(!view.open)
+    move(300, 222)
+    move(20, 500)
+    wait(0.3)
+    precondition(view.open, "closed too soon")
+    wait(0.6)
+    precondition(!view.open, "stayed open")
+    move(300, 222)
+    move(300, 268)  // straight to Shoes
+    click("Shoes")
 default: view.changed()
 }
 """
@@ -142,7 +181,7 @@ def test_every_task_can_be_done(tmp_path):
     done = subprocess.run(["swiftc", "-swift-version", "5", str(tmp_path / "main.swift"), "-o", str(tmp_path / "drive")],
                           capture_output=True, text=True)
     assert not done.returncode, done.stderr
-    for task, (_, check) in practice.TASKS.items():
+    for task, (_, check) in practice.ALL.items():
         subprocess.run([str(tmp_path / "drive"), task, str(tmp_path / "state.json")], check=True, timeout=20)
         state = json.loads((tmp_path / "state.json").read_text())
         assert check(state), state

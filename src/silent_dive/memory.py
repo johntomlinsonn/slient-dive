@@ -21,7 +21,7 @@ FLOOR = 0.4  # share of words two requests must have in common to be worth showi
 BUDGET = 1500
 TITLES = 15  # older requests by name only. The planner finds "that page about the pups" in them; word search cannot
 ITEM = re.compile(r"\s*(click|double|set) (\d+)( .*)?", re.I | re.S)  # a step that names an item of one reading
-PLACE = ("say", "at", "double-at", "drag")  # an answer, or a spot on one picture: never replayed
+PLACE = ("say", "at", "double-at", "hover", "right", "drag", "stroke")  # an answer, or a spot on one picture: never replayed
 FILLER = set("a an the please can could you now just my to for".split())
 COMMON = FILLER | set(
     "i me we it its this that these those is are was be of in on at and or with from about into some any one ones do does did "

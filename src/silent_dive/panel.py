@@ -40,7 +40,7 @@ class Moved(Gone):
     """The user was using the mouse, so the screen may be another one now. Nothing was done."""
 
 
-ACTS = {"act", "menu", "click", "set", "at", "drag", "scroll"}  # what the user's own hands go before
+ACTS = {"act", "menu", "click", "set", "at", "right", "hover", "drag", "stroke", "scroll"}  # what the user's own hands go before
 
 
 class Panel:
@@ -178,8 +178,20 @@ class Panel:
         """Click that point of the last shot; count 2 is a double click."""
         self._operate(app, "at", cancelled, x=x, y=y, count=count)
 
+    def right(self, app: Path, x: int, y: int, cancelled: Callable[[], bool] = lambda: False) -> None:
+        """Right-click that point of the last shot."""
+        self._operate(app, "right", cancelled, x=x, y=y)
+
+    def hover(self, app: Path, x: int, y: int, cancelled: Callable[[], bool] = lambda: False) -> None:
+        """Rest the pointer on that point of the last shot. It goes back to the user's place with the next real click."""
+        self._operate(app, "hover", cancelled, x=x, y=y)
+
     def drag(self, app: Path, x: int, y: int, x2: int, y2: int, cancelled: Callable[[], bool] = lambda: False) -> None:
         self._operate(app, "drag", cancelled, x=x, y=y, x2=x2, y2=y2)
+
+    def stroke(self, app: Path, points: list[float], cancelled: Callable[[], bool] = lambda: False) -> None:
+        """One line with the button down, through x y x y ..."""
+        self._operate(app, "stroke", cancelled, path=points)
 
     def scroll(self, app: Path, x: int, y: int, dy: int, cancelled: Callable[[], bool] = lambda: False) -> None:
         """dy in pixels, above 0 is down."""
@@ -198,7 +210,7 @@ class Panel:
 
     def _operate(self, app: Path, state: str, cancelled: Callable[[], bool], **message) -> str:
         if state in ACTS:
-            if self.slowly and state in ("click", "at"):
+            if self.slowly and state in ("click", "at", "right"):
                 place = {k: message[k] for k in ("n", "x", "y") if k in message}
                 self._request(cancelled, state="ring", app=str(app), text="", seconds=self.slowly, **place)
                 end = time.monotonic() + self.slowly

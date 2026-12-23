@@ -8,8 +8,10 @@
 // {app, title, web, url, loading, menus, items}; {"state": "menu", "app", "text": "File > New"}, {"state": "click", "app", "n", "count"} and
 // {"state": "set", "app", "n", "text"} (n: an item of the last read) answer "ok", "away" or "gone".
 // {"state": "shot", "app"} answers with a JPEG of its front window in base64, or "denied", "away" or "late". Over that
-// picture, x and y on a 0-1000 grid: "under" answers {role, name}; "at" (x, y, count), "drag" (x, y, x2, y2) and "scroll"
-// (x, y, dy) answer "ok", "away" or "gone" (the window moved or closed, or something covers the point).
+// picture, x and y on a 0-1000 grid: "under" answers {role, name}; "at" (x, y, count), "right" and "hover" (x, y), "drag"
+// (x, y, x2, y2), "stroke" (path: x y x y ..., one line of a pen) and "scroll" (x, y, dy) answer "ok", "away" or "gone" (the window moved or closed, or something covers the
+// point). The mouse is only used for what Accessibility cannot press, open or give the keyboard. Then a pointer of our own
+// glides there, and the user's goes back to its place, after "hover" only with the next of these.
 // {"state": "compose"} asks for a typed request: "typed WORDS", or "no" after Esc. {"state": "ring", "app", "text", "seconds"
 // and "n" or "x" and "y"} draws a circle there that clicks go through.
 // {"state": "draw", "shapes", "text": app or ""} draws over the screen, over the last shot of that app or in a square in the
@@ -40,6 +42,7 @@ struct Message: Decodable, Equatable {
     var x, y, x2, y2, dy: Int?
     var seconds: Double?
     var shapes: [Mark]?
+    var path: [Double]?
 }
 
 func color(_ hex: UInt32) -> Color {
@@ -615,8 +618,8 @@ func read(_ path: String) -> String {
 }
 
 /// An app that opens a dialog answers only when it closes: no answer in time still means it was pressed.
-func perform(_ element: AXUIElement) -> String {
-    let result = AXUIElementPerformAction(element, "AXPress" as CFString)
+func perform(_ element: AXUIElement, _ action: String = "AXPress") -> String {
+    let result = AXUIElementPerformAction(element, action as CFString)
     return result == .success || result == .cannotComplete ? "ok" : "gone"
 }
 
@@ -636,37 +639,97 @@ func isWithin(_ element: AXUIElement?, _ outer: AXUIElement) -> Bool {
     return false
 }
 
+/// In a web page AXPress says that it worked, but often nothing happens (trycua/cua issue 5484).
+func inWeb(_ element: AXUIElement) -> Bool {
+    var e: AXUIElement? = element
+    for _ in 0..<60 {
+        guard let here = e else { return false }
+        if attribute(here, "AXRole") as? String == "AXWebArea" { return true }
+        e = elementAttribute(here, "AXParent")
+    }
+    return true  // only pages are that deep, and a real click works anywhere
+}
+
+func middle(_ element: AXUIElement) -> CGPoint? {
+    guard let f = rectangle(attribute(element, "AXPosition"), attribute(element, "AXSize")), f.width > 1 else { return nil }
+    return CGPoint(x: f.midX, y: f.midY)
+}
+
+/// The keyboard goes to a text without a click, which would put the cursor in the middle of it. Not when words are selected
+/// in it, or it is a field with words, which selects them all: the next key would replace them.
+func focus(_ element: AXUIElement, _ pid: pid_t) -> Bool {
+    let n = Node(element)
+    guard n.kind == "area" && (attribute(element, "AXSelectedText") as? String ?? "?").isEmpty || n.kind == "field" && !n.secure && (attribute(element, "AXValue") as? String ?? "?").isEmpty,
+          AXUIElementSetAttributeValue(element, "AXFocused" as CFString, kCFBooleanTrue) == .success else { return false }
+    return isWithin(elementAttribute(AXUIElementCreateApplication(pid), "AXFocusedUIElement"), element)
+}
+
 func click(_ element: AXUIElement, count: Int, in path: String) -> String {
     var names: CFArray?
     guard AXUIElementCopyActionNames(element, &names) == .success else { return "gone" }
+    if count == 2, (names as? [String] ?? []).contains("AXOpen") { return perform(element, "AXOpen") }
     if count == 1 {
         if (names as? [String] ?? []).contains("AXPress") { return perform(element) }
         if attribute(element, "AXRole") as? String == "AXRow",
            AXUIElementSetAttributeValue(element, "AXSelected" as CFString, kCFBooleanTrue) == .success { return "ok" }
     }
-    guard inFront(path) else { return "away" }
-    let place = rectangle(attribute(element, "AXPosition"), attribute(element, "AXSize"))
-    guard let f = place, f.width > 1 else { return "gone" }
-    let point = CGPoint(x: f.midX, y: f.midY)
-    guard let pid = running(path)?.processIdentifier, uncovered(point, pid),
+    guard inFront(path), let pid = running(path)?.processIdentifier else { return "away" }
+    if count == 1, focus(element, pid) { return "ok" }
+    guard let point = middle(element), uncovered(point, pid),
           isWithin(hitTest(pid, point), element) else { return "gone" }  // something else is on top of it
+    let home = userPlace(before: point)
+    aim(at: point)
     mouseClick(point, count: count)
+    usleep(30_000)
+    putBack(to: home)
     return "ok"
 }
 
 func mouse(_ kind: CGEventType, _ point: CGPoint, click: Int = 1) {
-    let event = CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: point, mouseButton: .left)
+    let button: CGMouseButton = [.rightMouseDown, .rightMouseUp].contains(kind) ? .right : .left
+    let event = CGEvent(mouseEventSource: nil, mouseType: kind, mouseCursorPosition: point, mouseButton: button)
     event?.flags = []
     event?.setIntegerValueField(.mouseEventClickState, value: Int64(click))
     event?.post(tap: .cghidEventTap)
 }
 
-func mouseClick(_ point: CGPoint, count: Int) {
+/// The pointer is there first and the button stays down a moment, as from a hand: some apps miss a click without that.
+func mouseClick(_ point: CGPoint, count: Int = 1, right: Bool = false) {
+    mouse(.mouseMoved, point)
+    usleep(10_000)
     for i in 1...max(1, min(count, 3)) {
-        mouse(.leftMouseDown, point, click: i)
-        mouse(.leftMouseUp, point, click: i)
-        usleep(30_000)
+        if i > 1 { usleep(50_000) }
+        mouse(right ? .rightMouseDown : .leftMouseDown, point, click: i)
+        usleep(20_000)
+        mouse(right ? .rightMouseUp : .leftMouseUp, point, click: i)
     }
+}
+
+/// Where a hover left the user's pointer, and where they had it.
+var hovered: (at: CGPoint, home: CGPoint)?
+
+func pointer() -> CGPoint? { CGEvent(source: nil)?.location }
+
+/// A nudge does not count, as in watch.py.
+func near(_ a: CGPoint, _ b: CGPoint) -> Bool { hypot(a.x - b.x, a.y - b.y) <= 12 }
+
+/// Where the user's pointer belongs after a click there.
+func userPlace(before point: CGPoint) -> CGPoint {
+    let here = pointer() ?? point
+    if let h = hovered, !near(h.at, here) { hovered = nil }  // they moved it since
+    return hovered?.home ?? here
+}
+
+/// Moves the user's pointer, by an event: after a warp no app hears that it left, and their mouse stands still for 0.25 s.
+func move(to point: CGPoint) {
+    mouse(.mouseMoved, point)
+    // Answer only when it is there, or watch.py takes the jump for the user's.
+    for _ in 0..<30 where !(pointer().map { near($0, point) } ?? true) { usleep(1_000) }
+}
+
+func putBack(to home: CGPoint) {
+    move(to: home)
+    hovered = nil
 }
 
 func set(_ element: AXUIElement, to text: String, in path: String) -> String {
@@ -795,17 +858,61 @@ func shot(_ path: String) -> String {
     return taken.jpeg.base64EncodedString()
 }
 
+/// Seconds a picture stays on the screen there. The slow kind when macOS does not say, or saves power.
+func frameTime(at point: CGPoint) -> Double {
+    var id = CGMainDisplayID(), count: UInt32 = 0
+    CGGetDisplaysWithPoint(point, 1, &id, &count)
+    let hertz = CGDisplayCopyDisplayMode(id)?.refreshRate ?? 0
+    return ProcessInfo.processInfo.isLowPowerModeEnabled || hertz < 60 ? 1 / 60 : 1 / min(hertz, 120)
+}
+
+/// One line with the button down. A web page looks at the pointer once a frame, and drawing sites smooth what they see: their
+/// line runs behind and is cut off where the button goes up. So the pen arrives at each corner, and at the end, in several
+/// frames: the further it came, the more.
+func pen(_ points: [CGPoint]) {
+    let frame = frameTime(at: points[0])
+    mouse(.mouseMoved, points[0])
+    usleep(8_000)
+    mouse(.leftMouseDown, points[0])
+    var due = now()
+    func rest(_ seconds: Double) {  // by the clock: each sleep is about 2 ms too long
+        due += seconds
+        usleep(UInt32(max(0, due - now()) * 1_000_000))
+    }
+    rest(0.01)
+    for (n, to) in points.enumerated().dropFirst() {
+        let from = points[n - 1], dx = to.x - from.x, dy = to.y - from.y, far = max(1, hypot(dx, dy))
+        let next = n + 1 < points.count ? points[n + 1] : from, turn = abs(atan2(next.y - to.y, next.x - to.x) - atan2(dy, dx))
+        guard min(turn, 2 * .pi - turn) > .pi / 6 else {  // on a curve
+            mouse(.leftMouseDragged, to)
+            rest(0.008)
+            continue
+        }
+        // Such a site goes a bit more than half of the way to the pointer each frame. Never twice the same place: that counts once.
+        let frames = min(7, Int((log(max(far, 40) / 4) / 0.856).rounded(.up)))  // to within 4 points
+        for i in 1...frames {
+            let part = 1 - min(1, Double(frames - i) / far)
+            mouse(.leftMouseDragged, CGPoint(x: from.x + dx * part, y: from.y + dy * part))
+            rest(frame)
+        }
+    }
+    mouse(.leftMouseUp, points[points.count - 1])
+}
+
 func point(_ message: Message, in path: String) -> String {
     guard let target = running(path) else { return "away" }
     let pid = target.processIdentifier
     guard let last = lastShot, last.app == path, last.pid == pid,
           onScreen().contains(where: { $0.id == last.id && $0.frame == last.frame }) else { return "gone" }
-    func place(_ x: Int?, _ y: Int?) -> CGPoint? {
-        guard let x, let y, (0...1000).contains(x), (0...1000).contains(y) else { return nil }
-        return CGPoint(x: last.area.minX + last.area.width * CGFloat(min(x, 999)) / 1000,
-                       y: last.area.minY + last.area.height * CGFloat(min(y, 999)) / 1000)
+    func spot(_ x: Double, _ y: Double) -> CGPoint? {
+        guard (0...1000).contains(x), (0...1000).contains(y) else { return nil }
+        return CGPoint(x: last.area.minX + last.area.width * min(x, 999) / 1000, y: last.area.minY + last.area.height * min(y, 999) / 1000)
     }
-    guard let from = place(message.x, message.y) else { return "gone" }
+    func place(_ x: Int?, _ y: Int?) -> CGPoint? { x.flatMap { x in y.flatMap { spot(Double(x), Double($0)) } } }
+    let numbers = message.path ?? []
+    let line = stride(from: 0, to: numbers.count - 1, by: 2).compactMap { spot(numbers[$0], numbers[$0 + 1]) }
+    if message.state == "stroke", line.count < 2 || line.count * 2 != numbers.count { return "gone" }
+    guard let from = line.first ?? place(message.x, message.y) else { return "gone" }
     if message.state == "under" {
         guard let hit = hitTest(pid, from) else { return "{}" }
         var element = hit, node = Node(hit)
@@ -823,22 +930,47 @@ func point(_ message: Message, in path: String) -> String {
     // ponytail: scrolling wants the app in front too; posting to its pid from behind has not been tried.
     guard let to, inFront(path), uncovered(from, pid), uncovered(to, pid) else { return "gone" }
     let count = message.count ?? 1
-    if message.state == "at", count == 1, let hit = hitTest(pid, from) {
-        var names: CFArray?
-        AXUIElementCopyActionNames(hit, &names)
-        if (names as? [String] ?? []).contains("AXPress") { return perform(hit) }
+    if message.state == "at", let hit = hitTest(pid, from), !inWeb(hit) {
+        let action = count == 1 ? "AXPress" : "AXOpen"
+        var element = hit
+        for _ in 0..<3 {
+            var names: CFArray?
+            AXUIElementCopyActionNames(element, &names)
+            if (names as? [String] ?? []).contains(action) { return perform(element, action) }
+            // A button's own label or picture lies on top of it.
+            guard ["text", "image"].contains(Node(element).kind), let up = elementAttribute(element, "AXParent"),
+                  ["button", "link", "checkbox", "radio", "tab", "text", "image"].contains(Node(up).kind) else { break }
+            element = up
+        }
     }
-    let pointer = CGEvent(source: nil)?.location
+    let home = userPlace(before: from)
+    if message.state != "scroll" { aim(at: from) }  // it shows the way, nothing waits for it
     switch message.state {
     case "at": mouseClick(from, count: count)
+    case "right": mouseClick(from, right: true)
+    case "hover":
+        mouse(.mouseMoved, from)
+        usleep(15_000)
+        move(to: from)
+        hovered = (from, home)
+        return "ok"
     case "drag":
+        mouse(.mouseMoved, from)
+        usleep(10_000)
         mouse(.leftMouseDown, from)
-        for i in 1...8 {
-            usleep(20_000)
-            let t = CGFloat(i) / 8
-            mouse(.leftMouseDragged, CGPoint(x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t))
+        usleep(20_000)
+        aim(at: to, in: 0.1)
+        let start = now()
+        for i in 1...10 {  // slow, fast, slow, as a hand does it
+            let t = Double(i) / 10, part = t * t * t * (10 - 15 * t + 6 * t * t)
+            let here = CGPoint(x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part)
+            mouse(.leftMouseDragged, here)
+            // By the clock: each sleep is about 2 ms too long.
+            if i < 10 { usleep(UInt32(max(0, start + Double(i) / 100 - now()) * 1_000_000)) }
         }
+        usleep(25_000)
         mouse(.leftMouseUp, to)
+    case "stroke": pen(line)
     default:
         mouse(.mouseMoved, from)
         let wheel = CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1,
@@ -847,8 +979,8 @@ func point(_ message: Message, in path: String) -> String {
         wheel?.flags = []
         wheel?.post(tap: .cghidEventTap)
     }
-    usleep(50_000)  // the app gets the events before the pointer goes back
-    if let pointer { CGWarpMouseCursorPosition(pointer) }
+    usleep(message.state == "drag" ? 20_000 : message.state == "stroke" ? 10_000 : 30_000)  // the app gets the events before the pointer goes back
+    putBack(to: home)
     return "ok"
 }
 
@@ -1005,6 +1137,48 @@ func layer(_ frame: CGRect, clicks: Bool) -> NSPanel {
     return p
 }
 
+func orbFrame(_ point: CGPoint) -> CGRect {
+    CGRect(x: point.x - 20, y: CGDisplayBounds(CGMainDisplayID()).height - point.y - 20, width: 40, height: 40)
+}
+
+/// Our own pointer: it shows what is used, and the user's stays theirs.
+func makeOrb() -> NSPanel {
+    let p = layer(orbFrame(.zero), clicks: false), dot = CALayer()
+    dot.frame = CGRect(x: 7, y: 7, width: 26, height: 26)  // the rest is for the shadow
+    dot.cornerRadius = 13
+    dot.backgroundColor = NSColor(canopy).cgColor
+    dot.borderColor = .white
+    dot.borderWidth = 1.5
+    dot.shadowOpacity = 0.35
+    dot.shadowRadius = 3
+    dot.shadowOffset = CGSize(width: 0, height: -1)
+    p.contentView?.wantsLayer = true
+    p.contentView?.layer?.addSublayer(dot)
+    return p
+}
+
+var orbs = 0
+
+/// Sends it to a point, from the top left of the main screen. in: seconds, else by the distance.
+func aim(at point: CGPoint, in given: Double? = nil) {
+    let from = pointer() ?? point
+    DispatchQueue.main.async {
+        orbs += 1
+        let this = orbs, to = orbFrame(point)
+        if !orb.isVisible || given != nil { orb.setFrame(orbFrame(from), display: false) }
+        orb.orderFrontRegardless()
+        let far = hypot(to.minX - orb.frame.minX, to.minY - orb.frame.minY)
+        let still = far < 2 || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+        let seconds = still ? 0 : given ?? min(0.03 + 0.015 * log2(far / 40 + 1), 0.09)
+        NSAnimationContext.runAnimationGroup {
+            $0.duration = seconds
+            $0.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            orb.animator().setFrame(to, display: true)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if orbs == this { orb.orderOut(nil) } }
+    }
+}
+
 func wipe() {
     drawing?.invalidate()
     sheet?.orderOut(nil)
@@ -1073,7 +1247,7 @@ func missing() -> String {
 func operate(_ message: Message, in path: String) -> String {
     if message.state == "shot" { return shot(path) }
     if message.state == "ring" { return circled(message, in: path) }
-    if ["under", "at", "drag", "scroll"].contains(message.state) { return point(message, in: path) }
+    if ["under", "at", "right", "hover", "drag", "stroke", "scroll"].contains(message.state) { return point(message, in: path) }
     if message.state == "read" { return read(path) }
     guard let target = running(path) else { return "away" }
     if message.state == "menu" {
@@ -1090,7 +1264,7 @@ func operate(_ message: Message, in path: String) -> String {
 AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.2)  // for every element
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
-let model = Model(), panel = Panel(model)
+let model = Model(), panel = Panel(model), orb = makeOrb()
 var shown = 0
 
 /// The screen with a notch; without one (lid closed, older Mac) the box drops from the top of the main screen.
@@ -1121,7 +1295,7 @@ func show(_ message: Message) {
         }
     }
     if let app = message.app {
-        if ["read", "menu", "click", "set", "shot", "under", "at", "drag", "scroll", "ring"].contains(message.state) {
+        if ["read", "menu", "click", "set", "shot", "under", "at", "right", "hover", "drag", "stroke", "scroll", "ring"].contains(message.state) {
             return axQueue.async { say(operate(message, in: app)) }
         }
         return act(message, in: app)
@@ -1171,6 +1345,7 @@ Thread.detachNewThread {
         guard let message = try? JSONDecoder().decode(Message.self, from: Data(line.utf8)) else { continue }
         DispatchQueue.main.async { show(message) }
     }
+    axQueue.sync {}  // a drag has the mouse button down
     DispatchQueue.main.sync { giveBack?() }
     exit(0)  // Silent Dive is gone
 }

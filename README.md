@@ -67,7 +67,7 @@ When none fits, an AI turns the reading into a real request and works out the st
 - Steps that stood are used again without the AI.
 - Mouth "forget that", "forget everything about dogs" or "forget everything" to erase it.
 
-Some apps list nothing (Spotify's window, games). There the same AI gets a picture of that app's window and clicks in it with your real mouse. macOS asks for Screen Recording for this.
+Some apps list nothing (Spotify's window, games). There the same AI gets a picture of that app's window and clicks in it with your real mouse. macOS asks for Screen Recording for this. It can also hover, right-click and drag there, and draw with a site's own pen: "draw a boat with the website's pen" (lines only, in the pen's color). "Draw a boat on my screen" still draws over everything.
 
 **Tap right Option to cancel**, at any moment, or hold it to say something else instead. Clicks and typing do not ask first. Sending, posting, deleting, paying, calling, logging out and quitting do, each one separately: Return for yes, Esc for no. It goes by the names of buttons and menus, the words of your request and the AI's own opinion, and a button with an odd name can slip through. So watch the box, and close your password manager first.
 
@@ -75,6 +75,7 @@ Some apps list nothing (Spotify's window, games). There the same AI gets a pictu
 
 - **Type instead of mouthing:** tap right Option when nothing is running, type in the box, press Return.
 - **Stop:** press Esc twice within a second, or tap right Option.
+- **Watch the orange pointer:** it is the program's own and shows where the mouse is used. Most buttons and menus need no mouse, so then it stays away. For a real click your pointer is borrowed for less than a tenth of a second and put back; after a hover it is put back with the next real click.
 - **Take the mouse:** move it and it waits, then looks at the screen again before it goes on. Known commands such as "scroll down" do not wait.
 - **Ask where something is** ("where do I turn on dark mode"): it circles it and does not click.
 - **Draw and write on the screen** ("draw a house on my screen", "circle the search box", "put a note on the screen that says buy milk"): clicks go through the drawing. Ask for changes ("add a tree"). Say "clear the drawing" or click its ✕ to remove it. In Freeform, Notes, Keynote, Pages, Word and PowerPoint, "draw a house" puts a picture into the app instead.

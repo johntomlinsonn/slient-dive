@@ -1,4 +1,4 @@
-// A practice app for practice.py: ten tasks, all drawn in one view that tells Accessibility nothing, so an agent has to
+// A practice app for practice.py: ten tasks and two more, all drawn in one view that tells Accessibility nothing, so an agent has to
 // look at the screen. Arguments: task id, path of state.json, which is what the judge reads. It touches nothing else.
 import AppKit
 
@@ -22,6 +22,7 @@ struct Target {
 final class Practice: NSView {
     var hits: [String] = [], text = "", value = 0.0, events = 0
     var checked: Set<String> = [], offset: CGFloat = 0, open = false, typing = false, billing = false, dragging = false
+    var menuAt = NSRect.zero, closing: Timer?
 
     override var isFlipped: Bool { true }
     override var acceptsFirstResponder: Bool { true }
@@ -60,6 +61,17 @@ final class Practice: NSView {
         case "two":
             let tabs = [button("Home", 165, 20), button("Billing", 305, 20)]
             return tabs + (billing ? [button("Export", 165, 250), button("Refund", 305, 250)] : [])
+        case "menu":
+            let files = ["Notes", "Report", "Budget"].enumerated().map {
+                Target(name: $1, rect: NSRect(x: 60 + 180 * $0, y: 230, width: 60, height: 80), color: .clear, symbol: "doc.fill")
+            }
+            let menu = ["Open", "Rename", "Delete"].enumerated().map {
+                Target(name: $1, rect: NSRect(x: menuAt.maxX + 4, y: menuAt.minY + 32 * CGFloat($0), width: 110, height: 30))
+            }
+            return files + (open ? menu : [])
+        case "hover":
+            let list = ["Shoes", "Hats"].enumerated().map { button($1, 235, 246 + 46 * CGFloat($0)) }
+            return [button("Products", 235, 200, label: "Products ▾")] + (open ? list : [])
         default: return [button("Save", 90, 250), button("Share", 235, 250), button("Print", 380, 250)]
         }
     }
@@ -82,7 +94,9 @@ final class Practice: NSView {
             NSBezierPath(roundedRect: t.rect, xRadius: 6, yRadius: 6).fill()
             if let s = t.symbol {
                 NSImage(systemSymbolName: s, accessibilityDescription: nil)?
-                    .draw(in: t.rect.insetBy(dx: 6, dy: 6), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                    .draw(in: NSRect(origin: t.rect.origin, size: NSSize(width: t.rect.width, height: t.rect.width)).insetBy(dx: 6, dy: 6),
+                          from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+                write(t.label ?? t.name, t.rect.minX + 6, t.rect.minY + t.rect.width)
             } else if task == "small" {
                 NSColor.black.setStroke()
                 NSBezierPath(rect: NSRect(x: t.rect.minX, y: t.rect.minY + 1, width: 12, height: 12)).stroke()
@@ -104,7 +118,7 @@ final class Practice: NSView {
         events += 1
         let p = convert(event.locationInWindow, from: nil)
         if let name = targets().last(where: { $0.rect.contains(p) })?.name {
-            if name == "knob" { dragging = true } else { hits.append(name) }
+            if name == "knob" { dragging = true } else { hits.append(name == "Products" ? "miss" : name) }
             if task == "small" { checked.formSymmetricDifference([name]) }
             open = name == "Options" && !open
             typing = name == "box"
@@ -125,14 +139,49 @@ final class Practice: NSView {
 
     override func mouseUp(with event: NSEvent) { dragging = false }
 
-    // No task wants these buttons, so anywhere is a miss.
-    override func rightMouseDown(with event: NSEvent) {
+    func miss() {
         events += 1
         hits.append("miss")
         changed()
     }
 
-    override func otherMouseDown(with event: NSEvent) { rightMouseDown(with: event) }
+    // Only the menu task wants a right click, and only on a file; anywhere else these buttons are a miss.
+    override func rightMouseDown(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        guard task == "menu", let file = targets().last(where: { $0.rect.contains(p) }), file.symbol != nil else { return miss() }
+        events += 1
+        hits.append("right \(file.name)")
+        menuAt = file.rect
+        open = true
+        changed()
+    }
+
+    override func otherMouseDown(with event: NSEvent) { miss() }
+
+    // As a web menu: open while the pointer is over the button or the list, and 0.6 s more, so it can get there.
+    func hover(_ over: Bool) {
+        if over {
+            closing?.invalidate()
+            closing = nil
+            open = true
+            needsDisplay = true
+        } else if open && closing == nil {
+            closing = Timer.scheduledTimer(withTimeInterval: 0.6, repeats: false) { [unowned self] _ in
+                open = false
+                closing = nil
+                needsDisplay = true
+            }
+        }
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        let p = convert(event.locationInWindow, from: nil)
+        if task == "hover" { hover(targets().contains { $0.rect.contains(p) }) }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        if task == "hover" { hover(false) }
+    }
 
     override func scrollWheel(with event: NSEvent) {
         events += 1
@@ -169,6 +218,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
                           backing: .buffered, defer: false)
         window.title = "Practice"
         window.contentView = view
+        view.addTrackingArea(NSTrackingArea(rect: view.bounds, options: [.mouseMoved, .mouseEnteredAndExited, .activeAlways],
+                                            owner: view))
         let screen = NSScreen.main!.visibleFrame
         window.setFrameTopLeftPoint(NSPoint(x: screen.midX - 300, y: screen.maxY))
         window.makeKeyAndOrderFront(nil)

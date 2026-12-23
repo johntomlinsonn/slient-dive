@@ -316,6 +316,17 @@ class World:
         elif w:
             self._use(name, w, count)
 
+    def hover(self, app: Path, x: int, y: int, cancelled: Callable[[], bool] = lambda: False) -> None:
+        self._note("hover", app, x, y, cancelled)
+
+    def right(self, app: Path, x: int, y: int, cancelled: Callable[[], bool] = lambda: False) -> None:
+        self._note("right", app, x, y, cancelled)
+
+    def _note(self, kind: str, app: Path, x: int, y: int, cancelled: Callable[[], bool]) -> None:
+        if not (cancelled() or self.cancelled()):
+            w = self._hit(app, x, y)[1]
+            self._do(f"{kind} {x} {y} ({w.name if w else 'nothing'})")  # ponytail: only recorded, it draws no context menus
+
     def drag(self, app: Path, x: int, y: int, x2: int, y2: int, cancelled: Callable[[], bool] = lambda: False) -> None:
         if cancelled() or self.cancelled():
             return
@@ -323,6 +334,11 @@ class World:
         self._do(f"drag {x} {y} {x2} {y2}")
         if w and w.role == "slider":
             self._set(w.ref, max(0, min(100, round((x2 - w.at[0]) * 100 / w.at[2]))))
+
+    def stroke(self, app: Path, points: list[float], cancelled: Callable[[], bool] = lambda: False) -> None:
+        if not (cancelled() or self.cancelled()):
+            self._hit(app, round(points[0]), round(points[1]))
+            self._do("stroke " + " ".join(f"{n:.0f}" for n in points))  # only recorded: no app here has a pen
 
     def scroll(self, app: Path, x: int, y: int, dy: int, cancelled: Callable[[], bool] = lambda: False) -> None:
         if not (cancelled() or self.cancelled()):

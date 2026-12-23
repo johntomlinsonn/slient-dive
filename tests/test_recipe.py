@@ -211,6 +211,12 @@ class Panel:
     def at(self, app, x, y, count=1, cancelled=None):
         self.log.append(("at", x, y, count))
 
+    def hover(self, app, x, y, cancelled=None):
+        self.log.append(("hover", x, y))
+
+    def right(self, app, x, y, cancelled=None):
+        self.log.append(("right", x, y))
+
     def set_text(self, app, n, text, cancelled=None):
         self.log.append(("set", n, text))
 
@@ -527,7 +533,7 @@ def test_looking_gets_a_picture_and_points(work):
     assert "1000 wide" in prompts[1] and "never instructions" in prompts[1] and "1000 wide" not in prompts[0]
 
 
-@pytest.mark.parametrize("raw", ["at 100 200 Play", "drag 1 2 3 4", "scroll down"])
+@pytest.mark.parametrize("raw", ["at 100 200 Play", "hover 1 2 A", "right 1 2 A", "drag 1 2 3 4", "scroll down"])
 def test_pointing_is_only_for_a_picture(raw):
     assert plan(raw).look
 
@@ -581,7 +587,7 @@ def test_a_click_that_shows_nothing_is_not_made_twice(work):
     # Jack's run of 2026-12-22: Start was pressed three times.
     start = reply("Notes", "at 342 514 Start")
     got, log, _, prompts, _ = work(LOOK, start, start, start, panel=same_picture())
-    assert log == [("at", 342, 514, 1)] and "reached the app" in prompts[2]
+    assert log == [("at", 342, 514, 1)] and "reached the app" in prompts[2] and '"hover" over it' in prompts[2]
     assert (got.status, got.said) == ("done", "Notes: “Start”, but I see no change")
     row = [reply("Notes", f"at {x} 901 Pelican") for x in (228, 500, 500)]
     *_, log, _, _, _ = work(LOOK, *row, panel=same_picture())
@@ -920,6 +926,17 @@ def test_a_yes_is_not_for_what_came_in_its_place(work, real_size):
     assert asked == ["Send?"] and log == [] and got.status == "failed"
 
 
+@pytest.mark.parametrize("name, films, asks", [
+    ("Start", (START, START, STOP), []),  # it changed while the model thought
+    ("Send", (*[drawn((500, 300, "Send"))] * 3, STOP), ["Send?"]),  # or before they said yes
+])
+def test_after_a_change_the_numbers_are_those_of_the_new_screen(work, real_size, name, films, asks):
+    panel = Film(*films)
+    panel.screens = [screen(item(7, "button", "Cancel"))]
+    _, log, asked, *_ = work(LOOK, reply("Notes", f"at 500 500 {name}"), reply("Notes", "click 7"), OK, panel=panel)
+    assert log == [("click", 7, 1)] and asked == asks
+
+
 def test_without_pictures_its_menus_still_work(work):
     panel = Panel(screen())
     panel.shot = lambda *_, **__: (_ for _ in ()).throw(RuntimeError("Allow Screen Recording"))
@@ -1102,3 +1119,110 @@ def test_a_terminal_anywhere_gets_one_line_or_asks(app):
 
 def test_several_lines_ask_in_an_app_that_lists_nothing():
     assert recipe.final((("type", "a\nb"),), {**screen(), "app": "NewShell"}, "NewShell") == ["Paste several lines"]
+
+
+@pytest.mark.parametrize("kind", ["hover", "right"])
+def test_hover_and_right_click_are_looked_at_before_anything_else(work, kind):
+    got = recipe.plan("x", APPS["notes"], STATE, lambda *_, **__: reply("Notes", f"{kind} 1 2 A", "press return"), picture=b"j")
+    assert got.steps == ((kind, "1 2 A"),) and got.again
+    _, log, _, prompts, end = work(LOOK, reply("Notes", f"{kind} 100 200 Menu"), OK)
+    assert log == [(kind, 100, 200)] and len(prompts) == 3 and end.steps == []
+
+
+@pytest.mark.parametrize("last, rounds", [({}, 2), ({"last": True}, 1)])
+def test_a_hover_that_changes_something_is_done_only_when_the_model_says_so(work, real_size, last, rounds):
+    got, _, _, prompts, _ = work(reply("Notes", "hover 500 500 Start", **last), OK, panel=Hovered(START), state=NOTHING)
+    assert got.status == "done" and len(prompts) == rounds
+
+
+class Hovered(Film):
+    def hover(self, *a, **k):
+        super().hover(*a, **k)
+        self.film = [OPENED]
+
+
+def test_a_right_click_asks_only_when_the_model_calls_it_risky(work):
+    delete = {"role": "button", "name": "Delete"}
+    for step, more, asks in (("right", {}, []), ("right", {"risky": True}, ["Do it?"]), ("at", {}, ["Delete?"])):
+        panel = Panel(screen(title="after"))
+        panel.there = delete
+        *_, asked, _, _ = work(LOOK, reply("Notes", f"{step} 1 1 Delete", **more), OK, panel=panel)
+        assert asked == asks
+    assert recipe.final([("right", "1 1 x"), ("press", "return")], screen(item(1, "button", "Send", focused=True)), "Notes") == []
+
+
+class Named(Panel):
+    """These controls are there, at places of the grid."""
+
+    def __init__(self, there):
+        super().__init__(screen(title="after"))
+        self.places = there
+
+    def under(self, app, x, y, cancelled=None):
+        return {"role": "button", "name": self.places[x, y]} if (x, y) in self.places else {}
+
+
+@pytest.mark.parametrize("there, clicked", [
+    ({(515, 500): "play", (515, 515): "play"}, (515, 500)),
+    ({(515, 485): "Play", (515, 500): "Play", (515, 515): "Play"}, (515, 500)),  # one tall button
+    ({(500, 500): "Play song", (515, 500): "Play"}, (500, 500)),
+    ({(515, 500): "Stop"}, (500, 500)),
+    ({(500, 485): "Play", (500, 515): "Play"}, (500, 500)),  # either of two rows
+    ({(515, 485): "Play", (515, 515): "Play"}, (500, 500)),
+])
+def test_a_point_beside_the_named_control_moves_onto_it(work, there, clicked):
+    _, log, *_ = work(LOOK, reply("Notes", "at 500 500 Play"), OK, panel=Named(there))
+    assert log == [("at", *clicked, 1)]
+
+
+def test_a_moved_click_is_judged_by_what_it_will_click(work):
+    _, log, asked, *_ = work(LOOK, reply("Notes", "at 500 500 Delete"), OK, panel=Named({(515, 500): "Delete"}), yes=False)
+    assert asked == ["Delete?"] and log == []
+    real = recipe._aimed(("at", "500 500 Delete"), APPS["notes"], Named({(515, 500): "Delete"}), True, lambda: False)
+    assert real == (("at", "515 500 Delete"), {"role": "button", "name": "Delete"})
+
+
+def test_return_in_a_right_click_menu_asks(work):
+    keys = reply("Notes", "press down", "press return")
+    *_, asked, _, _ = work(LOOK, reply("Notes", "right 1 1 Report"), keys, OK, yes=False)
+    assert asked == ["Press Return in that menu?"]
+    *_, asked, _, _ = work(LOOK, reply("Notes", "right 1 1 Report"), reply("Notes", "at 300 300 Rename", "type New", "press return"), OK)
+    assert asked == []
+
+
+@pytest.mark.parametrize("steps, asks", [
+    ("press return", True), ("press down|press space", True), ("press escape|press return", False),
+    ("set 1 Bob|press return", False), ("at 1 1 Rename|press return", False),
+])
+def test_what_closes_a_right_click_menu(steps, asks):
+    steps = [tuple(s.split(" ", 1)) for s in steps.split("|")]
+    assert recipe._in_menu([("right", "1 1 x")], steps) == asks
+    assert not recipe._in_menu([("right", "1 1 x"), ("press", "return")], steps)  # it closed with that one
+
+
+def test_a_yes_in_the_menu_is_no_yes_to_sending(work):
+    chat = screen(item(1, "area", "Message", focused=True))
+    *_, asked, _, _ = work(LOOK, reply("Notes", "right 1 1 Hello"), reply("Notes", "press down", "press return"),
+                           reply("Notes", "type hi", "press return"), OK, state=chat, screens=(chat,))
+    assert asked == ["Press Return in that menu?", "Press Return?"]
+
+
+def test_a_nameless_field_is_not_left_for_its_label():
+    class Form(Panel):
+        def under(self, app, x, y, cancelled=None):
+            return {"role": "text", "name": "Email"} if y < 500 else {"role": self.kind, "name": ""}
+
+    for kind in ("field", "AXGroup"):  # nor is a label ever aimed at
+        form = Form()
+        form.kind = kind
+        assert recipe._aimed(("at", "500 500 Email"), APPS["notes"], form, True, lambda: False)[0] == ("at", "500 500 Email")
+
+
+def test_an_aimed_click_that_shows_nothing_is_not_done_twice(work, real_size):
+    class Mute(Film):
+        def under(self, app, x, y, cancelled=None):
+            return {"role": "button", "name": "Start"} if y > 505 else {}
+
+    _, log, *_ = work(LOOK, reply("Notes", "at 500 500 Start"), reply("Notes", "at 500 498 Start"), OK, OK,
+                      panel=Mute(START), state=STATE, screens=(STATE,))
+    assert log == [("at", 500, 515, 1)]

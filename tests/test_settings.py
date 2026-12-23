@@ -4,7 +4,7 @@ from types import SimpleNamespace as NS
 
 import pytest
 
-from silent_dive import settings
+from silent_dive import recipe, settings
 
 
 @pytest.fixture(autouse=True)
@@ -48,10 +48,22 @@ def fakes(monkeypatch):
 ])
 def test_each_name_opens_its_brain(fakes, monkeypatch, chosen, opened):
     monkeypatch.setattr(settings, "settings", lambda: chosen)
+    monkeypatch.setattr(recipe, "own_grid", None)
     assert settings.open_brain() == opened
+    assert recipe.own_grid == (opened[0] == "Planner")
 
 
 def test_an_unknown_brain_says_what_to_pick_and_not_the_key():
     with pytest.raises(RuntimeError, match="local, openrouter, claude, codex") as error:
         settings.open_brain(chosen={"SILENT_DIVE_BRAIN": "sk-pasted", "OPENROUTER_API_KEY": "sk-secret"})
     assert "sk-" not in str(error.value)  # not even a key pasted on the wrong line
+
+
+def test_only_the_local_model_is_told_its_own_grid(monkeypatch):
+    import cv2
+    import numpy as np
+
+    picture = cv2.imencode(".jpg", np.zeros((588, 600, 3), np.uint8))[1].tobytes()
+    for grid, size in ((True, (1000, 1000)), (False, (600, 588))):
+        monkeypatch.setattr(recipe, "own_grid", grid)
+        assert recipe._size(picture) == size

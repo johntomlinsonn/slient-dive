@@ -1,3 +1,4 @@
+import copy
 import json
 import re
 import subprocess
@@ -194,6 +195,10 @@ def test_spotify_lists_nothing_and_is_used_by_its_picture():
     world.at(app("Spotify"), 550, 940)
     world.at(app("Spotify"), 550, 115 + 180)
     world.drag(app("Spotify"), 860, 940, 980, 940)
+    before = copy.deepcopy(world.data)
+    world.hover(app("Spotify"), 550, 940)
+    world.right(app("Spotify"), 550, 940)
+    assert world.data == before and world.trace[-2:] == ["hover 550 940 (Pause)", "right 550 940 (Pause)"]
     music = world.data["spotify"]
     assert (music["track"], music["playing"], music["volume"]) == ("Slow Rain", True, 100)
     assert read(world, "Spotify")["items"] == [] and world.missing() == []

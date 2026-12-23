@@ -22,6 +22,10 @@ for line in sys.stdin:
         print({{"Notes": "anBlZw==", "Locked": "denied", "Slow": "late"}}.get(m["app"][3:-4], "away"), flush=True)
     elif m["state"] == "under":
         print(json.dumps({{"role": "button", "name": "Send"}}) if m["x"] == 1 else "gone", flush=True)
+    elif m["state"] in ("right", "hover"):
+        print("ok" if (m["x"], m["y"]) == (1, 2) else "gone", flush=True)
+    elif m["state"] == "stroke":
+        print("ok" if m["path"] == [1, 2.5, 3, 4] else "gone", flush=True)
     elif m["state"] in ("at", "drag", "scroll"):
         want = {{"at": {{"x": 1, "y": 2, "count": 2}}, "drag": {{"x": 1, "y": 2, "x2": 3, "y2": 4}},
                 "scroll": {{"x": 1, "y": 2, "dy": -300}}}}[m["state"]]
@@ -131,11 +135,21 @@ def test_pointing_at_the_picture(panel):
     assert p.under(notes, 1, 2) == {"role": "button", "name": "Send"}
     p.at(notes, 1, 2, count=2)
     p.drag(notes, 1, 2, 3, 4)
+    p.stroke(notes, [1, 2.5, 3, 4])
     p.scroll(notes, 1, 2, -300)
     with pytest.raises(Gone):
         p.under(notes, 5, 5)
     with pytest.raises(Gone):
         p.at(notes, 5, 5)
+
+
+def test_right_click_and_hover(panel):
+    p, notes = panel(""), Path("/A/Notes.app")
+    p.right(notes, 1, 2)
+    p.hover(notes, 1, 2)
+    for act in (p.right, p.hover):
+        with pytest.raises(Gone):
+            act(notes, 5, 5)
 
 
 def test_missing_permissions(panel):
@@ -175,3 +189,19 @@ def test_nothing_is_done_while_the_user_moves_the_mouse_nor_right_after(panel):
     place[0] = 200
     p.hands.look()
     assert p.click(notes, 2, cancelled=lambda: True) is None  # cancelled while waiting: no click, no error
+
+
+@pytest.mark.parametrize("act", ["at", "right", "hover", "drag", "stroke", "scroll"])
+def test_what_we_move_the_pointer_for_is_not_the_users_move(panel, monkeypatch, act):
+    p, place = panel(""), [0, 0]
+    p.hands = Hands(esc=lambda: False, pointer=lambda: tuple(place))
+
+    def moves(*_, **__):
+        place[0] += 300
+        p.hands.look()
+        return "ok"
+
+    monkeypatch.setattr(p, "_request", moves)
+    getattr(p, act)(Path("/A/Notes.app"), *{"drag": (1, 2, 3, 4), "stroke": ([1, 2, 3, 4],), "scroll": (1, 2, 3)}.get(act, (1, 2)))
+    p.hands.look()
+    assert not p.hands.busy()

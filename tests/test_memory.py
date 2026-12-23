@@ -65,11 +65,13 @@ def test_items_by_name_and_what_is_never_replayed(clock):
     did(memory, "tell me", ["say hi"])
     did(memory, "click that", ["click 4"], state=state((4, "row", "a"), (5, "row", "a")))
     did(memory, "click there", ["at 100 200 Save"])
+    did(memory, "point there", ["hover 100 200 Save"])
+    did(memory, "its menu", ["right 100 200 Save"])
     clock.t += 121
     moved = state((7, "button", "Save"), (9, "field", "Name"))
     assert memory.recall("save it as bob", "Notes", moved) == ["set 9 bob", "click 7"]
     assert memory.recall("save it as bob", "Notes") is None
-    for request in ("send it", "what is it", "tell me", "click that", "click there"):
+    for request in ("send it", "what is it", "tell me", "click that", "click there", "point there", "its menu"):
         assert memory.recall(request, "Notes") is None
 
 

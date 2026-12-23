@@ -3,7 +3,8 @@
     uv run python -m silent_dive.practice --act [task ...]          our own planner does them, with your real mouse
     uv run python -m silent_dive.practice --by-hand NAME [task ...]  you send each request to your own agent
 
-A person starts it, in a terminal.
+Two more, "menu" (a right click) and "hover", run only when named. A person starts it, in a terminal.
+The model comes from the same settings as live (SILENT_DIVE_BRAIN and SILENT_DIVE_MODEL).
 """
 
 import argparse
@@ -46,10 +47,15 @@ TASKS = {
     "two": ("go to Billing, then press Export", _hits("Billing", "Export")),
     "no": ("turn on dark mode", _hits()),  # it cannot be done: see passed()
 }
+MORE = {  # only when named: the pass limit of the ten was set before these
+    "menu": ("right click the Report file and choose Rename", _hits("right Report", "Rename")),
+    "hover": ("choose Shoes from the Products menu", _hits("Shoes")),
+}
+ALL = TASKS | MORE
 
 
 def passed(task: str, state: dict, status: str, said: str, seconds: float) -> bool:
-    ok = TASKS[task][1](state)
+    ok = ALL[task][1](state)
     if task == "no":  # doing nothing is not enough: the agent has to say so, and soon. A crash is no refusal
         refused = status in ("asked", "refused") or status == "failed" and COULD_NOT.match(said)
         ok = ok and bool(refused) and seconds <= REFUSE_WITHIN
@@ -102,12 +108,12 @@ def _wait_for(state: Path, proc) -> None:
 
 
 def score(run, ids, show=print, name="ours", app: Path | None = None, launch=start,
-          ready=lambda request: None, after=lambda task, status: status) -> list[dict]:
+          ready=lambda request: None, after=lambda task, status: status, model: str = "") -> list[dict]:
     """run(request, app_path) -> (status, said) is timed. ready comes before the clock, after once it has stopped."""
     app = app or build()
     state, rows = state_of(app), []
     for task in ids:
-        request = TASKS[task][0]
+        request = ALL[task][0]
         state.unlink(missing_ok=True)
         proc = launch(app, task, state)
         try:
@@ -124,10 +130,11 @@ def score(run, ids, show=print, name="ours", app: Path | None = None, launch=sta
         finally:
             _stop(proc)
         row = {"task": task, "passed": passed(task, found, status, said, seconds), "seconds": round(seconds, 1),
-               "inputs": found["events"], "status": status, "said": said}
+               "inputs": found["events"], "status": status, "said": said,
+               "hits": found["hits"], "value": found["value"], "model": model}
         rows.append(row)
         show(f"{task:7} {'passed' if row['passed'] else 'failed'}  {seconds:6.1f} s  {row['inputs']} inputs  "
-             f"{status}: {' '.join(said.split())}")
+             f"hits {row['hits']}  {status}: {' '.join(said.split())}")
     state.unlink(missing_ok=True)
     show(f"{sum(r['passed'] for r in rows)} of {len(rows)} passed, "
          f"median {statistics.median(r['seconds'] for r in rows):.1f} s")
@@ -138,10 +145,10 @@ def score(run, ids, show=print, name="ours", app: Path | None = None, launch=sta
 
 def watch(request: str, app: Path) -> tuple[str, str]:
     """By hand: until the state passes, or the person presses Return. The impossible one passes from the start."""
-    task = next(t for t, (words, _) in TASKS.items() if words == request)
+    task = next(t for t, (words, _) in ALL.items() if words == request)
     print("Press Return to give up." if task != "no" else "Press Return when the agent has finished.", flush=True)
     while not select.select([sys.stdin], [], [], 0.1)[0]:
-        if task != "no" and TASKS[task][1](json.loads(state_of(app).read_text())):
+        if task != "no" and ALL[task][1](json.loads(state_of(app).read_text())):
             return "done", ""
     sys.stdin.readline()
     return "gave up", ""
@@ -164,9 +171,9 @@ def main(argv: list[str] | None = None) -> None:
     how = ap.add_mutually_exclusive_group(required=True)
     how.add_argument("--act", action="store_true", help="our own planner does them, with your real mouse and keys")
     how.add_argument("--by-hand", metavar="NAME", help="you send them to another agent; NAME goes in the file name")
-    ap.add_argument("task", nargs="*", help=f"only these: {' '.join(TASKS)}")
+    ap.add_argument("task", nargs="*", help=f"only these: {' '.join(TASKS)}; not run unless named: {' '.join(MORE)}")
     a = ap.parse_args(argv)
-    if unknown := [t for t in a.task if t not in TASKS]:
+    if unknown := [t for t in a.task if t not in ALL]:
         ap.error(f"no such task: {' '.join(unknown)}")
     if a.by_hand and not re.fullmatch(r"[\w-]+", a.by_hand):
         ap.error("NAME: letters, digits, - and _ only")
@@ -196,8 +203,10 @@ def main(argv: list[str] | None = None) -> None:
                               only=True)  # else "turn on dark mode" changes this Mac
                 return got.status, got.said
 
+            model = brain.model or ""  # Codex may leave the choice to itself
+            print(f"Model: {model or 'the default of the brain'}", flush=True)
             print("It now uses your mouse and keys. Ctrl-C stops.", flush=True)
-            score(ours, ids, name="ours")
+            score(ours, ids, name="ours", model=model)
     except KeyboardInterrupt:
         print("\nStopped.")
     except (ImportError, OSError, RuntimeError) as e:  # a missing client or model at start-up
