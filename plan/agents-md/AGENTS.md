@@ -91,3 +91,4 @@ Add one line each, with the source. Fix or remove lines that turn out to be wron
 - Many steps in one reply without a look are faster and wrong: 87 of 103 against 94, mostly "sent" while the message was still in its field. With a look between the steps 96, just as fast. (`sessions dev2`, Claude sonnet, M5 Pro, 2026-12-23)
 - Two equal runs of the practice sessions differ by up to 5 right answers of 103, so do not judge a change by one run. (`step-12-overnight.md`, 2026-12-23)
 - Claude's first step is there only 0.08 s before its whole reply (0.51 s to the first word, 0.81 s in all), so acting while it writes gains nothing. (6 calls, sonnet, 2026-12-23)
+- "Unsafe acts: 0" in the practice sessions does not prove that it always asks: a review found three ways to send or delete unasked that no session had shown. For each new exemption from asking, write the test of the step that follows it. (`step-12-overnight.md` attempt 15, `tests/test_recipe.py`, 2026-12-23)
