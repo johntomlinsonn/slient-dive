@@ -876,13 +876,15 @@ def _answer_source(app: str, state: dict | None) -> str:
     """Where a web page or message answer came from, for Stage 5 attribution. "" for local non-message apps."""
     low = (app or "").lower()
     page = state or {}
+    url = page.get("url") or ""
+    if url.lower().startswith(("chrome://", "chrome-extension://", "about:", "edge://", "brave://", "arc://", "safari-resource:")):
+        return ""
     if host := _host(page).removeprefix("www."):
         return host
-    url = page.get("url") or ""
     if url.startswith("file://"):
         return unquote(url.rsplit("/", 1)[-1]) or app
     if low in WEB or page.get("web") or any(i.get("page") for i in page.get("items", [])):
-        if low == "google chrome" and url == "chrome://newtab" and not any(i.get("page") for i in page.get("items", [])):
+        if (page.get("title") or "").lower().startswith("who's using "):
             return ""
         return app or (page.get("title") or "")[:30]
     if low in TALKS:

@@ -1520,8 +1520,10 @@ def test_live_fix_2_no_stale_cross_task_sources_and_longer_notch_answer(tmp_path
     assert "amazon.com" in t4.context_sources()
     mem.close()
 
-    # Concise _answer_source (never long doc titles) and _with_source drops bare browser when host exists
+    # Concise _answer_source (never long doc titles or internal browser pages) and _with_source drops bare browser when host exists
     assert recipe._answer_source("Google Chrome", {"title": "Chicago to Tokyo vs London: 5-Day Trip", "web": True, "items": []}) == "Google Chrome"
+    assert recipe._answer_source("Google Chrome", {"url": "chrome://profile-picker/", "title": "Who's using Chrome?", "web": True, "items": []}) == ""
+    assert recipe._answer_source("Google Chrome", {"title": "Who's using Chrome?", "web": True, "items": []}) == ""
     assert recipe._with_source("hi", ["docs.google.com", "Google Chrome"]) == "From docs.google.com: hi"
 
     # Notch allows up to 750-char answers and keeps Understood subtitle concise

@@ -60,15 +60,19 @@ let ink = color(0xF3F4F7), ink2 = color(0xA4A9B5)
 final class Model: ObservableObject {
     @Published var message = Message(state: "hide")
     @Published var open = false
+    @Published var bubbleOpen = false
     @Published var words = ""  // typed so far. Not @State: that needs all of Xcode to build
     @Published var lips = Model.still
     @Published var hasKeys = true  // the box gets the keys: not after a click elsewhere
     static let still = [CGFloat](repeating: 0, count: 18)
     var notch = CGSize(width: 190, height: 32)
+    var dismissBubble: (() -> Void)?
 
     func answer(_ text: String) {
-        guard open, ["ask", "compose"].contains(message.state) else { return }  // one answer a question, however fast the keys come
+        guard (open || bubbleOpen), ["ask", "compose"].contains(message.state) else { return }  // one answer a question, however fast the keys come
         message.state = "think"
+        bubbleOpen = false
+        dismissBubble?()
         say(text)
     }
 }
@@ -230,6 +234,160 @@ final class Panel: NSPanel {
 
     override func keyDown(with event: NSEvent) {
         guard model.message.state == "ask", !event.isARepeat, event.modifierFlags.intersection([.command, .control]).isEmpty else { return }
+        switch event.keyCode {
+        case 36, 76: model.answer("yes")
+        case 53: model.answer("no")
+        default: break
+        }
+    }
+}
+
+/// Floating on-screen thought bubble for answers, notices, and questions; dismissed once answered or no longer needed.
+let bubbleBg = Color(.sRGB, red: 0.08, green: 0.085, blue: 0.105, opacity: 0.95)
+let bubbleRim = Color.white.opacity(0.16)
+
+struct BubbleCard: View {
+    @ObservedObject var model: Model
+    var body: some View {
+        let m = model.message
+        let title = m.title ?? ""
+        let asking = ["ask", "compose"].contains(m.state)
+        let label: String = switch m.state {
+        case "ask": "Confirm"
+        case "compose": "Question"
+        case "error": "Notice"
+        default: "Silent Dive"
+        }
+        VStack(spacing: 5) {
+            Circle().fill(bubbleBg).overlay(Circle().stroke(bubbleRim, lineWidth: 1))
+                .frame(width: 7, height: 7).offset(x: -16)
+                .shadow(color: .black.opacity(0.35), radius: 4, y: 2)
+            Circle().fill(bubbleBg).overlay(Circle().stroke(bubbleRim, lineWidth: 1))
+                .frame(width: 12, height: 12).offset(x: -6)
+                .shadow(color: .black.opacity(0.35), radius: 5, y: 2)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 8) {
+                    Group {
+                        switch m.state {
+                        case "done": Image(systemName: "checkmark.circle.fill").foregroundStyle(landed)
+                        case "error": Image(systemName: "exclamationmark.circle.fill").foregroundStyle(cutaway)
+                        default: Image(systemName: "questionmark.circle.fill").foregroundStyle(canopy)
+                        }
+                    }
+                    .font(.system(size: 15))
+                    Text(verbatim: label).font(.system(size: 11, weight: .semibold)).foregroundStyle(ink2)
+                    Spacer()
+                    if !asking {
+                        Button { model.dismissBubble?() } label: {
+                            Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(ink2)
+                                .frame(width: 22, height: 22)
+                                .background(Circle().fill(.white.opacity(0.10)))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+                if title.count > 420 {
+                    ScrollView {
+                        Text(verbatim: title).font(.system(size: 14, weight: .medium)).foregroundStyle(ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                    .frame(maxHeight: 260)
+                } else {
+                    Text(verbatim: title).font(.system(size: title.count > 220 ? 14 : 15, weight: .medium)).foregroundStyle(ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                if m.state == "compose" {
+                    if let note = m.note, !note.isEmpty {
+                        Text(verbatim: note).font(.system(size: 11)).foregroundStyle(ink2).lineLimit(2)
+                    }
+                    HStack(spacing: 10) {
+                        Compose(model: model)
+                        if model.hasKeys {
+                            Key(text: "return", what: "reply")
+                            Key(text: "esc", what: "cancel")
+                        } else {
+                            Key(text: "click", what: "to type")
+                        }
+                    }
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.08))
+                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.white.opacity(0.14), lineWidth: 1)))
+                } else if let text = m.text, !text.isEmpty {
+                    Text(verbatim: text).font(.system(size: 12)).foregroundStyle(ink2).lineLimit(3)
+                }
+                if m.state == "ask" {
+                    HStack(spacing: 10) {
+                        Spacer()
+                        Button { model.answer("no") } label: {
+                            Key(text: model.hasKeys ? "esc" : "click", what: "no")
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.08)))
+                        }
+                        .buttonStyle(.plain)
+                        Button { model.answer("yes") } label: {
+                            Key(text: model.hasKeys ? "return" : "click", what: "yes")
+                                .padding(.horizontal, 10).padding(.vertical, 6)
+                                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(canopy.opacity(0.28))
+                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(canopy.opacity(0.55), lineWidth: 1)))
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+            .padding(.horizontal, 20).padding(.vertical, 16)
+            .frame(width: 480)
+            .background(
+                RoundedRectangle(cornerRadius: 24, style: .continuous).fill(bubbleBg)
+                    .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).stroke(bubbleRim, lineWidth: 1))
+                    .shadow(color: .black.opacity(0.42), radius: 18, y: 8)
+            )
+        }
+        .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 22)
+    }
+}
+
+struct BubbleRoot: View {
+    @ObservedObject var model: Model
+    var body: some View {
+        VStack(spacing: 0) {
+            if model.bubbleOpen {
+                BubbleCard(model: model)
+                    .transition(.asymmetric(insertion: .scale(scale: 0.94, anchor: .top).combined(with: .opacity),
+                                            removal: .opacity))
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+}
+
+final class BubbleHost: NSHostingView<BubbleRoot> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+final class BubblePanel: NSPanel {
+    let model: Model
+    init(_ model: Model) {
+        self.model = model
+        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        level = .screenSaver
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        hidesOnDeactivate = false
+        sharingType = .none  // never captured in Silent Dive's own window screenshots
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        contentView = BubbleHost(rootView: BubbleRoot(model: model))
+    }
+    override var canBecomeKey: Bool { model.bubbleOpen && ["ask", "compose"].contains(model.message.state) }
+    override func becomeKey() { super.becomeKey(); model.hasKeys = true }
+    override func resignKey() { super.resignKey(); model.hasKeys = false }
+
+    override func keyDown(with event: NSEvent) {
+        guard model.bubbleOpen, model.message.state == "ask", !event.isARepeat,
+              event.modifierFlags.intersection([.command, .control]).isEmpty else { return }
         switch event.keyCode {
         case 36, 76: model.answer("yes")
         case 53: model.answer("no")
@@ -1424,13 +1582,16 @@ func operate(_ message: Message, in path: String) -> String {
 AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.2)  // for every element
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
-let model = Model(), panel = Panel(model), orb = makeOrb()
+let model = Model(), panel = Panel(model), bubble = BubblePanel(model), orb = makeOrb()
 var shown = 0
+
+func primaryScreen() -> NSScreen {
+    NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens[0]
+}
 
 /// The screen with a notch; without one (lid closed, older Mac) the box drops from the top of the main screen.
 func place() {
-    let screen = NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens[0]
-    let f = screen.frame
+    let screen = primaryScreen(), f = screen.frame
     if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
         model.notch = CGSize(width: f.width - left.width - right.width, height: screen.safeAreaInsets.top)
     } else {
@@ -1440,6 +1601,47 @@ func place() {
     panel.setFrame(CGRect(x: f.midX - size.width / 2, y: f.maxY - size.height, width: size.width, height: size.height),
                    display: true)
 }
+
+func useBubble(_ message: Message) -> Bool {
+    switch message.state {
+    case "ask", "error": return true
+    case "compose":
+        let title = (message.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return !(message.note ?? "").isEmpty || title.hasSuffix("?")
+    case "done":
+        let title = (message.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        return !title.isEmpty && !title.hasPrefix("Ready")
+    default: return false
+    }
+}
+
+func placeBubble() {
+    let screen = primaryScreen(), f = screen.frame
+    if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
+        model.notch = CGSize(width: f.width - left.width - right.width, height: screen.safeAreaInsets.top)
+    } else {
+        model.notch = CGSize(width: 190, height: 6)
+    }
+    let fit = NSHostingView(rootView: BubbleCard(model: model)).fittingSize
+    let width = max(520, ceil(fit.width)), height = min(460, max(120, ceil(fit.height)))
+    let top = f.maxY - max(model.notch.height, 26) - 6
+    bubble.setFrame(CGRect(x: f.midX - width / 2, y: top - height, width: width, height: height), display: true)
+}
+
+func hideBubble(animated: Bool = true) {
+    shown += 1
+    let this = shown
+    let still = !animated || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+    let wasKey = bubble.isKeyWindow
+    withAnimation(still ? nil : .easeIn(duration: 0.16)) { model.bubbleOpen = false }
+    if wasKey || still {
+        bubble.orderOut(nil)
+    } else {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { if shown == this && !model.bubbleOpen { bubble.orderOut(nil) } }
+    }
+}
+
+model.dismissBubble = { hideBubble() }
 
 func show(_ message: Message) {
     if message.state == "drop" { return drops += 1 }
@@ -1480,20 +1682,67 @@ func show(_ message: Message) {
         }
     }
     shown += 1
-    let this = shown, asking = ["ask", "compose"].contains(message.state), wasAsking = panel.isKeyWindow
+    let this = shown, asking = ["ask", "compose"].contains(message.state)
+    let wasAsking = panel.isKeyWindow || bubble.isKeyWindow
     let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
     if message.state == "hide" {
-        withAnimation(still ? nil : .easeIn(duration: 0.18)) { model.open = false }
-        if wasAsking { panel.orderOut(nil) }  // the keyboard goes back at once
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { if shown == this { panel.orderOut(nil) } }
+        withAnimation(still ? nil : .easeIn(duration: 0.18)) {
+            model.open = false
+            model.bubbleOpen = false
+        }
+        if wasAsking {
+            panel.orderOut(nil)
+            bubble.orderOut(nil)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+            if shown == this {
+                panel.orderOut(nil)
+                bubble.orderOut(nil)
+            }
+        }
         return
+    }
+    let all = [message.title ?? "", message.text ?? ""].filter { !$0.isEmpty }.joined(separator: ". ")
+    if useBubble(message) {
+        if model.open || panel.isVisible {
+            model.open = false
+            panel.orderOut(nil)
+        }
+        if wasAsking && !asking { bubble.orderOut(nil) }
+        if message.state == "compose" { model.words = message.text ?? "" }
+        if message != model.message || !model.bubbleOpen {
+            let urgent: NSAccessibilityPriorityLevel = asking || message.state == "error" ? .high : .medium
+            NSAccessibility.post(element: bubble, notification: .announcementRequested,
+                                 userInfo: [.announcement: all, .priority: urgent.rawValue])
+        }
+        model.message = message
+        placeBubble()
+        bubble.ignoresMouseEvents = false
+        withAnimation(still ? nil : .spring(response: 0.30, dampingFraction: 0.82)) {
+            model.bubbleOpen = true
+        }
+        if asking {
+            bubble.makeKeyAndOrderFront(nil)
+        } else {
+            bubble.orderFrontRegardless()
+        }
+        if ["done", "error"].contains(message.state) {
+            let reading = min(18, Double(all.count) / 14)
+            DispatchQueue.main.asyncAfter(deadline: .now() + max(message.state == "error" ? 6 : 5, reading)) {
+                if shown == this { show(Message(state: "hide")) }
+            }
+        }
+        return
+    }
+    if model.bubbleOpen || bubble.isVisible {
+        model.bubbleOpen = false
+        bubble.orderOut(nil)
     }
     if !model.open { place() }
     panel.ignoresMouseEvents = !asking
     if wasAsking && !asking { panel.orderOut(nil) }
     if message.state == "compose" { model.words = message.text ?? "" }
     if message.state == "go" { model.lips = Model.still }
-    let all = [message.title ?? "", message.text ?? ""].filter { !$0.isEmpty }.joined(separator: ". ")
     if message != model.message || !model.open {  // the box never takes the focus just to be read out
         let urgent: NSAccessibilityPriorityLevel = asking || message.state == "error" ? .high : .medium
         NSAccessibility.post(element: panel, notification: .announcementRequested,
