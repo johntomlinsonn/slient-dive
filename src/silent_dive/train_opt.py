@@ -176,6 +176,20 @@ class TrainConfig:
             raise ValueError(f"vert_scale must be in [0, 1), got {self.vert_scale}")
         if not (0.0 <= self.frame_drop < 1.0):
             raise ValueError(f"frame_drop must be in [0, 1), got {self.frame_drop}")
+        if self.epochs < 0:
+            raise ValueError(f"epochs must be >= 0, got {self.epochs}")
+        if self.lr <= 0.0:
+            raise ValueError(f"lr must be > 0, got {self.lr}")
+        if self.batch_size < 1:
+            raise ValueError(f"batch_size must be >= 1, got {self.batch_size}")
+        if not (0.0 <= self.warmup_frac <= 1.0):
+            raise ValueError(f"warmup_frac must be in [0, 1], got {self.warmup_frac}")
+        if not (0.0 <= self.min_lr_ratio <= 1.0):
+            raise ValueError(f"min_lr_ratio must be in [0, 1], got {self.min_lr_ratio}")
+        if self.grad_clip < 0.0:
+            raise ValueError(f"grad_clip must be >= 0, got {self.grad_clip}")
+        if not (0.0 <= self.betas[0] < 1.0 and 0.0 <= self.betas[1] < 1.0):
+            raise ValueError(f"betas must be in [0, 1), got {self.betas}")
         if self.amp_dtype not in _VALID_AMP_DTYPES:
             raise ValueError(f"amp_dtype must be one of {_VALID_AMP_DTYPES}, got {self.amp_dtype!r}")
         if self.speed_range[0] <= 0 or self.speed_range[0] > self.speed_range[1]:
@@ -742,9 +756,10 @@ class LoRALinear(nn.Module):
 
     @torch.no_grad()
     def merge_and_unload(self) -> nn.Linear:
-        """Fold `scaling * (lora_B @ lora_A)` into `base.weight` and return the bare `nn.Linear`."""
+        """Fold `scaling * (lora_B @ lora_A)` into `base.weight`, restore `requires_grad`, and return `nn.Linear`."""
         delta = (self.lora_B @ self.lora_A) * self.scaling
         self.base.weight.add_(delta.to(device=self.base.weight.device, dtype=self.base.weight.dtype))
+        self.base.weight.requires_grad_(True)
         return self.base
 
 
@@ -788,6 +803,10 @@ def inject_lora(model: Any, cfg: TrainConfig) -> list[str]:
     if cfg.lora_scope not in _VALID_LORA_SCOPES:
         raise ValueError(f"lora_scope must be one of {_VALID_LORA_SCOPES}, got {cfg.lora_scope!r}")
     net = _unwrap_module(model)
+
+    existing_lora = [name for name, mod in net.named_modules() if isinstance(mod, LoRALinear)]
+    if existing_lora:
+        return existing_lora
 
     for p in net.parameters():
         p.requires_grad_(False)
@@ -1148,7 +1167,14 @@ def build_scheduler(
     cfg: TrainConfig,
     total_steps: int,
 ) -> torch.optim.lr_scheduler.LRScheduler:
-    """Build LR scheduler supporting `onecycle`, `onecycle_fix`, `cosine`, and `wsd`."""
+    """Build LR scheduler supporting `onecycle`, `onecycle_fix`, `cosine`, and `wsd`.
+
+    For `ScheduleFreeAdamW` (which performs its own internal warmup and requires a constant
+    external LR and beta1), returns a constant 1.0 LambdaLR so neither LR nor `betas[0]` is mutated.
+    """
+    if isinstance(opt, ScheduleFreeAdamW) or cfg.optimizer == "schedule_free":
+        return torch.optim.lr_scheduler.LambdaLR(opt, lr_lambda=lambda _: 1.0)
+
     steps = max(1, int(total_steps))
     max_lrs = [float(g["lr"]) for g in opt.param_groups]
 
@@ -1176,10 +1202,13 @@ def build_scheduler(
         def _cosine_mult(step: int) -> float:
             if steps <= 1:
                 return 1.0
-            if warmup_steps > 0 and step < warmup_steps:
-                return min_ratio + (1.0 - min_ratio) * ((step + 1) / warmup_steps)
-            decay_steps = max(1, (steps - 1) - warmup_steps)
-            progress = min(1.0, max(0.0, (step - warmup_steps) / decay_steps))
+            peak = min(warmup_steps - 1, steps - 1) if warmup_steps > 0 else 0
+            if warmup_steps > 0 and step < peak:
+                return min_ratio + (1.0 - min_ratio) * ((step + 1) / (peak + 1))
+            if step == peak:
+                return 1.0
+            decay_steps = max(1, (steps - 1) - peak)
+            progress = min(1.0, max(0.0, (step - peak) / decay_steps))
             return min_ratio + 0.5 * (1.0 - min_ratio) * (1.0 + math.cos(math.pi * progress))
 
         return torch.optim.lr_scheduler.LambdaLR(opt, lr_lambda=_cosine_mult)

@@ -114,7 +114,8 @@ def start_readers() -> ProcessPoolExecutor:
 def experiment(participant: str, commands: list[Clip], requests: list[Clip]) -> dict:
     """Saved with each stage. The next one must match all of it, or it would mix two experiments."""
     ids = "\n".join(sorted(c.id for c in [*commands, *requests]))
-    return {"participant": participant, "clips": hashlib.sha256(ids.encode()).hexdigest()[:16], "epochs": tune.EPOCHS, "lr": tune.LR}
+    return {"participant": participant, "clips": hashlib.sha256(ids.encode()).hexdigest()[:16],
+            "epochs": tune.EPOCHS, "lr": tune.LR, "recipe": tune.recipe_hash()}
 
 
 def stage_file(stage: str) -> Path:
@@ -136,7 +137,7 @@ def save(stage: str, title: str, lines: list[str], result: dict, guard: Guard, l
     text = "\n".join([f"# {title}", "", *lines, "", f"{guard}.", "",
                       f"Person: {result['experiment']['participant']}. Mac: {facts['mac']}, training on {DEVICE}, reading on the CPU. "
                       f"Date: {facts['date']}. Commit: {facts['commit']}. Lighting: {lighting}. "
-                      f"{tune.EPOCHS} epochs, learning rate {tune.LR}. 95% ranges from resampling clips.", ""])
+                      f"{tune.EPOCHS} base epochs, base learning rate {tune.LR} (recipe {tune.recipe_hash()}). 95% ranges from resampling clips.", ""])
     path = stage_file(stage)
     path.write_text(json.dumps(result | facts, indent=1))
     path.with_suffix(".md").write_text(text)

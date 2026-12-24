@@ -465,3 +465,81 @@ def test_two_seed_model_soup_averages_two_runs(monkeypatch):
     for k in w0:
         expected = 0.5 * (w0[k].float() + w1[k].float())
         assert torch.allclose(ws[k], expected.to(w0[k].dtype), atol=1e-5)
+
+
+
+def test_audit_tune_defaults_live_stage2_recipe_hash_and_train_opt_fixes(monkeypatch):
+    from silent_dive.train_opt import (
+        ScheduleFreeAdamW,
+        TrainConfig,
+        build_optimizer,
+        build_scheduler,
+        inject_lora,
+        merge_lora,
+    )
+
+    # 1) Shipped defaults use soup_seeds=1 for >=2x MPS speed, and recipe_hash changes on mutation
+    assert tune.CHAPLIN_OPT["soup_seeds"] == 1
+    assert tune.AUTO_AVSR_OPT["soup_seeds"] == 1
+    h1 = tune.recipe_hash()
+    monkeypatch.setitem(tune.CHAPLIN_OPT, "soup_seeds", 2)
+    assert tune.recipe_hash() != h1
+    monkeypatch.setitem(tune.CHAPLIN_OPT, "soup_seeds", 1)
+
+    # 2) Stage 2 includes reviewed "live" clips alongside "mouthed" clips, and skips when >=75% silent
+    monkeypatch.setattr(tune, "DEVICE", "cpu")
+    monkeypatch.setattr(tune, "EPOCHS", 4)
+    monkeypatch.setattr(tune, "LR", 2e-4)
+    monkeypatch.setattr(tune, "BATCH", 4)
+    model = SyntheticModel("chaplin", seed=3)
+    start = {k: v.clone() for k, v in model.model.state_dict().items()}
+    stage_sizes = []
+    real_build_opt = tune.build_optimizer
+
+    def spy_opt(m, cfg, *, total_steps=0, apply_freeze=True):
+        stage_sizes.append(total_steps)
+        return real_build_opt(m, cfg, total_steps=total_steps, apply_freeze=apply_freeze)
+
+    monkeypatch.setattr(tune, "build_optimizer", spy_opt)
+    clips = [
+        CountingClip("c1", "open notes", mode="aloud", seed=1),
+        CountingClip("c2", "close tab", mode="aloud", seed=2),
+        CountingClip("c3", "open notes", mode="live", kind="live", seed=3),
+    ]
+    tune.train(model, start, clips, seed=0)
+    assert len(stage_sizes) == 2  # Stage 2 ran on the "live" clip!
+
+    # 3) merge_lora restores requires_grad=True and inject_lora is idempotent
+    tiny = nn.Sequential(nn.Linear(8, 8))
+    cfg = TrainConfig(lora_rank=2, lora_targets=("0",), lora_scope="all")
+    a1 = inject_lora(tiny, cfg)
+    a2 = inject_lora(tiny, cfg)
+    assert a1 == a2 == ["0"]
+    assert any(p.requires_grad for p in tiny.parameters())
+    merge_lora(tiny)
+    assert tiny[0].weight.requires_grad is True
+
+    # 4) build_scheduler returns constant 1.0 LR and preserves betas[0] for ScheduleFreeAdamW
+    sf_mod = nn.Linear(4, 4)
+    sf_cfg = TrainConfig(optimizer="schedule_free", schedule="onecycle", lr=1e-3)
+    sf_opt = build_optimizer(sf_mod, sf_cfg, total_steps=20, apply_freeze=False)
+    assert isinstance(sf_opt, ScheduleFreeAdamW)
+    sf_sched = build_scheduler(sf_opt, sf_cfg, total_steps=20)
+    for _ in range(10):
+        assert sf_opt.param_groups[0]["lr"] == pytest.approx(1e-3)
+        assert sf_opt.param_groups[0]["betas"][0] == pytest.approx(0.9)
+        sf_opt.step()
+        sf_sched.step()
+
+    # 5) _cosine_mult hits peak once (no duplicate peak)
+    cos_mod = nn.Linear(4, 4)
+    cos_cfg = TrainConfig(schedule="cosine", lr=1.0, warmup_frac=0.2, min_lr_ratio=0.1)
+    cos_opt = torch.optim.AdamW(cos_mod.parameters(), lr=1.0)
+    cos_sched = build_scheduler(cos_opt, cos_cfg, total_steps=10)
+    lrs = []
+    for _ in range(10):
+        lrs.append(cos_opt.param_groups[0]["lr"])
+        cos_opt.step()
+        cos_sched.step()
+    assert sum(abs(v - 1.0) < 1e-6 for v in lrs) == 1
+    assert lrs[-1] == pytest.approx(0.1, abs=1e-5)

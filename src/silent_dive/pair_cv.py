@@ -265,14 +265,14 @@ def main() -> None:
 
     peak = lambda who: resource.getrusage(who).ru_maxrss / 1e9
     notes = [f"Mac: {mac()}, training on {DEVICE}, reading on the CPU. Seed: {a.seed}. "
-             f"{tune.EPOCHS} epochs, learning rate {tune.LR}, {len(folds)} fold(s). These hold for every row.", "",
+             f"{tune.EPOCHS} base epochs, base learning rate {tune.LR} (recipe {tune.recipe_hash()}), {len(folds)} fold(s). These hold for every row.", "",
              f"Took {(time.time() - began) / 60:.1f} min. Peak memory: main process {peak(resource.RUSAGE_SELF):.1f} GB, "
              f"largest other process {peak(resource.RUSAGE_CHILDREN):.1f} GB, GPU {trainer.gpu_gb:.1f} GB in one process. "
-             "Seconds per clip were measured while the GPU was often training; the pair's time covers both beam searches and "
-             "the cross-judging, so it is not the other rows' time doubled.", "",
+             "Seconds per clip were measured while the GPU was often training; the pair's time covers synchronous "
+             "4-view TTA dual-model decoding.", "",
              "Measured on each person's mouthed commands, in 5 folds: every held-out phrase was unseen by both models "
-             "(each tuned on the other four folds, aloud and mouthed takes). 'Together' is pair.py's reading: each model "
-             "proposes its 5 best texts, both score all of them, the highest sum wins."]
+             "(each tuned on the other four folds, aloud and mouthed takes). 'Together' is pair.py's synchronous "
+             "dual-model beam search (with 4-view horizontal-flip TTA in full mode)."]
     if done:
         notes += ["", f"Resumed: {len(done)} of {len(folds)} folds came from an earlier run, whose time and memory are "
                       "not in the line above."]

@@ -76,8 +76,8 @@ def systems_of(arms: list[str], people: list[str]) -> list[str]:
 def settings_of(clips: dict[str, list[Clip]], seed: int) -> dict:
     """Saved with the readings. A resumed run must match all of it, or it would mix two experiments."""
     ids = "\n".join(c.id for cs in clips.values() for c in cs)
-    return {"seed": seed, "epochs": tune.EPOCHS, "lr": tune.LR, "participants": list(clips),
-            "clips_hash": hashlib.sha256(ids.encode()).hexdigest()[:16]}
+    return {"seed": seed, "epochs": tune.EPOCHS, "lr": tune.LR, "recipe": tune.recipe_hash(),
+            "participants": list(clips), "clips_hash": hashlib.sha256(ids.encode()).hexdigest()[:16]}
 
 
 class Trainer:
@@ -298,7 +298,7 @@ def main() -> None:
 
     peak = lambda who: resource.getrusage(who).ru_maxrss / 1e9
     notes = [f"Mac: {mac()}, training on {DEVICE}, reading on the CPU. Seed: {a.seed}. "
-             f"{tune.EPOCHS} epochs per stage, learning rate {tune.LR}, {len(folds)} fold(s). These hold for every row.", "",
+             f"{tune.EPOCHS} base epochs per stage, base learning rate {tune.LR} (recipe {tune.recipe_hash()}), {len(folds)} fold(s). These hold for every row.", "",
              f"Took {(time.time() - began) / 60:.1f} min. Peak memory: main process {peak(resource.RUSAGE_SELF):.1f} GB, "
              f"largest reader {peak(resource.RUSAGE_CHILDREN):.1f} GB, GPU {trainer.gpu_gb:.1f} GB."]
     if done:

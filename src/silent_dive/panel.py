@@ -65,10 +65,13 @@ class Panel:
             self._answers.put(line.strip())
         self._answers.put(None)
 
-    def show(self, state: str, title: str = "", text: str = "") -> None:
+    def show(self, state: str, title: str = "", text: str = "", note: str = "") -> None:
         """state: wait, go, lost, think, act, done, stop, error or hide. text: a second, smaller line."""
         try:
-            self._send(state=state, title=title, text=text)
+            payload = {"state": state, "title": title, "text": text}
+            if note:
+                payload["note"] = note
+            self._send(**payload)
         except OSError:  # it is gone; the terminal still says everything
             pass
 
@@ -98,11 +101,12 @@ class Panel:
         finally:
             self.show("hide")
 
-    def compose(self, title: str = "Type a request", words: str = "", cancelled: Callable[[], bool] = lambda: False) -> str:
+    def compose(self, title: str = "Type a request", words: str = "", cancelled: Callable[[], bool] = lambda: False,
+                note: str = "") -> str:
         """What the user types in the box, "" when they press Esc. words: there already, selected, to put right or replace."""
         with self._asking:  # as ask: a cancelled one is closed without an answer, so none is waited for later
             self._forget()
-            self.show("compose", title, words)
+            self.show("compose", title, words, note=note)
             try:
                 answer = self._answer(cancelled)
             finally:

@@ -26,7 +26,7 @@ def _score_list(model, crops: np.ndarray, commands: list[str]) -> tuple[list[tup
     enc = model.encoded(crops)
     free = model.greedy(enc)
     decoder, ctc = model.log_probs(enc, [*commands, free or "a"])
-    s = ((decoder + ctc) / 2).nan_to_num(neginf=-1e4).clamp(min=-1e4).tolist()
+    s = ((decoder + ctc) / 2).nan_to_num(nan=-1e4, posinf=-1e4, neginf=-1e4).clamp(min=-1e4).tolist()
     # Still lips read as nothing. Any stand-in text scores badly there, which would make a command look sure.
     return sorted(zip(commands, s), key=lambda x: -x[1]), s[-1] if free else float("inf")
 

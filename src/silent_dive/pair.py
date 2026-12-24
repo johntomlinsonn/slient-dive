@@ -41,20 +41,30 @@ class InProcessHelper:
         global _helper
         self.model = load_autoavsr_in_chaplin(weights, device=device)
         self._processes: dict = {}  # compatibility with live.py shutdown cleanup
+        self._shutdown = False
         _helper = self.model
 
     def submit(self, fn, *args, **kwargs) -> Future:
+        if self._shutdown:
+            raise RuntimeError("cannot schedule new futures after shutdown")
+        global _helper
         fut: Future = Future()
+        prev = _helper
+        _helper = self.model
         try:
             fut.set_result(fn(*args, **kwargs))
         except BaseException as exc:
             fut.set_exception(exc)
+        finally:
+            _helper = prev
         return fut
 
     def shutdown(self, wait: bool = True, *, cancel_futures: bool = False) -> None:
         global _helper
+        self._shutdown = True
         if _helper is self.model:
             _helper = None
+        self.model = None
 
     def __enter__(self) -> "InProcessHelper":
         return self
@@ -178,6 +188,7 @@ def read_together(ranker, helper, crops: np.ndarray) -> list[str]:
         enc_helper = helper_model.encoded(crops)
         beam_size = getattr(getattr(main_model, "beam", None), "beam_size", 40)
         is_quick = bool(getattr(main_model, "_quick", False)) or beam_size <= 10
+        lm_w = getattr(main_model, "lm_weight", 0.2)
         if is_quick:
             hyps = fast_dual_beam_search(
                 [
@@ -186,7 +197,7 @@ def read_together(ranker, helper, crops: np.ndarray) -> list[str]:
                 ],
                 beam_size=max(beam_size, 8),
                 ctc_weight=CTC_WEIGHT,
-                lm_weight=0.2,
+                lm_weight=lm_w,
                 pre_beam_score_key="full",
                 return_nbest=SUGGESTIONS,
                 prob_space=False,
@@ -204,7 +215,7 @@ def read_together(ranker, helper, crops: np.ndarray) -> list[str]:
                 ],
                 beam_size=beam_size,
                 ctc_weight=CTC_WEIGHT,
-                lm_weight=0.2,
+                lm_weight=lm_w,
                 pre_beam_score_key="full",
                 return_nbest=SUGGESTIONS,
                 prob_space=False,

@@ -39,6 +39,7 @@ struct Message: Decodable, Equatable {
     var state: String  // wait, go, lost, think, act, ask, compose, done, stop, error, hide
     var title: String?
     var text: String?
+    var note: String?
     var strokes: [[Int]]?
     var app: String?
     var n: Int?
@@ -160,6 +161,9 @@ struct Content: View {
                 Text(verbatim: m.title ?? "").font(.system(size: m.state == "compose" ? 13 : 14, weight: .semibold))
                     .foregroundStyle(ink).lineLimit(["ask", "compose", "done", "error"].contains(m.state) ? 6 : 2)
                 if m.state == "compose" {
+                    if let note = m.note, !note.isEmpty {
+                        Text(verbatim: note).font(.system(size: 11)).foregroundStyle(ink2).lineLimit(2)
+                    }
                     Compose(model: model)
                 } else if let text = m.text, !text.isEmpty {
                     Text(verbatim: text).font(.system(size: 12)).foregroundStyle(ink2).lineLimit(3)

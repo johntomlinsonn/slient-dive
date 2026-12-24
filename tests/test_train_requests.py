@@ -788,7 +788,8 @@ def test_stage_files_hold_only_phrases_numbers_hashes_ids_mac_date_and_commit(la
     for name in ("choice", "floor"):
         saved = json.loads((lab.runs / f"train-requests-{name}.json").read_text())
         assert set(saved) <= allowed
-        assert set(saved["experiment"]) == {"participant", "clips", "epochs", "lr"} and len(saved["experiment"]["clips"]) == 16
+        assert set(saved["experiment"]) == {"participant", "clips", "epochs", "lr", "recipe"}
+        assert len(saved["experiment"]["clips"]) == 16 and len(saved["experiment"]["recipe"]) == 16
     for path in (lab.runs / "train-requests-readings").glob("*.json"):
         for rec in json.loads(path.read_text())["clips"].values():
             assert set(rec) == {"text", "ranked", "free"}

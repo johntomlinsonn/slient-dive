@@ -1339,3 +1339,50 @@ def test_fast_ilm_matches_espnet_decoder_without_cross_attn():
 
     assert abs(inc_seq_lp - ref_seq_lp) < 1e-5
     assert abs(batched_lp - ref_seq_lp) < 1e-5
+
+
+
+# Audit regression tests: CTC pre-beam state theft, float16/autocast safety, T==0, prob_space scale invariance
+def test_audit_ctc_select_state_missing_token_gets_logzero():
+    torch.manual_seed(0)
+    logp = F.log_softmax(torch.randn(5, 10), dim=-1)
+    ctc = FastCTCScorer(logp, blank=0, eos=9)
+    last_ids = torch.tensor([9], dtype=torch.long)
+    sids = torch.tensor([[1, 2, 3]], dtype=torch.long)
+    _, step_out = ctc.step_partial(last_ids, 0, sids, None)
+    # Token 7 is NOT in sids -> must get logzero state, never steal sids[0] (token 1)
+    st = ctc.select_state(step_out, torch.tensor([0], dtype=torch.long), torch.tensor([7], dtype=torch.long))
+    assert float(st.r_n.max().item()) <= ctc.logzero + 1.0
+    assert float(st.r_b.max().item()) <= ctc.logzero + 1.0
+
+
+def test_audit_fast_decode_float16_autocast_empty_and_prob_space_invariance():
+    torch.manual_seed(42)
+    m = _TinyModelWrapper(vocab_size=12, d_model=16, lm_weight=0.0, seed=42)
+    # 1) Empty T==0 returns [] cleanly even when maxlenratio < 0
+    assert fast_beam_search(m, torch.randn(0, 16), maxlenratio=-3.0) == []
+    assert fast_dual_beam_search([(m, torch.randn(0, 16), 1.0)], maxlenratio=-3.0) == []
+
+    # 2) float16 encoder output does not overflow FastCTCScorer
+    enc_f16 = torch.randn(6, 16, dtype=torch.float16)
+    ctc_f16 = FastCTCScorer(m.model.ctc, enc_f16.float(), blank=0, eos=m.eos)
+    assert ctc_f16.logp.dtype == torch.float32
+    logp_f16 = F.log_softmax(torch.randn(6, 12, dtype=torch.float16), dim=-1)
+    ctc_from_f16 = FastCTCScorer(logp_f16, blank=0, eos=m.eos)
+    assert ctc_from_f16.logp.dtype == torch.float32
+
+    # 3) Mask-packed fast_decoder_log_probs & fast_ilm_log_probs survive bfloat16 autocast
+    enc = torch.randn(6, 16)
+    ys = [torch.tensor([1], dtype=torch.long), torch.tensor([1, 2, 3, 4, 5, 6], dtype=torch.long)]
+    with torch.no_grad(), torch.autocast("cpu", dtype=torch.bfloat16):
+        dec_lp = fast_decoder_log_probs(m, enc, ys)
+        ilm_lp = fast_ilm_log_probs(m, ys)
+    assert dec_lp.shape == (2,) and torch.isfinite(dec_lp).all()
+    assert ilm_lp.shape == (2,) and torch.isfinite(ilm_lp).all()
+
+    # 4) prob_space=True is invariant to scaling view weights ([0.4, 0.6] vs [2.0, 3.0])
+    enc2 = torch.randn(6, 16)
+    h1 = fast_dual_beam_search([(m, enc, 0.4), (m, enc2, 0.6)], beam_size=4, prob_space=True)
+    h2 = fast_dual_beam_search([(m, enc, 2.0), (m, enc2, 3.0)], beam_size=4, prob_space=True)
+    assert h1 and h2 and h1[0].yseq.tolist() == h2[0].yseq.tolist()
+    assert abs(h1[0].score - h2[0].score) < 1e-4

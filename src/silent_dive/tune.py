@@ -3,14 +3,15 @@
     uv run python -m silent_dive.tune --participant p1 [--only-helper]
 
 Five folds: train on 4 groups of phrases, test on the fifth, rotate. Every clip of a phrase stays on one side.
-The method is Auto-AVSR's (same loss mix, crops and time masks, Apache 2.0), cut down to one Mac: one clip at a
-time, a small learning rate, and only part of the model. It starts from Chaplin's weights, which share
+The method is Auto-AVSR's (same loss mix, crops and time masks, Apache 2.0), adapted for Apple silicon with
+batched MPS kernels, cosine scheduling, and length-normalized loss. It starts from Chaplin's weights, which share
 Auto-AVSR's design and read better on paper (19.1% against 20.3% error). At the end Auto-AVSR's own weights are tuned
-the same way, as the helper that pair.py reads with.
+the same way (with LwF distillation and WiSE-FT), as the helper that pair.py reads with.
 """
 
 import argparse
 import dataclasses
+import hashlib
 import json
 import multiprocessing
 import random
@@ -60,7 +61,7 @@ CHAPLIN_OPT = {
     "distill_alpha": 0.0,
     "distill_temp": 2.0,
     "wise_ft_alpha": 1.0,
-    "soup_seeds": 2,
+    "soup_seeds": 1,
 }
 
 AUTO_AVSR_OPT = {
@@ -76,8 +77,14 @@ AUTO_AVSR_OPT = {
     "distill_alpha": 0.20,
     "distill_temp": 2.0,
     "wise_ft_alpha": 0.92,
-    "soup_seeds": 2,
+    "soup_seeds": 1,
 }
+
+
+def recipe_hash() -> str:
+    """Short canonical fingerprint of the active training recipes for experiment/resume verification."""
+    payload = json.dumps({"chaplin": CHAPLIN_OPT, "auto_avsr": AUTO_AVSR_OPT}, sort_keys=True)
+    return hashlib.sha256(payload.encode()).hexdigest()[:16]
 
 
 def augment(crops: np.ndarray, rng: random.Random) -> np.ndarray:
@@ -145,7 +152,7 @@ def _precompute_teacher_logits(
         batch_crops = [crops for _, crops, _ in chunk]
         enc, lengths, _ = encode_batch(model, batch_crops)
         t_max = enc.size(1)
-        lens_list = [int(c.shape[0]) for c in batch_crops]
+        lens_list = lengths.detach().cpu().tolist()
         enc_mask = make_non_pad_mask(lengths, max_len=t_max) if min(lens_list) < t_max else None
         ys = [torch.tensor(token_cache[phrase], dtype=torch.long) for _, _, phrase in chunk]
         inp = pad_sequence(
@@ -175,7 +182,7 @@ def _loss_batch_with_distill(
     enc, lengths, _ = encode_batch(model, crops_list)
     device = enc.device
     t_max = enc.size(1)
-    lens_list = [int(c.shape[0]) for c in crops_list]
+    lens_list = lengths.detach().cpu().tolist()
     enc_mask = make_non_pad_mask(lengths, max_len=t_max) if min(lens_list) < t_max else None
 
     ys = [torch.tensor(token_cache[p], dtype=torch.long) for p in phrases]
@@ -183,7 +190,7 @@ def _loss_batch_with_distill(
     att_weight = 1.0 - ctc_weight
     per_sample = torch.zeros(b, dtype=torch.float32, device=device)
 
-    kd_loss = None
+    kd_per_sample = None
     if att_weight > 0.0 or distill_alpha > 0.0:
         inp = pad_sequence(
             [torch.cat([eos, y]) for y in ys], batch_first=True, padding_value=model.eos
@@ -194,6 +201,8 @@ def _loss_batch_with_distill(
         tgt_mask = subsequent_mask(inp.size(1), device=device).unsqueeze(0)
         logits, _ = model.model.decoder(inp, tgt_mask, enc, enc_mask)
         logits_f = logits.float()
+        valid_tok = out != -1
+        token_counts = valid_tok.sum(dim=1).clamp_min(1).to(dtype=torch.float32)
         if att_weight > 0.0:
             ce_tokens = F.cross_entropy(
                 logits_f.reshape(-1, logits_f.size(-1)),
@@ -204,16 +213,18 @@ def _loss_batch_with_distill(
             ).view(b, -1)
             att_per_sample = ce_tokens.sum(dim=1)
             if length_norm:
-                token_counts = (out != -1).sum(dim=1).clamp_min(1).to(dtype=torch.float32)
                 att_per_sample = att_per_sample / token_counts
             per_sample = per_sample + att_weight * att_per_sample
         if distill_alpha > 0.0:
             teacher_pad = pad_sequence(teacher_logits_list, batch_first=True, padding_value=0.0).to(
                 device=device, dtype=torch.float32
             )
-            kd_loss = distill_kl_loss(
-                logits_f, teacher_pad, mask=(out != -1), temp=distill_temp, reduction="mean"
+            kd_tokens = distill_kl_loss(
+                logits_f, teacher_pad, mask=valid_tok, temp=distill_temp, reduction="none"
             )
+            kd_per_sample = kd_tokens.sum(dim=1)
+            if length_norm:
+                kd_per_sample = kd_per_sample / token_counts
 
     if ctc_weight > 0.0:
         ctc_mod = model.model.ctc
@@ -247,10 +258,9 @@ def _loss_batch_with_distill(
             ctc_vals = ctc_vals / tgt_lens_cpu.clamp_min(1).to(device=device, dtype=torch.float32)
         per_sample = per_sample + ctc_weight * ctc_vals
 
-    loss = per_sample.mean()
-    if kd_loss is not None:
-        loss = loss + distill_alpha * kd_loss
-    return loss
+    if kd_per_sample is not None:
+        per_sample = per_sample + distill_alpha * kd_per_sample
+    return per_sample.mean()
 
 
 def train(model: Chaplin, start: dict, clips: list[Clip], seed: int = 0) -> dict:
@@ -315,18 +325,20 @@ def train(model: Chaplin, start: dict, clips: list[Clip], seed: int = 0) -> dict
 
     stage2_cfg = int(recipe["two_stage_mouthed_epochs"])
     has_aloud = any(mode == "aloud" for *_, mode in items)
-    mouthed_items = [it for it in items if it[4] == "mouthed"]
-    if stage2_cfg > 0 and epochs >= 4 and has_aloud and mouthed_items:
+    # Include reviewed silent live takes alongside mouthed clips in Stage 2 specialization.
+    silent_items = [it for it in items if it[4] in ("mouthed", "live")]
+    # Skip Stage 2 when clips are already predominantly silent (e.g. tune_requests Recipe B/C).
+    if stage2_cfg > 0 and epochs >= 4 and has_aloud and silent_items and (len(silent_items) / len(items) < 0.75):
         stage1_epochs = max(1, epochs + int(recipe.get("stage1_offset", 0)))
         stage2_epochs = stage2_cfg
         stages = [
             (items, stage1_epochs, base_lr),
-            (mouthed_items, stage2_epochs, base_lr * float(recipe["stage2_lr_mult"])),
+            (silent_items, stage2_epochs, base_lr * float(recipe["stage2_lr_mult"])),
         ]
     else:
         stages = [(items, epochs, base_lr)]
 
-    n_soup = int(recipe.get("soup_seeds", 1)) if epochs >= 6 else 1
+    n_soup = max(1, int(recipe.get("soup_seeds", 1))) if epochs >= 6 else 1
     soup_acc: dict[str, torch.Tensor] | None = None
     for s_idx in range(n_soup):
         if s_idx > 0:
@@ -343,6 +355,7 @@ def train(model: Chaplin, start: dict, clips: list[Clip], seed: int = 0) -> dict
             total_steps = -(-len(stage_items) // batch_size) * stage_epochs
             opt = build_optimizer(model, stage_cfg, total_steps=total_steps, apply_freeze=False)
             sched = build_scheduler(opt, stage_cfg, total_steps=total_steps)
+            opt.zero_grad(set_to_none=True)
             model.model.train()
             freeze_batchnorm(model)
             lengths = [len(it[1]) for it in stage_items]
@@ -384,23 +397,38 @@ def train(model: Chaplin, start: dict, clips: list[Clip], seed: int = 0) -> dict
                     torch.nn.utils.clip_grad_norm_(params, stage_cfg.grad_clip)
                     opt.step()
                     sched.step()
-                    opt.zero_grad()
+                    opt.zero_grad(set_to_none=True)
+            del opt, sched
+            if DEVICE == "mps":
+                torch.mps.empty_cache()
 
-        snap = {n: p.detach().float().cpu().clone() for n, p in model.model.named_parameters() if p.requires_grad}
         if soup_acc is None:
-            soup_acc = snap
+            soup_acc = {
+                n: p.detach().float().cpu().clone()
+                for n, p in model.model.named_parameters()
+                if p.requires_grad
+            }
         else:
-            for n, t in snap.items():
-                soup_acc[n].add_(t)
+            for n, p in model.model.named_parameters():
+                if p.requires_grad:
+                    soup_acc[n].add_(p.detach().float().cpu())
 
+    del teacher_cache
     model.model.eval()
-    assert soup_acc is not None
+    if soup_acc is None:
+        return {}
+    if n_soup > 1:
+        for t in soup_acc.values():
+            t.div_(n_soup)
     tuned = {
-        n: (t / n_soup).to(dtype=start[n].dtype if n in start else t.dtype)
+        n: t.to(dtype=start[n].dtype if n in start else t.dtype)
         for n, t in soup_acc.items()
     }
+    del soup_acc
     if cfg.wise_ft_alpha < 1.0:
         tuned = wise_ft_merge(tuned, start, cfg.wise_ft_alpha)
+    if DEVICE == "mps":
+        torch.mps.empty_cache()
     return tuned
 
 

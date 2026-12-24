@@ -71,13 +71,18 @@ def _get_lm(model: Any) -> nn.Module | None:
 def _apply_pos_enc_step(pe_mod: nn.Module, x: torch.Tensor, pos: int) -> torch.Tensor:
     """Apply ESPnet PositionalEncoding or ScaledPositionalEncoding at a single position `pos`."""
     pe = getattr(pe_mod, "pe", None)
-    if pe is None or pe.size(1) <= pos or pe.device != x.device or pe.dtype != x.dtype:
+    if pe is None or pe.size(1) <= pos or pe.device != x.device:
         pe_mod.extend_pe(x.new_empty(1, pos + 1))
         pe = pe_mod.pe
     pe_slice = pe[:, pos : pos + 1]
+    if pe_slice.dtype != x.dtype:
+        pe_slice = pe_slice.to(dtype=x.dtype)
     if hasattr(pe_mod, "alpha"):
         # ScaledPositionalEncoding: x + alpha * pe
-        x = x + pe_mod.alpha * pe_slice
+        alpha = pe_mod.alpha
+        if isinstance(alpha, torch.Tensor) and alpha.dtype != x.dtype:
+            alpha = alpha.to(dtype=x.dtype)
+        x = x + alpha * pe_slice
     else:
         # PositionalEncoding: x * xscale + pe
         x = x * pe_mod.xscale + pe_slice
@@ -502,7 +507,8 @@ class FastCTCScorer:
         if ctc_blank_penalty > 0.0:
             logp = logp.clone()
             logp[:, blank] = logp[:, blank] - float(ctc_blank_penalty)
-        self.logp = logp.contiguous()  # (T, V)
+        # Always run CTC prefix DP in float32 to prevent float16 overflow on _LOGZERO / logaddexp.
+        self.logp = logp.float().contiguous()  # (T, V)
         self.logp_blank = self.logp[:, blank].contiguous()  # (T,)
         self.input_length = int(self.logp.size(0))
         self.vocab_size = int(self.logp.size(1))
@@ -617,11 +623,18 @@ class FastCTCScorer:
         s_new = log_psi[pidx, tids]  # (K,)
         if sids is not None:
             # Find position of each surviving token within its parent's pre-beam candidates
-            s_idx = (sids[pidx] == tids.unsqueeze(1)).to(torch.int64).argmax(dim=1)
+            matches = sids[pidx] == tids.unsqueeze(1)
+            found = matches.any(dim=1)
+            s_idx = matches.to(torch.int64).argmax(dim=1)
         else:
+            found = None
             s_idx = tids
         r_n_new = r_n[:, pidx, s_idx].contiguous()  # (T, K)
         r_b_new = r_b[:, pidx, s_idx].contiguous()  # (T, K)
+        if found is not None and not bool(found.all().item()):
+            missing = ~found
+            r_n_new[:, missing] = self.logzero
+            r_b_new[:, missing] = self.logzero
         return CTCState(r_n_new, r_b_new, s_new)
 
 
@@ -748,9 +761,7 @@ def fast_decoder_log_probs(
         )
         targets = out.view(-1).index_select(0, valid_idx)
 
-        buf_q = x.new_zeros((n * seq_len, d_model))
-        buf_k = x.new_zeros((n * seq_len, d_model))
-        buf_v = x.new_zeros((n * seq_len, d_model))
+        buf_q = buf_k = buf_v = None
 
         for idx, layer in enumerate(dec.decoders):
             # 1. Causal Self-Attention (projections on M valid tokens only)
@@ -759,9 +770,14 @@ def fast_decoder_log_probs(
 
             sa = layer.self_attn
             h, d_k = sa.h, sa.d_k
-            buf_q.index_copy_(0, valid_idx, sa.linear_q(x_norm))
-            buf_k.index_copy_(0, valid_idx, sa.linear_k(x_norm))
-            buf_v.index_copy_(0, valid_idx, sa.linear_v(x_norm))
+            q_v, k_v, v_v = sa.linear_q(x_norm), sa.linear_k(x_norm), sa.linear_v(x_norm)
+            if buf_q is None or buf_q.dtype != q_v.dtype:
+                buf_q = q_v.new_zeros((n * seq_len, d_model))
+                buf_k = k_v.new_zeros((n * seq_len, d_model))
+                buf_v = v_v.new_zeros((n * seq_len, d_model))
+            buf_q.index_copy_(0, valid_idx, q_v)
+            buf_k.index_copy_(0, valid_idx, k_v)
+            buf_v.index_copy_(0, valid_idx, v_v)
             q = buf_q.view(n, seq_len, h, d_k).transpose(1, 2)
             k = buf_k.view(n, seq_len, h, d_k).transpose(1, 2)
             v = buf_v.view(n, seq_len, h, d_k).transpose(1, 2)
@@ -923,9 +939,7 @@ def fast_ilm_log_probs(
         )
         targets = out.view(-1).index_select(0, valid_idx)
 
-        buf_q = x.new_zeros((n * seq_len, d_model))
-        buf_k = x.new_zeros((n * seq_len, d_model))
-        buf_v = x.new_zeros((n * seq_len, d_model))
+        buf_q = buf_k = buf_v = None
 
         for layer in dec.decoders:
             residual = x
@@ -933,9 +947,14 @@ def fast_ilm_log_probs(
 
             sa = layer.self_attn
             h, d_k = sa.h, sa.d_k
-            buf_q.index_copy_(0, valid_idx, sa.linear_q(x_norm))
-            buf_k.index_copy_(0, valid_idx, sa.linear_k(x_norm))
-            buf_v.index_copy_(0, valid_idx, sa.linear_v(x_norm))
+            q_v, k_v, v_v = sa.linear_q(x_norm), sa.linear_k(x_norm), sa.linear_v(x_norm)
+            if buf_q is None or buf_q.dtype != q_v.dtype:
+                buf_q = q_v.new_zeros((n * seq_len, d_model))
+                buf_k = k_v.new_zeros((n * seq_len, d_model))
+                buf_v = v_v.new_zeros((n * seq_len, d_model))
+            buf_q.index_copy_(0, valid_idx, q_v)
+            buf_k.index_copy_(0, valid_idx, k_v)
+            buf_v.index_copy_(0, valid_idx, v_v)
             q = buf_q.view(n, seq_len, h, d_k).transpose(1, 2)
             k = buf_k.view(n, seq_len, h, d_k).transpose(1, 2)
             v = buf_v.view(n, seq_len, h, d_k).transpose(1, 2)
@@ -1059,9 +1078,7 @@ def fast_lm_log_probs(
         )
         targets = out.view(-1).index_select(0, valid_idx)
 
-        buf_q = x.new_zeros((n * seq_len, d_model))
-        buf_k = x.new_zeros((n * seq_len, d_model))
-        buf_v = x.new_zeros((n * seq_len, d_model))
+        buf_q = buf_k = buf_v = None
 
         for layer in lm.encoder.encoders:
             if getattr(layer, "macaron_style", False):
@@ -1075,9 +1092,14 @@ def fast_lm_log_probs(
             x_norm = layer.norm_mha(x) if layer.normalize_before else x
             sa = layer.self_attn
             h, d_k = sa.h, sa.d_k
-            buf_q.index_copy_(0, valid_idx, sa.linear_q(x_norm))
-            buf_k.index_copy_(0, valid_idx, sa.linear_k(x_norm))
-            buf_v.index_copy_(0, valid_idx, sa.linear_v(x_norm))
+            q_v, k_v, v_v = sa.linear_q(x_norm), sa.linear_k(x_norm), sa.linear_v(x_norm)
+            if buf_q is None or buf_q.dtype != q_v.dtype:
+                buf_q = q_v.new_zeros((n * seq_len, d_model))
+                buf_k = k_v.new_zeros((n * seq_len, d_model))
+                buf_v = v_v.new_zeros((n * seq_len, d_model))
+            buf_q.index_copy_(0, valid_idx, q_v)
+            buf_k.index_copy_(0, valid_idx, k_v)
+            buf_v.index_copy_(0, valid_idx, v_v)
             q = buf_q.view(n, seq_len, h, d_k).transpose(1, 2)
             k = buf_k.view(n, seq_len, h, d_k).transpose(1, 2)
             v = buf_v.view(n, seq_len, h, d_k).transpose(1, 2)
@@ -1217,6 +1239,8 @@ def run_beam_search(
     active_part = {k: s for k, s in part_scorers.items() if s is not None and weights.get(k, 0.0) != 0.0}
 
     pre_beam_size = int(pre_beam_ratio * beam_size)
+    if eos_threshold > 0.0:
+        pre_beam_size = min(vocab_size, max(pre_beam_size, beam_size + 2))
     if (
         pre_beam_score_key is not None
         and pre_beam_score_key != "full"
@@ -1289,6 +1313,13 @@ def run_beam_search(
             step_part_scores[k] = sc
             step_part_states[k] = st
             weighted_scores = weighted_scores + weights[k] * sc
+
+        if part_ids is not None:
+            # Pruned tokens outside part_ids (other than eos) have no valid partial state and must not enter top-K.
+            allowed_mask = torch.zeros((n_batch, vocab_size), dtype=torch.bool, device=device)
+            allowed_mask.scatter_(1, part_ids, True)
+            allowed_mask[:, eos] = True
+            weighted_scores = weighted_scores.masked_fill(~allowed_mask, float("-inf"))
 
         if eos_threshold > 0.0 and i < maxlen - 1:
             # Chorowski & Jaitly (2017) / SpeechBrain probability-space EOS threshold:
@@ -1418,6 +1449,8 @@ def fast_beam_search(
     ilm_weight: float = 0.0,
 ) -> list[FastHypothesis]:
     """Fast exact equivalent of ESPnet's `BatchBeamSearch` for Chaplin / AutoAvsr models."""
+    if int(enc.shape[0]) == 0:
+        return []
     lm_w = model.lm_weight if lm_weight is None else lm_weight
     lm_mod = lm if lm is not None else (_get_lm(model) if lm_w != 0.0 else None)
 
@@ -1513,6 +1546,14 @@ def fast_dual_beam_search(
             normalized.append((m, e, float(w)))
         else:
             raise ValueError("Each item must be (model, enc) or (model, enc, weight)")
+
+    if any(int(e.shape[0]) == 0 for _, e, _ in normalized):
+        return []
+    if prob_space:
+        total_w = sum(w for _, _, w in normalized)
+        if any(w < 0.0 for _, _, w in normalized) or total_w <= 0.0:
+            raise ValueError("prob_space=True requires non-negative weights with positive sum")
+        normalized = [(m, e, w / total_w) for m, e, w in normalized]
 
     lead_model, lead_enc, _ = normalized[0]
     lm_w = lead_model.lm_weight if lm_weight is None else lm_weight

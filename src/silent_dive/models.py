@@ -7,6 +7,7 @@ Each upstream repo ships its own `espnet` package, so one process can load only 
 """
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -81,7 +82,9 @@ class Chaplin:
         args = get_model_conf(str(_weights("lm.pth")), str(_weights("lm.json")))
         lm = dynamic_import_lm(args.model_module, args.backend)(len(self.tokens), args)
         lm.load_state_dict(torch.load(_weights("lm.pth"), map_location="cpu", weights_only=True))
-        return lm.eval()
+        lm = lm.to(self.device).eval()
+        patch_model_kernels(lm)
+        return lm
 
     def _beam_search(self, beam: int = 40, ctc: float = 0.1):
         from espnet.nets.batch_beam_search import BatchBeamSearch
@@ -94,13 +97,17 @@ class Chaplin:
             token_list=self.tokens, pre_beam_score_key="decoder").eval()
 
     def quick(self, beam: int) -> None:
-        """For use while someone waits: the search keeps fewer readings going. The weights must not change after this."""
+        """For use while someone waits: the search keeps fewer readings going."""
         self._quick = True
         self.beam.beam_size, self.beam.pre_beam_size = beam, int(1.5 * beam)  # the share espnet uses
 
     def to(self, device: str):
         self.device = device
         self.model.to(device)
+        beam = getattr(self, "beam", None)
+        scorers = getattr(beam, "scorers", None) if beam is not None else None
+        if isinstance(scorers, dict) and isinstance(scorers.get("lm"), torch.nn.Module):
+            scorers["lm"].to(device)
         return self
 
     def encode(self, crops: np.ndarray) -> torch.Tensor:
@@ -108,11 +115,15 @@ class Chaplin:
         x = pixels(crops).to(self.device)[None, None]
         return self.model.encoder(x, None)[0][0]
 
-    def _weight_version(self) -> int | None:
+    def _weight_version(self) -> tuple | None:
         m = getattr(self, "model", None)
         if not isinstance(m, torch.nn.Module):
             return None
-        return sum(p._version for p in m.parameters()) + sum(b._version for b in m.buffers())
+        p_sig = tuple((id(p), p._version) for p in m.parameters())
+        b_sig = tuple((id(b), b._version) for b in m.buffers())
+        first = next(m.parameters(), None)
+        dev = str(first.device) if first is not None else str(self.device)
+        return p_sig, b_sig, dev
 
     @torch.no_grad()
     def encoded(self, crops: np.ndarray) -> torch.Tensor:
@@ -123,7 +134,9 @@ class Chaplin:
             return self.encode(crops)
         if not self._quick and not is_module:
             return self.encode(crops)
-        key = crops.shape, crops.dtype.str, crops.tobytes(), self.device, self._weight_version()
+        arr = crops if crops.flags.c_contiguous else np.ascontiguousarray(crops)
+        digest = hashlib.blake2b(arr.view(np.uint8), digest_size=16).digest()
+        key = crops.shape, crops.dtype.str, digest, str(self.device), self._weight_version()
         if self._last is None or self._last[0] != key:
             self._last = key, self.encode(crops)
         return self._last[1]
@@ -153,25 +166,28 @@ class Chaplin:
     def tokenize(self, text: str) -> list[int]:
         return [self.ids.get(p, self.ids["<unk>"]) for p in self.spm.encode(text.upper(), out_type=str)]
 
+    @torch.no_grad()
     def log_probs(self, enc: torch.Tensor, texts: list[str]) -> tuple[torch.Tensor, torch.Tensor]:
         """log P(text | lips) for each text, from the decoder and from CTC. Both [N], on the CPU."""
-        ys = [torch.tensor(self.tokenize(t)) for t in texts]
+        ys = [torch.tensor(self.tokenize(t), dtype=torch.long) for t in texts]
         return self._decoder_log_probs(enc, ys), self._ctc_log_probs(enc, ys)
 
     @torch.no_grad()
     def ctc_log_probs(self, enc: torch.Tensor, texts: list[str]) -> torch.Tensor:
         """The CTC half of log_probs: hundreds of texts in a few milliseconds."""
-        return self._ctc_log_probs(enc, [torch.tensor(self.tokenize(t)) for t in texts])
+        return self._ctc_log_probs(enc, [torch.tensor(self.tokenize(t), dtype=torch.long) for t in texts])
 
     def _decoder_log_probs(self, enc, ys):
         return fast_decoder_log_probs(self, enc, ys)
 
     def _ctc_log_probs(self, enc, ys):
+        if not ys:
+            return torch.empty(0, dtype=torch.float32)
         lp = self.model.ctc.ctc_lo(enc).log_softmax(-1).cpu()  # CTC loss is not on the Mac GPU
         n = len(ys)
         return -torch.nn.functional.ctc_loss(
-            lp[:, None].expand(-1, n, -1), torch.cat(ys), torch.full((n,), len(lp)),
-            torch.tensor([len(y) for y in ys]), reduction="none")
+            lp[:, None].expand(-1, n, -1), torch.cat(ys), torch.full((n,), len(lp), dtype=torch.long),
+            torch.tensor([len(y) for y in ys], dtype=torch.long), reduction="none")
 
 
 class AutoAvsr(Chaplin):

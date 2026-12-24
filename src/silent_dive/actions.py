@@ -392,22 +392,32 @@ def _day(text: str) -> str | None:
     return None
 
 
-MULTI_STEP = re.compile(
-    r"(?:,|\band\b|\bthen\b|;|\.)\s*(?:also |then )?"
-    r"(?:compare|draft|make|create|write|add|put|tell|remind|summari[sz]e|check|find|show|switch|turn|set|copy|"
-    r"e-?mail|mail|text|message|send|open|click|save|go to|wait|ask|play|press|hit|submit|delete|move|rename|"
-    r"schedule|pan|draw|verify|fix|run|start|close|bookmark|plan|list|note|buy|order|book|reply|forward|"
-    r"replace|change|update|explain|recommend)\b|\bthen\b", re.I)
+MULTI_STEP_STRONG = re.compile(
+    r"(?:[,;]\s*(?:and |then |also )?|(?<!\band )\bthen\b\s*(?:also )?|\band\s+(?:also |then )?)"
+    r"(?:compare|draft|create|summari[sz]e|remind|bookmark|schedule|verify|recommend|explain|"
+    r"replace|duplicate|rename|delete|forward|reply|submit|click|go to|wait|ask)\b"
+    r"|(?:[,;]\s*(?:and |then |also )?|(?<!\band )\bthen\b\s*(?:also )?)"
+    r"(?:make|write|add|put|tell|check|find|show|switch|turn|set|copy|e-?mail|mail|text|message|"
+    r"send|open|save|play|press|hit|move|draw|fix|run|start|close|plan|list|note|buy|order|book|change|update)\b"
+    r"|\band\s+(?:also |then )?(?:open|save|send|press|hit)\s+\w+"
+    r"|\band\s+(?:also |then )?(?:make|write|add|put|tell|check|find|switch|turn|set|copy|e-?mail|mail|text|message|"
+    r"move|draw|fix|change|update|buy|order|book)\s+(?:a|an|the|my|it|them|this|that|him|her|me|to|in|into|on|off|up|out|back|down)\b"
+    r"|(?<!\b[A-Z])(?<!\bMr)(?<!\bMs)(?<!\bDr)(?<!\bSt)\.\s+(?:then\s+|also\s+)?"
+    r"(?:compare|draft|make|create|write|add|put|tell|remind|summari[sz]e|check|find|switch|turn|set|copy|"
+    r"e-?mail|mail|text|message|send|open|click|save|go to|wait|ask|delete|move|rename|schedule|draw|verify|recommend)\b",
+    re.I,
+)
 
 
-def _is_multi_step(text: str) -> bool:
+def _is_multi_step(text: str, *, max_words: int = 12) -> bool:
     """Whether a search/dictation tail contains follow-up actions and must go to the planner."""
-    return len(text.split()) > 12 or bool(MULTI_STEP.search(text))
+    return (max_words > 0 and len(text.split()) > max_words) or bool(MULTI_STEP_STRONG.search(text))
 
 
-def _search(text: str) -> Action | None:
+def _search(text: str, raw: str = "") -> Action | None:
     if m := re.fullmatch(r"translate (.+) (?:to|into) (\w+)", text):
-        if _is_multi_step(m[1]):
+        raw_tail = re.sub(r"^\s*translate\s+", "", raw, flags=re.I) if raw else m[1]
+        if _is_multi_step(raw_tail, max_words=0) or _is_multi_step(m[1], max_words=0):
             return None
         if code := LANGUAGES.get(m[2]):
             url = f"https://translate.google.com/?sl=auto&tl={code}&op=translate&text={quote_plus(m[1])}"
@@ -415,7 +425,7 @@ def _search(text: str) -> Action | None:
     for pattern, site in SEARCHES:
         if m := re.fullmatch(pattern, text):
             site, words = site or ("maps" if m["site"] == "map" else m["site"]), m["q"]
-            if _is_multi_step(words):
+            if _is_multi_step(words) or (raw and _is_multi_step(raw)):
                 return None
             if site == "spotify":
                 if text.startswith("play ") and re.fullmatch(ANY_MUSIC, words):  # nothing to look for: its Play button
@@ -476,10 +486,11 @@ def find(request: str) -> Action | None:
     if m := re.fullmatch(r"(?:go to |switch to )?tab (?:number )?(\w+)", text):
         if (n := _number(m[1])) in range(1, 9):
             return Action("keys", f"cmd+{n}", f"Went to the {ORDINALS[n - 1]} tab")
-    if action := _search(text) or _loose().get(_bare(text)):
+    if action := _search(text, request) or _loose().get(_bare(text)):
         return action
     if m := re.fullmatch(r"(?:search for|search up|search the web for|google|look up) (.+)", text):
-        if _is_multi_step(m[1]):  # multi-step request belongs to the planner
+        raw_tail = re.sub(r"^\s*(?:search for|search up|search the web for|google|look up)\s+", "", request, flags=re.I)
+        if _is_multi_step(m[1]) or _is_multi_step(raw_tail):  # multi-step request belongs to the planner
             return None
         return Action("open", "https://www.google.com/search?q=" + quote_plus(m[1]), f"Searched for {m[1]}")
     return None

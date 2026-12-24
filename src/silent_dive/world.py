@@ -190,7 +190,7 @@ class World:
         self._yes_at = self._count if yes else None
         return yes
 
-    def compose(self, title: str = "", words: str = "", cancelled: Callable[[], bool] = lambda: False) -> str:
+    def compose(self, title: str = "", words: str = "", cancelled: Callable[[], bool] = lambda: False, note: str = "") -> str:
         """What the user types when the planner asks for a missing detail."""
         self.trace.append(f"asked {title!r}")
         return "" if cancelled() else self.answer

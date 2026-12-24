@@ -115,8 +115,13 @@ def handle(take, decide, do, show, cancelled, pool, first="Reading your lips") -
             return drop()
         print(f"{status}: {said} ({since()})", flush=True)
         shown_said = (said or request)
-        if status == "done" and len(shown_said) > 120:
-            shown_said = shown_said[:119].rstrip() + "…"
+        if status == "done" and len(shown_said) > 260:
+            body, sep, skip_tail = shown_said.rpartition(" (skipped: ")
+            if sep and len(skip_tail) < 120:
+                keep = max(40, 260 - len(sep) - len(skip_tail) - 1)
+                shown_said = body[:keep].rstrip() + "…" + sep + skip_tail
+            else:
+                shown_said = shown_said[:259].rstrip() + "…"
         show("done" if status == "done" else "error", shown_said, asked(request, said or request))
         return out | {"outcome": status}
     except ValueError as e:  # nothing to read; the message is for the user

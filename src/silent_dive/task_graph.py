@@ -146,17 +146,19 @@ class TaskGraph:
                 "Use wait for an event or ask for missing input. Never repeat a completed side effect. "
                 "Do not use say for completion. Final evidence is the answer to the user.")
 
-    def skip(self, reason: str) -> bool:
-        """Skip a stuck work milestone when another non-final work milestone still remains."""
-        node = self.nodes[self.current - 1]
+    def skip(self, reason: str) -> str:
+        """Skip a stuck work milestone when another non-final work milestone still remains. Returns the skipped goal or ""."""
+        old = self.current
+        node = self.nodes[old - 1]
         target = node.next if node.next is not None else (node.branches[0][1] if node.branches else None)
         if target is None or target >= len(self.nodes):
-            return False
-        self.evidence[self.current] = f"Skipped: {reason[:200]}"
+            return ""
+        self.evidence[old] = f"Skipped: {reason[:200]}"
+        self.prior.pop(old, None)
         self.current = target
         self.correction = ""
         self.retrying_from = 0
-        return True
+        return node.goal
 
     def check(self, report) -> bool:
         number = self.current

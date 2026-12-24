@@ -201,3 +201,51 @@ def test_a_clip_is_encoded_once_only_while_someone_waits():
     assert (model.beam.beam_size, model.beam.pre_beam_size) == (5, 7)
     assert model.encoded(a) == model.encoded(a.copy()) == 0 and len(runs) == 1
     assert model.encoded(b) == 6 and len(runs) == 2
+
+
+
+def test_audit_inprocess_helper_lifecycle_and_rank_nan_and_assign_reload(monkeypatch):
+    import numpy as np
+    import pytest
+
+    from silent_dive import rank
+    from silent_dive.models import Chaplin
+
+    # 1) InProcessHelper shutdown releases model and refuses new submits; two helpers don't alias
+    m1, m2 = SimpleNamespace(tag="m1"), SimpleNamespace(tag="m2")
+    seq = iter([m1, m2])
+    monkeypatch.setattr(pair, "load_autoavsr_in_chaplin", lambda *a, **k: next(seq))
+    h1, h2 = pair.InProcessHelper(), pair.InProcessHelper()
+    assert h1.submit(lambda: pair._helper.tag).result() == "m1"
+    assert h2.submit(lambda: pair._helper.tag).result() == "m2"
+    h2.shutdown()
+    assert h2.model is None
+    with pytest.raises(RuntimeError, match="shutdown"):
+        h2.submit(lambda: 1)
+    assert h1.submit(lambda: pair._helper.tag).result() == "m1"
+    h1.shutdown()
+
+    # 2) rank._score_list never promotes NaN to 0.0
+    fake_m = SimpleNamespace(
+        encoded=lambda c: c,
+        greedy=lambda e: "hi",
+        log_probs=lambda e, texts: (
+            torch.tensor([-5.0, float("nan"), -1.0]),
+            torch.tensor([-5.0, float("nan"), -1.0]),
+        ),
+    )
+    ranked, _ = rank._score_list(fake_m, np.zeros((2, 2), np.uint8), ["a", "b"])
+    assert ranked[0][0] == "a" and dict(ranked)["b"] == -1e4
+
+    # 3) Chaplin.encoded invalidates cache on assign=True state_dict reload
+    model, runs = Chaplin.__new__(Chaplin), []
+    model.device = "cpu"
+    model.model = torch.nn.Linear(2, 2).eval()
+    model.encode = lambda crops: runs.append(1) or float(model.model.weight.sum())
+    a = np.zeros((2, 3), np.uint8)
+    first = model.encoded(a)
+    model.model.load_state_dict({"weight": torch.ones(2, 2), "bias": torch.zeros(2)}, assign=True)
+    second = model.encoded(a)
+    model.model.load_state_dict({"weight": torch.full((2, 2), 2.0), "bias": torch.zeros(2)}, assign=True)
+    third = model.encoded(a)
+    assert len(runs) == 3 and first != second != third

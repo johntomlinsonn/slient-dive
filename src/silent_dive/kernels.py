@@ -269,7 +269,20 @@ def _patched_conv_module_forward(
     if mask is not None:
         x = x.masked_fill(~mask, 0.0)
     x = self.depthwise_conv(x)
-    x = self.activation(self.norm(x))
+    if mask is not None and self.norm.training and isinstance(self.norm, nn.BatchNorm1d):
+        valid = mask.squeeze(1)  # (B, T)
+        x_t = x.transpose(1, 2)  # (B, T, C)
+        x_valid = x_t[valid]  # (N_valid, C)
+        if x_valid.size(0) > 1:
+            y_valid = self.norm(x_valid)
+            y = torch.zeros_like(x_t, dtype=y_valid.dtype)
+            y[valid] = y_valid
+            x = y.transpose(1, 2)
+        else:
+            x = self.norm(x)
+    else:
+        x = self.norm(x)
+    x = self.activation(x)
     x = self.pointwise_cov2(x)
     if mask is not None:
         x = x.masked_fill(~mask, 0.0)
@@ -517,9 +530,10 @@ def _prepare_batch_pixels(
 def _apply_feat_specaug(xs: torch.Tensor, lengths: torch.Tensor) -> torch.Tensor:
     """Feature-space SpecAugment on `(B, T, D)` visual features (post-frontend, pre-Conformer)."""
     b, t_max, d = xs.shape
-    mask = torch.ones((b, t_max, d), dtype=xs.dtype, device=xs.device)
-    for i in range(b):
-        ti = int(lengths[i].item())
+    lens_cpu = lengths.detach().cpu().tolist()
+    mask = torch.ones((b, t_max, d), dtype=torch.float32)
+    max_c = max(1, min(64, d // 12))
+    for i, ti in enumerate(lens_cpu):
         if ti > 4:
             # 1-2 temporal span masks totaling ~15-25% of valid frames
             n_t = 2 if ti >= 20 else 1
@@ -529,12 +543,11 @@ def _apply_feat_specaug(xs: torch.Tensor, lengths: torch.Tensor) -> torch.Tensor
                 s = int(torch.randint(0, max(1, ti - w + 1), (1,)).item())
                 mask[i, s : s + w, :] = 0.0
         # 1-2 contiguous channel masks (~8% width each)
-        max_c = max(1, min(64, d // 12))
         for _ in range(2):
             cw = int(torch.randint(1, max_c + 1, (1,)).item())
             cs = int(torch.randint(0, max(1, d - cw + 1), (1,)).item())
             mask[i, :, cs : cs + cw] = 0.0
-    return xs * mask
+    return xs * mask.to(device=xs.device, dtype=xs.dtype)
 
 
 def encode_batch(
@@ -593,7 +606,13 @@ def encode_batch(
     embed = encoder.embed
     if type(embed).__name__ == "Conv2dSubsampling":
         xs, layer_mask = embed(xs, layer_mask)
-        valid_btc = layer_mask.transpose(1, 2) if layer_mask is not None else None
+        if layer_mask is not None:
+            valid_btc = layer_mask.transpose(1, 2)
+            lengths = layer_mask.squeeze(1).sum(dim=-1, dtype=torch.long)
+        else:
+            valid_btc = None
+            sub_t = xs[0].size(1) if isinstance(xs, tuple) else xs.size(1)
+            lengths = torch.full_like(lengths, sub_t)
     else:
         xs = embed(xs)
 
@@ -695,7 +714,7 @@ def loss_batch(
     )
     device = enc.device
     t_max = enc.size(1)
-    lens_list = [int(c.shape[0]) for c in crops_list]
+    lens_list = lengths.detach().cpu().tolist()
     any_padded = min(lens_list) < t_max
     enc_mask = make_non_pad_mask(lengths, max_len=t_max) if any_padded else None
 
