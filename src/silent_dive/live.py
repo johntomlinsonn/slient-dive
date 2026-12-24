@@ -51,7 +51,10 @@ def such_as(front: str) -> str:
 def asked(request: str, title: str) -> str:
     """The second line: what it took them to say, so that a misread shows. Empty when the title says just that."""
     plain = lambda text: re.sub(r"\W+", " ", text.lower()).strip()  # noqa: E731
-    return "" if plain(request) == plain(title) else f"Understood: “{request}”"
+    if plain(request) == plain(title):
+        return ""
+    shown = request if len(request) <= 84 else request[:83].rstrip() + "…"
+    return f"Understood: “{shown}”"
 
 
 def finished(job, cancelled) -> bool:
@@ -115,13 +118,13 @@ def handle(take, decide, do, show, cancelled, pool, first="Reading your lips") -
             return drop()
         print(f"{status}: {said} ({since()})", flush=True)
         shown_said = (said or request)
-        if status == "done" and len(shown_said) > 260:
+        if status == "done" and len(shown_said) > 750:
             body, sep, skip_tail = shown_said.rpartition(" (skipped: ")
-            if sep and len(skip_tail) < 120:
-                keep = max(40, 260 - len(sep) - len(skip_tail) - 1)
+            if sep and len(skip_tail) < 160:
+                keep = max(80, 750 - len(sep) - len(skip_tail) - 1)
                 shown_said = body[:keep].rstrip() + "…" + sep + skip_tail
             else:
-                shown_said = shown_said[:259].rstrip() + "…"
+                shown_said = shown_said[:749].rstrip() + "…"
         show("done" if status == "done" else "error", shown_said, asked(request, said or request))
         return out | {"outcome": status}
     except ValueError as e:  # nothing to read; the message is for the user

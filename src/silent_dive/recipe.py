@@ -55,6 +55,7 @@ Rules:
 - "it", "that", "the page" may be from the earlier requests listed: go on from what is open or was made, do not start again. Questions about those requests are answered from that list.
 - "Too", "another", "also": what was typed last is already there, so first make a new item, or a new line at the end of the text.
 - The day or time of a reminder goes in its own date field or Info inspector (cmd+i / Add Date) first. When that field is not listed yet, stop after the title and set "again" to true: you then see it. If the date control does not respond after trying two different ways, put the day/time in the reminder's title or notes instead of looping.
+- Never create a second email draft, calendar event, reminder, or note when earlier steps already created one; if you do not see it yet, use look: true or check the right window/date instead of making a duplicate.
 - "The same" for somebody else, after a correction: one message with the corrected words, not both.
 - For a correction change only what they say, and take back what was wrongly done if it is still there (remove that text, switch it back). If a wrong message was sent already, send the right one too.
 - To change part of a text: "replace". To write it anew: click it, "press cmd+a", then "type" all of it. To add at the end: click it, "press cmd+down", then type.
@@ -226,6 +227,8 @@ MORE = re.compile(r"\b(add|more details?)\b", re.I)
 SITE = re.compile(r"\b(web ?sites?|site|canvas)\b", re.I)
 DRAWING_HOSTS = frozenset({"excalidraw.com", "tldraw.com", "sketchpad.app", "autodraw.com", "jspaint.app", "kleki.com", "witeboard.com"})
 DRAWING_SITES = re.compile(r"excalidraw|tldraw|sketchpad|autodraw|jspaint|kleki|witeboard", re.I)
+TRIVIAL_SAY = re.compile(r"(?:ok|okay|done|all done|finished|complete|completed|ready)[.!]*", re.I)
+MULTI_DRAFT = re.compile(r"\b(?:two|2|three|3|another|second|each|both|separate|multiple)\b", re.I)
 
 
 def _is_drawing_host(host: str) -> bool:
@@ -881,7 +884,7 @@ def _answer_source(app: str, state: dict | None) -> str:
     if low in WEB or page.get("web") or any(i.get("page") for i in page.get("items", [])):
         if low == "google chrome" and url == "chrome://newtab" and not any(i.get("page") for i in page.get("items", [])):
             return ""
-        return page.get("title") or app
+        return app or (page.get("title") or "")[:30]
     if low in TALKS:
         return app
     return ""
@@ -891,8 +894,11 @@ def _with_source(said: str, sources: list[str]) -> str:
     """Prepend the web page or message source(s) in code (never trusting the model to name them)."""
     if not said or not sources:
         return said
+    cleaned = list(dict.fromkeys(sources))
+    if any("." in s for s in cleaned):
+        cleaned = [s for s in cleaned if s.lower() not in WEB] or cleaned
     # Preserve all distinct sources (prioritizing the first and most recent if more than 4 so nothing can be pushed out).
-    shown = sources if len(sources) <= 4 else [sources[0], *sources[-3:]]
+    shown = cleaned if len(cleaned) <= 4 else [cleaned[0], *cleaned[-3:]]
     src = ", ".join(dict.fromkeys(shown))
     prefix = f"From {src}: "
     return said if said.lower().startswith(prefix.lower()) else prefix + said
@@ -2063,6 +2069,10 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
     was_replayed = False
     answer_sources: list[str] = []  # web pages or message apps read in this request, for answer attribution
     peeked_sources: list[str] = []  # web/message apps read behind the front app via peek()
+    inherited_sources: list[str] = list(getattr(task, "context_sources", lambda: [])())
+
+    def active_sources() -> list[str]:
+        return list(dict.fromkeys([*(answer_sources or peeked_sources), *inherited_sources]))
 
     def note_untrusted(app_name: str, st: dict | None, add_source: bool = True) -> None:
         nonlocal untrusted
@@ -2079,11 +2089,6 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
     note_untrusted(front, state)
     if getattr(task, "context_tainted", lambda: False)() or "answer" in task.context().lower():
         untrusted = True
-        for src in getattr(task, "context_sources", lambda: [])():
-            if src not in answer_sources:
-                answer_sources.append(src)
-        if hasattr(task, "taint"):
-            task.taint(answer_sources)
     paused = False
     wait_notice = ""
     active = stalled = turn = 0
@@ -2098,7 +2103,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
     blocked = 0
     returned = False
     log, did, rounds, round_apps = [], [], [], []  # for the model, for the user, and (state, steps) of each round, to remember
-    failed, question = False, bool(QUESTION.match(request))
+    gone_streak, question = 0, bool(QUESTION.match(request))
+    opened_drafts: set[str] = set()  # draft schemes (mailto/sms) already opened in this request
     approved: set[str] = set()  # each thing is asked once; a yes to one is not a yes to another
     selected_all_in: set[str] = set()  # apps where cmd+a / Select All ran in a previous round and was not cleared
     skipped: list[str] = []  # stuck sub-parts skipped so later parts of a multi-part request still run
@@ -2147,8 +2153,11 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 [(a, s, b) for a, (s, b) in zip(round_apps, rounds)]):
             kept.update(steps=[" ".join(step) for _, steps in rounds for step in steps], state=rounds[0][0])
         if answered and said:
-            srcs = answer_sources or peeked_sources
-            if srcs and hasattr(task, "taint"):
+            own_srcs = answer_sources or peeked_sources
+            srcs = active_sources()
+            if own_srcs and hasattr(task, "taint"):
+                task.taint(own_srcs)
+            elif question and srcs and hasattr(task, "taint"):
                 task.taint(srcs)
             said = _with_source(said, srcs)
         kept.update(asked=kept.get("asked", False) or bool(approved), answer=bool(said))
@@ -2179,18 +2188,18 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
     def could_not():
         rest = f", still left: {'; '.join(pending)}" if pending else ""
         msg = f"I could not do that in {front}{rest}"
-        return Result("failed", _with_source(msg, answer_sources or peeked_sources) if pending else msg, here)
+        return Result("failed", _with_source(msg, active_sources()) if pending else msg, here)
 
     def skip_stuck(reason: str) -> bool:
         """If more parts remain in a multi-part task or graph, skip the stuck part and continue instead of aborting."""
-        nonlocal pending, misses, repeats, blocked, strays, stalled, quiet, nudged, seen, ahead, same_streak, returned, node_changed
+        nonlocal pending, misses, repeats, blocked, strays, stalled, quiet, nudged, seen, ahead, same_streak, gone_streak, returned, node_changed
         if graph and (skipped_goal := graph.skip(reason)):
             skipped.append(_brief(skipped_goal, 40))
             navigation.clear()
             approved.clear()
             selected_all_in.clear()
             pending = graph.remaining()
-            misses = repeats = blocked = strays = stalled = same_streak = 0
+            misses = repeats = blocked = strays = stalled = same_streak = gone_streak = 0
             quiet, nudged, seen, ahead, returned, node_changed = None, False, b"", b"", False, True
             log.append(f"Skipped stuck step ({reason}); continue with step {graph.current}: {pending[0]}")
             think(_brief(f"Step {graph.current}/{len(graph.nodes)}: {pending[0]}", 52))
@@ -2202,7 +2211,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             approved.clear()
             selected_all_in.clear()
             pending = pending[1:]
-            misses = repeats = blocked = strays = stalled = same_streak = 0
+            misses = repeats = blocked = strays = stalled = same_streak = gone_streak = 0
             quiet, nudged, seen, ahead, returned, node_changed = None, False, b"", b"", False, True
             log.append(f'Could not complete "{dropped}" after trying different ways; skip it and continue with: {"; ".join(pending)}')
             think(_brief(f"Skipping to: {pending[0]}", 52))
@@ -2337,8 +2346,10 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 before.append(BUILD)
             elif not review and not did and (len(PARTS.findall(request)) == 1 or brew and PARTS.search(request)):  # a graph for two small parts took 6 or 7 calls
                 before.append('This has more than one part. Do the first now and put the others in "left"; what one app does together, do now. Leave "left" out once nothing is left.')
-            elif review or not did and PARTS.search(request):
+            elif (not did and PARTS.search(request)) or (review and cycle):
                 before.append("If this involves multiple dependent goals, first return a graph instead of steps. " + BUILD)
+            elif review and did:
+                before.append("Do not repeat items already created in earlier steps; finish only what is still undone.")
             seen_in.add(place(state, front))
             note_untrusted(front, state)
             if other:
@@ -2394,7 +2405,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                     navigation.clear()
                     approved.clear()
                     selected_all_in.clear()
-                    stalled = same_streak = 0
+                    stalled = same_streak = gone_streak = 0
                     quiet, nudged, misses, repeats = None, False, 0, 0
                     node_changed = True
                 invalid = 0
@@ -2411,7 +2422,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             except RuntimeError as error:
                 if skip_stuck(str(error)):
                     continue
-                return Result("failed", _with_source(str(error), answer_sources or peeked_sources), here)
+                return Result("failed", _with_source(str(error), active_sources()), here)
             continue
         if graph:
             now = replace(now, left=pending, last=False)
@@ -2419,7 +2430,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             kind, what = now.steps[0]
             pending = now.left or pending
             if kind == "ask":
-                srcs = answer_sources or peeked_sources
+                srcs = active_sources()
                 shown_srcs = list(dict.fromkeys(srcs if len(srcs) <= 4 else [srcs[0], *srcs[-3:]]))
                 note = f"No secrets · read {', '.join(shown_srcs)}" if shown_srcs else "No secrets"
                 try:
@@ -2546,7 +2557,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 _by_pen(request, front, state) or PANS.search(request))):
             if looked:
                 kept["answer"] = True
-                return Result("failed", _with_source(what, answer_sources or peeked_sources), here)
+                return Result("failed", _with_source(what, active_sources()), here)
             eyes = looked = True  # a picture may show what no list had
             excuse = what
             log.append(f"you said: {what}. Here is a picture, so look for another way")
@@ -2560,7 +2571,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                     log.append(why)
                     ahead = seen = b""
                     continue
-                return done(what if question or queued or not did else "", answered=True)
+                keep_say = question or queued or not did or (len(did) > 8 and len(what.split()) >= 4 and not TRIVIAL_SAY.fullmatch(what.strip()))
+                return done(what if keep_say else "", answered=True)
             pending = now.left or pending
             if stalled >= 3:
                 return could_not()
@@ -2718,6 +2730,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
         drawing = False  # its own lines change the picture: only the first is checked against it
         heard: set[str] = set()  # what they said yes to for these steps only
         live = state  # the newest reading: a number means nothing in any other
+        retry_now = False
         for n, step in enumerate(now.steps[skip:], skip + 1):
             if cancelled():
                 break
@@ -2764,7 +2777,13 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 if pending or now.again or verify:
                     now = replace(now, steps=now.steps[:n - 1], again=True)
                     break
-                return done(step[1] if question else "", answered=True)
+                keep_say = question or (len(did) > 8 and len(step[1].split()) >= 4 and not TRIVIAL_SAY.fullmatch(step[1].strip()))
+                return done(step[1] if keep_say else "", answered=True)
+            if step[0] == "open" and step[1].startswith(DRAFTS) and step[1].split(":", 1)[0] in opened_drafts and not MULTI_DRAFT.search(request):
+                now = replace(now, steps=now.steps[: n - 1], again=True, last=False)
+                log.append("a draft was already opened earlier in this request — do not open a second one; use the open draft window or fill its To field instead")
+                retry_now = n == skip + 1
+                break
             if n > 1 and step[0] in ("at", "drag", "stroke") and not (drawing and step[0] == "stroke"):  # it goes by a picture from before the last step
                 ahead = _steady(panel, here, cancelled)
                 if cancelled():
@@ -2797,18 +2816,29 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             try:
                 start = time.monotonic()
                 _take(step, here, live, panel, cancelled)
+                gone_streak = 0
+                if step[0] == "open" and step[1].startswith(DRAFTS):
+                    opened_drafts.add(step[1].split(":", 1)[0])
                 if step[0] in ("click", "double", "set", *POINTS):
                     print(f"  Hand: {time.monotonic() - start:.2f} s, {' '.join(step)[:60] if step[0] in POINTS else words}", flush=True)
             except Moved:  # not a failure: what is on the screen now decides
                 think("Looking again")
                 ahead, seen = b"", b""
                 log.append("they used the mouse themselves meanwhile, so look at what is there now. Not done yet: go on, or try another way")
+                retry_now = True
                 break
             except Gone:
-                if failed:
+                gone_streak += 1
+                if gone_streak >= 2:
+                    if skip_stuck(f"{words} did not work in {front}"):
+                        gone_streak = 0
+                        retry_now = True
+                        break
                     raise
-                failed = True
-                log.append(f"{words} did not work; try another way")
+                if not eyes:
+                    eyes = looked = blind = True
+                log.append(f"{words} did not work; try another way (a menu item, keyboard shortcut, or click visually in the picture with at X Y)")
+                retry_now = True
                 break
             if step[0] == "stroke":
                 _pen_in = front, _host(live)
@@ -2854,7 +2884,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             waiting = goal if goal.then and now.again else None
         if cancelled():
             break
-        if log[-1].endswith("try another way"):
+        if retry_now:
             state = panel.read(here, cancelled=cancelled) or None
             continue
         changed = False
@@ -2901,13 +2931,16 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 if waits():  # or it would type the rest into the app from before
                     return Result("cancelled") if cancelled() else Result("failed", "The page did not open", here)
                 here, state = _page_open(panel, state, target, cancelled) if web else _arrived(panel, before, state, end, cancelled)
-                while waiting and not _is_draft(target, state) and not cancelled() and time.monotonic() < end + APPEARS:
-                    time.sleep(0.1)  # never into an older draft that is still open
-                    here, state = look_at(panel, cancelled)
+                if waiting or target.startswith(DRAFTS):
+                    while not _is_draft(target, state) and not cancelled() and time.monotonic() < end + APPEARS:
+                        time.sleep(0.1)  # never into an older draft that is still open, and let the compose sheet appear
+                        here, state = look_at(panel, cancelled)
                 if not _is_draft(target, state):
                     waiting = None
                 front = here.stem
                 kept["app"] = front
+                if not eyes and _by_pen(request, front, state):
+                    eyes = looked = True
                 continue
         if now.again and front.lower() in BROWSERS and now.steps[-1] == ("press", "return") and (
                 _host(state) != "docs.google.com"):  # there Return only ends a line or the title
@@ -2979,6 +3012,8 @@ def _draw(steps, app: Path, panel, over: bool, into: bool, cancelled) -> str:
 
 def _sketch_hint(request: str, front: str, size: tuple[int, int] | None) -> str:
     """How to draw, when they may want that, and what is drawn already."""
+    if DRAWING_SITES.search(request) and not re.search(r"\bscreen\b", request, re.I):
+        return ""
     known = _sketch[1] if _on_screen() or _sketch[1] and _sketch[0][0].stem == front else []
     if not (DRAW.search(request) or front.lower() == "freeform" or known):
         return ""
@@ -3002,7 +3037,11 @@ def _by_pen(request: str, front: str, state: dict | None) -> bool:
         return going_on and bool(MORE.search(request))
     if TOOLS.search(request):
         return True
-    if SEES.search(request) or re.search(r"\bscreen\b", request, re.I):
+    if re.search(r"\bscreen\b", request, re.I):
+        return False
+    if DRAWING_SITES.search(request) and _is_drawing_host(host):
+        return True
+    if SEES.search(request):
         return False
     return bool(SITE.search(request) or _is_drawing_host(host)) or going_on
 

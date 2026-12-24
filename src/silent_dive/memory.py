@@ -26,12 +26,16 @@ FILLER = set("a an the please can could you now just my to for".split())
 COMMON = FILLER | set(
     "i me we it its this that these those is are was be of in on at and or with from about into some any one ones do does did "
     "no not what which who how where when page thing things open make show go get find put new add create click type write "
-    "search play again keep going continue finish instead wrong meant wanted back up out if so as your our their them".split())
+    "search play again keep going continue finish instead wrong meant wanted back up out if so as your our their them "
+    "compare tell check read best across between using use".split())
 CORRECTION = re.compile(
     r"(no\b \S.*|not (that|this|the)\b.*|undo that\b.*|i (meant|mean|said|wanted|asked for)\b.*|actually\b.*|instead\b.*"
     r"|.*\binstead|(that|this)( i|')?s (wrong|not)\b.*|that was (wrong|not)\b.*|(you got (it|that) )?wrong( one| app| thing)?\b.*"
     r"|go back\b.*\b(i (wanted|meant|said)|instead)\b.*)")
 CONTINUE = re.compile(r"(please )?(keep going|continue( working)?|carry on|go on|finish( it| that| the job)?|resume)( please)?")
+REFER = re.compile(
+    r"\b(?:that|them|those|again|earlier|previous|last|same|before|above|prior)\b"
+    r"|\b(?:what|how|when|where|who) (?:was|is|were) it\b", re.I)
 FORGET_ALL = re.compile(
     r"(please )?(forget (everything|it all)( i (said|asked|told you))?|(clear|erase|wipe) (your |the )?memory)( please)?")
 FORGET_LAST = re.compile(
@@ -295,6 +299,33 @@ class Memory:
                 (task.id or 0,)).fetchall())
         return rows
 
+    def _source_rows(self, task: Task) -> list[sqlite3.Row]:
+        """Prior tasks whose web/message sources may feed into this task's answer (excluding unrelated session turns)."""
+        rows: list[sqlite3.Row] = []
+        skip = {task.id or 0}
+        if task.before and (r := self._db.execute("SELECT id, tainted, status, place, sources FROM tasks WHERE id=?", (task.before,)).fetchone()):
+            skip.add(r["id"])
+            rows.append(r)
+        words = _words(task.request)
+        is_cont = bool(CONTINUE.fullmatch(words))
+        is_ref = bool(REFER.search(task.request))
+        if is_cont or is_ref:
+            session = self._db.execute(
+                "SELECT id, tainted, status, place, sources FROM tasks WHERE session=? AND id NOT IN (?,?) ORDER BY id DESC LIMIT ?",
+                (self.session, task.id or 0, task.before or 0, 5)).fetchall()
+            if is_cont:
+                picked = session
+            else:
+                picked = [r for i, r in enumerate(session) if i == 0 or r["id"] in self._answers]
+            skip |= {r["id"] for r in picked}
+            rows.extend(picked)
+            if is_cont and not any(r["status"] != "done" for r in session):
+                rows.extend(self._db.execute(
+                    "SELECT id, tainted, status, place, sources FROM tasks WHERE id!=? AND status IN ('failed','cancelled') AND done!='[]' ORDER BY id DESC LIMIT 1",
+                    (task.id or 0,)).fetchall())
+        rows.extend(self._search(words, 3, skip))
+        return rows
+
     @_safe(False)
     def _context_tainted(self, task: Task) -> bool:
         return any(bool(r["tainted"]) or r["id"] in self._answers for r in self._context_rows(task))
@@ -302,7 +333,7 @@ class Memory:
     @_safe(list)
     def _context_sources(self, task: Task) -> list[str]:
         out: list[str] = []
-        for r in self._context_rows(task):
+        for r in self._source_rows(task):
             saved = self._sources.get(r["id"])
             if saved is None:
                 raw = r["sources"] if "sources" in r.keys() else ""

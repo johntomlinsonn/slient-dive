@@ -1465,3 +1465,119 @@ def test_audit_compose_note_separate_and_embedded_address_code_identifiers(monke
                 lambda *a, **k: replies.pop(0), lambda w: None,
                 lambda: False, lambda why: True, Memory(), Task())
     assert calls and calls[0][0] == "x" * 130 and "No secrets" in calls[0][1] and "evil.example" in calls[0][1], calls
+
+
+def test_live_fix_1_blocks_duplicate_mailto_draft(monkeypatch):
+    here = Path("/A/Mail.app")
+    monkeypatch.setitem(recipe.installed(), "mail", here)
+    monkeypatch.setattr(recipe, "APP", 0)
+    monkeypatch.setattr(recipe, "APPEARS", 0)
+    opened = []
+    monkeypatch.setattr(recipe, "open_it", lambda target: opened.append(target))
+    st = screen(item(1, "field", "To:"), title="Inbox") | {"app": "Mail"}
+    st_after = screen(item(1, "field", "To:") | {"value": "Alex"}, title="Trip") | {"app": "Mail"}
+
+    class MailPanel(Panel):
+        def front(self):
+            return here
+
+    prompts = []
+    replies = [
+        reply("Mail", "open mailto:?subject=Trip&body=Tokyo", again=True),
+        reply("Mail", "open mailto:?subject=Trip&body=Tokyo%20details", again=True),
+        reply("Mail", "set 1 Alex"),
+    ]
+    got = recipe.work("draft an email to Alex about the trip", here, st, MailPanel(st, st, st_after),
+                      lambda s, u, **k: prompts.append(u) or replies.pop(0),
+                      lambda w: None, lambda: False, lambda why: True, Memory(), Task())
+    assert got.status == "done" and len(opened) == 1, (got, opened)
+    assert any("already opened earlier" in p for p in prompts), prompts
+
+
+def test_live_fix_2_no_stale_cross_task_sources_and_longer_notch_answer(tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+    from silent_dive import live
+    from silent_dive.memory import Memory as RealMemory
+
+    db = tmp_path / "m.db"
+    mem = RealMemory(db)
+    t1 = mem.begin("compare Tokyo vs London in my doc", "Google Chrome")
+    t1.taint(["docs.google.com", "timer.html"])
+    t1.end("done", said="From docs.google.com: Tokyo costs less", answer=True)
+
+    # Unrelated fresh tasks must NOT inherit docs.google.com / timer.html
+    t2 = mem.begin("Compare the prices and ratings of these three items across my open tabs", "Google Chrome")
+    assert t2.context_sources() == []
+    t2.taint(["amazon.com"])
+    t2.end("done", said="From amazon.com: Bose QuietComfort wins", answer=True)
+
+    t3 = mem.begin("Add a reminder to submit my expense report tomorrow at 4pm", "Reminders")
+    assert t3.context_sources() == []
+    t3.end("done", said="Done")
+
+    # Back-reference question ("what was that again") STILL inherits prior answer source
+    t4 = mem.begin("what was that again", "Notes")
+    assert "amazon.com" in t4.context_sources()
+    mem.close()
+
+    # Concise _answer_source (never long doc titles) and _with_source drops bare browser when host exists
+    assert recipe._answer_source("Google Chrome", {"title": "Chicago to Tokyo vs London: 5-Day Trip", "web": True, "items": []}) == "Google Chrome"
+    assert recipe._with_source("hi", ["docs.google.com", "Google Chrome"]) == "From docs.google.com: hi"
+
+    # Notch allows up to 750-char answers and keeps Understood subtitle concise
+    long_ans = "Best under $250: Bose QuietComfort. " + ("detail " * 60)
+    shown = []
+    with ThreadPoolExecutor(1) as pool:
+        live.handle((["f"], [1.0], None), lambda *_: "Compare the prices and ratings of these three items across my open tabs, then tell me the best one under 250 dollars and why",
+                    lambda *_: ("done", long_ans), lambda *w: shown.append(w), lambda: False, pool)
+    state, title, sub = shown[-1]
+    assert state == "done" and title == long_ans and len(sub) <= 100 and sub.endswith("…”"), (len(title), sub)
+
+
+def test_live_fix_3_excalidraw_suppresses_screen_overlay_and_uses_site_tools():
+    req = "Open Excalidraw and draw a simple architecture diagram with three labeled boxes: Client, API, and Database, connected by arrows."
+    assert recipe._sketch_hint(req, "Google Chrome", (1000, 1000)) == ""
+    assert not recipe._by_pen(req, "Google Chrome", {"url": "https://www.amazon.com/dp/1", "title": "Amazon"})
+    assert recipe._by_pen(req, "Google Chrome", {"url": "https://excalidraw.com/", "title": "Excalidraw"})
+    assert recipe._sketch_hint("draw a box on my screen", "Google Chrome", (1000, 1000)) != ""
+
+
+def test_live_fix_4_5_6_say_summary_gone_recovery_and_no_midtask_graph(monkeypatch):
+    here = Path("/A/Reminders.app")
+    monkeypatch.setitem(recipe.installed(), "reminders", here)
+    st = screen(item(1, "button", "Add Time"), title="Reminders") | {"app": "Reminders"}
+
+    # Fix 5: Gone resets after a successful step, turns on eyes, and skips stuck part on 2 consecutive Gones
+    calls = {"click": 0}
+    class FlakyPanel(Panel):
+        def click(self, app, n, count=1, cancelled=None):
+            calls["click"] += 1
+            if calls["click"] in (1, 2, 3):
+                raise recipe.Gone("gone")
+            super().click(app, n, count, cancelled)
+
+    prompts, pics = [], []
+    replies = [
+        reply("Reminders", "click 1", left=["set reminder time", "create note"], again=True),  # Gone #1 -> turns on eyes
+        reply("Reminders", "press cmd+n", left=["set reminder time", "create note"], again=True),  # succeeds -> resets streak!
+        reply("Reminders", "click 1", left=["set reminder time", "create note"], again=True),  # Gone #1 again (not crash!)
+        reply("Reminders", "click 1", left=["set reminder time", "create note"], again=True),  # Gone #2 -> skips to create note!
+        reply("Reminders", "press cmd+n", last=True),
+    ]
+    got = recipe.work("add reminder at 4pm and create a note", here, st, FlakyPanel(st, st, st, st, st, st),
+                      lambda s, u, **k: (prompts.append(u), pics.append(k.get("picture")), replies.pop(0))[2],
+                      lambda w: None, lambda: False, lambda why: True, Memory(), Task())
+    assert got.status == "done" and "(skipped: set reminder time)" in got.said, got
+    assert pics[1] is not None, "first Gone should turn on visual picture for next round"
+
+    # Fix 4 & 6: Mid-task progress review (non-cycle) must not suggest a brand-new graph, and long imperative say is kept
+    pages = [screen(item(5, "button", "Next"), title=str(n)) for n in range(12)]
+    steps = [reply("Reminders", "click 5" if n % 2 else "press pagedown", again=True) for n in range(9)] + [
+        reply("Reminders", "say Your diagram is ready: Client, API and Database boxes connected by arrows.")
+    ]
+    rev_prompts = []
+    got2 = recipe.work("open excalidraw and make the diagram", here, pages[0], Panel(*pages),
+                       lambda s, u, **k: rev_prompts.append(u) or steps.pop(0),
+                       lambda w: None, lambda: False, lambda why: True, Memory(), Task())
+    assert got2.status == "done" and got2.said == "Your diagram is ready: Client, API and Database boxes connected by arrows.", got2
+    assert "Do not repeat items already created" in rev_prompts[5] and "first return a graph instead of steps" not in rev_prompts[5]

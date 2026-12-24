@@ -144,7 +144,7 @@ class TaskGraph:
                 f"If already satisfied, reply ONLY with {pass_hint}"
                 'If verification fails and needs rework use "check":"retry" with the observed problem. '
                 "Use wait for an event or ask for missing input. Never repeat a completed side effect. "
-                "Do not use say for completion. Final evidence is the answer to the user.")
+                "Do not use say for completion. Final evidence is the answer shown to the user: lead with the direct answer or recommendation first, then brief supporting details (under 500 characters).")
 
     def skip(self, reason: str) -> str:
         """Skip a stuck work milestone when another non-final work milestone still remains. Returns the skipped goal or ""."""

@@ -142,6 +142,7 @@ struct Content: View {
     @ObservedObject var model: Model
     var body: some View {
         let m = model.message
+        let longDone = ["done", "error"].contains(m.state) && (m.title?.count ?? 0) > 140
         HStack(alignment: .center, spacing: 12) {
             Group {
                 switch m.state {
@@ -158,15 +159,15 @@ struct Content: View {
             .font(.system(size: 17)).frame(width: 22)
             VStack(alignment: .leading, spacing: 3) {
                 // The words come from a lip reader and a language model: shown verbatim, never as markup.
-                Text(verbatim: m.title ?? "").font(.system(size: m.state == "compose" ? 13 : 14, weight: .semibold))
-                    .foregroundStyle(ink).lineLimit(["ask", "compose", "done", "error"].contains(m.state) ? 6 : 2)
+                Text(verbatim: m.title ?? "").font(.system(size: longDone ? 13 : (m.state == "compose" ? 13 : 14), weight: longDone ? .medium : .semibold))
+                    .foregroundStyle(ink).lineLimit(["done", "error"].contains(m.state) ? 14 : (["ask", "compose"].contains(m.state) ? 6 : 2))
                 if m.state == "compose" {
                     if let note = m.note, !note.isEmpty {
                         Text(verbatim: note).font(.system(size: 11)).foregroundStyle(ink2).lineLimit(2)
                     }
                     Compose(model: model)
                 } else if let text = m.text, !text.isEmpty {
-                    Text(verbatim: text).font(.system(size: 12)).foregroundStyle(ink2).lineLimit(3)
+                    Text(verbatim: text).font(.system(size: 12)).foregroundStyle(ink2).lineLimit(2)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -183,7 +184,7 @@ struct Content: View {
             default: EmptyView()
             }
         }
-        .padding(.horizontal, 18).padding(.top, model.notch.height + 8).padding(.bottom, 14).frame(width: 440)
+        .padding(.horizontal, 18).padding(.top, model.notch.height + 8).padding(.bottom, 14).frame(width: longDone ? 520 : 440)
     }
 }
 
