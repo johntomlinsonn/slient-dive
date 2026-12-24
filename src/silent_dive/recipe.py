@@ -808,6 +808,33 @@ def _never_waived(w: str) -> bool:
     return w.startswith(NEVER_WAIVED) or UNASKED in w
 
 
+def _answer_source(app: str, state: dict | None) -> str:
+    """Where a web page or message answer came from, for Stage 5 attribution. "" for local non-message apps."""
+    low = (app or "").lower()
+    page = state or {}
+    if host := _host(page).removeprefix("www."):
+        return host
+    url = page.get("url") or ""
+    if url.startswith("file://"):
+        return unquote(url.rsplit("/", 1)[-1]) or app
+    if low in WEB or page.get("web") or any(i.get("page") for i in page.get("items", [])):
+        if low == "google chrome" and url == "chrome://newtab" and not any(i.get("page") for i in page.get("items", [])):
+            return ""
+        return page.get("title") or app
+    if low in TALKS:
+        return app
+    return ""
+
+
+def _with_source(said: str, sources: list[str]) -> str:
+    """Prepend the web page or message source in code (never trusting the model to name it)."""
+    if not said or not sources or COULD_NOT.match(said) or I_CANNOT.match(said):
+        return said
+    src = sources[-1]
+    prefix = f"From {src}: "
+    return said if said.lower().startswith(prefix.lower()) else prefix + said
+
+
 def _untrusted_text(app: str, state: dict | None) -> bool:
     """Whether the planner is reading text that a stranger may have written."""
     low = (app or "").lower()
@@ -1695,9 +1722,14 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
     place = lambda state, app: _host(state).removeprefix("www.") or app  # noqa: E731
     mixed = lambda: bool(seen_in - {place(state, front)})  # noqa: E731
     untrusted = False  # monotonic per request: never cleared once untrusted text is read
+    answer_sources: list[str] = []  # web pages or message apps read in this request, for answer attribution
 
     def note_untrusted(app_name: str, st: dict | None) -> None:
         nonlocal untrusted
+        if src := _answer_source(app_name, st):
+            if src in answer_sources:
+                answer_sources.remove(src)
+            answer_sources.append(src)
         if _untrusted_text(app_name, st):
             untrusted = True
             if hasattr(task, "taint"):
@@ -1759,13 +1791,15 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             for app_name, st, batch in entries
         )
 
-    def done(said="", keep=True):
+    def done(said="", keep=True, answered=False):
         # Numbers and places belong to one reading of the screen, so only what names neither is replayed.
         if keep and not paused and not reviews and rounds and not question and (not looked or blind) and not any(
                 kind in POINTS for _, steps in rounds for kind, _ in steps) and not any(
                 kind in ("click", "double", "set") for _, steps in rounds[1:] for kind, _ in steps) and may_remember(
                 [(a, s, b) for a, (s, b) in zip(round_apps, rounds)]):
             kept.update(steps=[" ".join(step) for _, steps in rounds for step in steps], state=rounds[0][0])
+        if answered and said:
+            said = _with_source(said, answer_sources)
         kept.update(asked=kept.get("asked", False) or bool(approved), answer=bool(said))
         rest = f" and {len(did) - 8} more steps" if len(did) > 8 else ""
         where = "" if len(did) == 1 and did[0].startswith("opened ") else f"{front}: "  # it was not done in the app they were in
@@ -1967,7 +2001,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 elif "check" not in control:
                     raise ValueError("Follow the active graph")
                 elif graph.check(control):
-                    return done(graph.last_evidence, keep=False)
+                    return done(graph.last_evidence, keep=False, answered=True)
                 else:
                     navigation.clear()
                     approved.clear()
@@ -2125,7 +2159,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                     log.append(why)
                     ahead = seen = b""
                     continue
-                return done(what if question or queued or not did else "")
+                return done(what if question or queued or not did else "", answered=True)
             pending = now.left or pending
             if stalled >= 3:
                 return could_not()
@@ -2318,7 +2352,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 if pending or now.again or verify:
                     now = replace(now, steps=now.steps[:n - 1], again=True)
                     break
-                return done(step[1] if question else "")
+                return done(step[1] if question else "", answered=True)
             if n > 1 and step[0] in ("at", "drag", "stroke") and not (drawing and step[0] == "stroke"):  # it goes by a picture from before the last step
                 ahead = _steady(panel, here, cancelled)
                 if cancelled():
