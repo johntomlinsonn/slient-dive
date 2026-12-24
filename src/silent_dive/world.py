@@ -893,6 +893,10 @@ class World:
             title = f"Amazon.com : {q}" if q else "Amazon.com"
         elif parts.netloc == "docs.google.com":
             title = "Google Docs"
+        elif page := self.data.get("pages", {}).get(url):
+            title, headings, text = page.get("title") or title, list(page.get("headings", [])), page.get("text", "")
+        elif instantly and (tab.get("text") or tab.get("headings")):
+            title, headings, text = tab.get("title") or title, list(tab.get("headings", [])), tab.get("text", "")
         tab.update(url=url, title=title, headings=headings, text=text, h1_color=colour, background=background,
                    address=url if url != "chrome://newtab" else "", ready=self.now + (0 if instantly else LOAD))
         tab["query"] = q
