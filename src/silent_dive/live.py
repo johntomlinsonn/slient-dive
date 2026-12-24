@@ -13,7 +13,7 @@ import re
 import time
 from collections import deque
 from concurrent.futures import ThreadPoolExecutor, wait
-from contextlib import closing, nullcontext
+from contextlib import closing, contextmanager, nullcontext
 from datetime import datetime
 from pathlib import Path
 
@@ -272,6 +272,95 @@ class NoEyes:
         pass
 
 
+YES_REPLY = re.compile(r"\b(?:yes|yeah|yep|yup|sure|ok|okay|confirm|go ahead|do it|send it|approve|please do)\b", re.I)
+NO_REPLY = re.compile(r"\b(?:no|nope|nah|cancel|stop|don't|dont|never mind|abort)\b", re.I)
+
+
+def interpret_reply(kind: str, question: str, texts: list[str], chat) -> str:
+    """Turn lip-reading hypotheses into an answer for an ask ('yes'/'no') or compose ('typed ...') thought bubble, or ''."""
+    cleaned = [t.strip() for t in texts if t and t.strip()]
+    if not cleaned:
+        return ""
+    if kind == "ask":
+        top = cleaned[:3]
+        yes = any(YES_REPLY.search(t) for t in top)
+        no = any(NO_REPLY.search(t) for t in top)
+        if yes and not no:
+            return "yes"
+        if no and not yes:
+            return "no"
+        if chat is not NoPlanner.chat:
+            try:
+                verdict = chat(
+                    "The user was asked a yes/no confirmation question and replied via silent lip-reading. "
+                    "Reply with ONLY one word: yes, no, or unclear.",
+                    f"Question: {question}\nLip readings: {cleaned[:5]}",
+                ).strip().lower()
+                if verdict.startswith("yes"):
+                    return "yes"
+                if verdict.startswith("no"):
+                    return "no"
+            except Exception:
+                pass
+        return ""
+    ans = cleaned[0]
+    if chat is not NoPlanner.chat:
+        try:
+            picked = chat(
+                "Turn noisy silent lip-reading guesses into the user's concise answer to the question. "
+                "Reply with ONLY the answer text, no quotes or commentary.",
+                f"Question: {question}\nLip readings: {cleaned[:5]}",
+            ).strip().strip('"\'“”')
+            if picked:
+                ans = " ".join(picked.split())[:500]
+        except Exception:
+            pass
+    return f"typed {ans}" if ans else ""
+
+
+def mouth_answerer(held, film_fn, ranker, helper, chat, panel):
+    """Non-blocking callback for Panel.mouth_reply: when right Option is held inside a thought bubble, read the user's lips."""
+    def reply(kind: str, question: str, cancelled=lambda: False) -> str | None:
+        if not held() or cancelled():
+            return None
+        pressed = time.monotonic()
+
+        def bubble_show(state, title="", text=""):
+            if state == "go":
+                panel.show("bubble_status", "Listening… let go when done")
+            elif state == "lost":
+                panel.show("bubble_status", "I can't see your mouth — face the camera")
+            elif state == "wait":
+                panel.show("bubble_status", title or "Let go of right ⌥")
+
+        take = film_fn(bubble_show)
+        if time.monotonic() - pressed < TAP_SECONDS:
+            panel.show("bubble_status", "")
+            return None
+        if take is None:
+            panel.show("bubble_status", "Didn't see your mouth — hold right ⌥ again or type")
+            return None
+        panel.show("bubble_status", "Reading your lips…")
+        try:
+            frames, times, points = take
+            times = np.asarray(times) - times[0]
+            crops = mouth(np.asarray(frames), times, None if points is None else np.asarray(points))
+            texts = readings(ranker, crops, helper)
+            print(f"Bubble lips ({kind}): {texts[:3]}", flush=True)
+            result = interpret_reply(kind, question, texts, chat)
+        except Exception as e:
+            print(f"Bubble lip-read failed: {type(e).__name__}: {e}", flush=True)
+            result = ""
+        if not result:
+            hint = "Didn't catch yes or no — hold right ⌥ again, or press return/esc" if kind == "ask" else "Didn't catch that — hold right ⌥ again or type"
+            panel.show("bubble_status", hint)
+            return None
+        print(f"Answered bubble by lips: {result.removeprefix('typed ')}", flush=True)
+        return result
+
+    return reply
+
+
 def doer(panel, chat, acting, cancelled, pool, memory, has_planner=True, trust=True):
     """(request, think) -> (status, what to say): a known command at once, else steps from what the app lists or, when it
     lists nothing, from a picture of its window. Every request is remembered, so that the next one can lean on it."""
@@ -437,9 +526,12 @@ def main() -> None:
             def show(state, title="", text=""):
                 panel.show(state, f"Dry run. {title}" if state in ("act", "done") and not a.act else title, text)
 
+            answering = [False]
+            ref = [0]
+
             def one(take, words=""):
-                before = key.presses if key else 0
-                cancelled = lambda: bool(key) and key.presses != before or bool(hands) and hands.stopped  # noqa: E731
+                ref[0] = key.presses if key else 0
+                cancelled = lambda: (not answering[0] and bool(key) and key.presses != ref[0]) or bool(hands) and hands.stopped  # noqa: E731
 
                 with hands or nullcontext():
                     outcome = handle(take, (lambda *_: words) if words else decide,
@@ -481,6 +573,23 @@ def main() -> None:
             with Tracker() as tracker, Camera() as camera:
                 eyes.open()
                 camera.ready()  # the light stays on from here; a no from macOS shows at the first press
+
+                @contextmanager
+                def in_prompt():
+                    answering[0] = True
+                    try:
+                        yield
+                    finally:
+                        if key:
+                            ref[0] = key.presses
+                        answering[0] = False
+
+                panel.on_prompt = in_prompt
+                panel.mouth_reply = mouth_answerer(
+                    key.held,
+                    lambda show_fn: film(key.held, camera, tracker, show_fn, panel.lips),
+                    ranker, helper, brain.chat, panel,
+                )
                 print("Hold right Option, mouth a request, let go. Tap it to type instead. Esc twice stops a task. Ctrl-C quits.", flush=True)
                 if a.save_takes:
                     print("SAVING: the video of each request is kept on this Mac. When you are done, say what each one was: "

@@ -626,3 +626,61 @@ def test_a_tap_after_a_request_that_went_wrong_brings_its_words_back(app, monkey
     monkeypatch.setattr(sys.modules["silent_dive.panel"], "Panel", with_compose)
     app()
     assert asked == [back]
+
+
+def test_thought_bubble_lip_reading_replies_and_non_cancel(monkeypatch):
+    from contextlib import contextmanager
+    from silent_dive.panel import Panel
+
+    # interpret_reply handles yes/no confirmations and open compose questions
+    assert live.interpret_reply("ask", "Send it?", ["yes please"], live.NoPlanner.chat) == "yes"
+    assert live.interpret_reply("ask", "Send it?", ["no cancel"], live.NoPlanner.chat) == "no"
+    assert live.interpret_reply("ask", "Send it?", ["hmm"], lambda s, u: "yes") == "yes"
+    assert live.interpret_reply("compose", "What time?", ["thursday at four"], live.NoPlanner.chat) == "typed thursday at four"
+    assert live.interpret_reply("compose", "What time?", ["thurs day four pm"], lambda s, u: '"Thursday at 4 PM"') == "typed Thursday at 4 PM"
+
+    # Panel.compose + Panel.ask with on_prompt & mouth_reply: pressing right Option answers instead of cancelling
+    key = NS(presses=0, down=False)
+    answering = [False]
+    ref = [0]
+    cancelled = lambda: (not answering[0] and key.presses != ref[0])  # noqa: E731
+
+    @contextmanager
+    def in_prompt():
+        answering[0] = True
+        try:
+            yield
+        finally:
+            ref[0] = key.presses
+            answering[0] = False
+
+    monkeypatch.setattr(live, "mouth", lambda *_: "crops")
+    monkeypatch.setattr(live, "TAP_SECONDS", 0.0)
+    monkeypatch.setattr(live, "readings", lambda *_: ["Thursday at 4pm"])
+
+    shown = []
+    p = Panel([sys.executable, "-c", "import sys\nfor _ in sys.stdin:\n    pass\n"])
+    try:
+        p.on_prompt = in_prompt
+        orig_show = p.show
+        p.show = lambda state, title="", text="", note="": shown.append((state, title)) or orig_show(state, title, text, note)
+
+        def fake_film(show_fn):
+            key.presses += 1  # user pressed right Option while bubble is open!
+            assert not cancelled(), "pressing right Option inside a question bubble must not cancel the task"
+            show_fn("go")
+            key.down = False
+            return (np.zeros((2, 4, 4, 3), dtype=np.uint8), [0.0, 0.5], None)
+
+        p.mouth_reply = live.mouth_answerer(lambda: key.down, fake_film, None, None, live.NoPlanner.chat, p)
+        key.down = True
+        ans = p.compose("What day and time next week?", cancelled=cancelled, note="No secrets")
+        assert ans == "Thursday at 4pm" and not cancelled(), (ans, cancelled())
+        assert ("bubble_status", "Reading your lips…") in shown
+
+        # Mouthing "yes" on an ask confirmation bubble also answers without cancelling
+        monkeypatch.setattr(live, "readings", lambda *_: ["yes go ahead"])
+        key.down = True
+        assert p.ask("Send this email?", cancelled=cancelled) is True and not cancelled()
+    finally:
+        p.close()

@@ -57,6 +57,8 @@ class Panel:
         self._writing, self._asking = threading.Lock(), threading.Lock()
         self.hands = None  # watch.Hands, when the user's mouse goes first
         self.slowly = 0.0  # seconds a circle shows where it will click, before it does
+        self.on_prompt = None  # optional context manager factory while waiting for a bubble reply
+        self.mouth_reply = None  # optional (kind, title, cancelled) -> str | None when user holds right Option
         self._late = 0  # answers still to come for requests that were cancelled
         threading.Thread(target=self._pump, daemon=True).start()
 
@@ -93,22 +95,26 @@ class Panel:
             self._proc.stdin.flush()
 
     def ask(self, title: str, text: str = "", cancelled: Callable[[], bool] = lambda: False) -> bool:
-        """Return or Esc in the box, however long that takes. cancelled counts as a no."""
-        self._forget()
-        self.show("ask", title, text)
-        try:
-            return self._answer(cancelled) == "yes"
-        finally:
-            self.show("hide")
+        """Return, Esc, click, or mouthed yes/no in the box, however long that takes. cancelled counts as a no."""
+        ctx = self.on_prompt() if self.on_prompt else contextlib.nullcontext()
+        with ctx:
+            self._forget()
+            self.show("ask", title, text)
+            try:
+                return self._answer(cancelled, prompt=("ask", title)) == "yes"
+            finally:
+                self.show("hide")
 
     def compose(self, title: str = "Type a request", words: str = "", cancelled: Callable[[], bool] = lambda: False,
                 note: str = "") -> str:
-        """What the user types in the box, "" when they press Esc. words: there already, selected, to put right or replace."""
-        with self._asking:  # as ask: a cancelled one is closed without an answer, so none is waited for later
+        """What the user types or mouths in the box, "" when they press Esc. words: there already, selected, to put right or replace."""
+        is_question = bool(note) or title.rstrip().endswith("?")
+        ctx = self.on_prompt() if (is_question and self.on_prompt) else contextlib.nullcontext()
+        with self._asking, ctx:  # as ask: a cancelled one is closed without an answer, so none is waited for later
             self._forget()
             self.show("compose", title, words, note=note)
             try:
-                answer = self._answer(cancelled)
+                answer = self._answer(cancelled, prompt=("compose", title) if is_question else None)
             finally:
                 self.show("hide")
         return answer.removeprefix("typed ").strip() if answer.startswith("typed ") else ""
@@ -273,11 +279,14 @@ class Panel:
                 break
             self._late = max(0, self._late - 1)
 
-    def _answer(self, cancelled: Callable[[], bool] = lambda: False) -> str:
+    def _answer(self, cancelled: Callable[[], bool] = lambda: False,
+                prompt: tuple[str, str] | None = None) -> str:
         while not cancelled():
             try:
                 answer = self._answers.get(timeout=0.03)
             except queue.Empty:
+                if prompt and self.mouth_reply and (spoken := self.mouth_reply(*prompt, cancelled)):
+                    return spoken
                 continue
             if answer is None:
                 self._answers.put(None)  # still gone the next time

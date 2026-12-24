@@ -61,6 +61,8 @@ final class Model: ObservableObject {
     @Published var message = Message(state: "hide")
     @Published var open = false
     @Published var bubbleOpen = false
+    @Published var bubbleListening = false
+    @Published var bubbleStatus = ""
     @Published var words = ""  // typed so far. Not @State: that needs all of Xcode to build
     @Published var lips = Model.still
     @Published var hasKeys = true  // the box gets the keys: not after a click elsewhere
@@ -72,6 +74,8 @@ final class Model: ObservableObject {
         guard (open || bubbleOpen), ["ask", "compose"].contains(message.state) else { return }  // one answer a question, however fast the keys come
         message.state = "think"
         bubbleOpen = false
+        bubbleListening = false
+        bubbleStatus = ""
         dismissBubble?()
         say(text)
     }
@@ -302,37 +306,84 @@ struct BubbleCard: View {
                     if let note = m.note, !note.isEmpty {
                         Text(verbatim: note).font(.system(size: 11)).foregroundStyle(ink2).lineLimit(2)
                     }
-                    HStack(spacing: 10) {
-                        Compose(model: model)
-                        if model.hasKeys {
-                            Key(text: "return", what: "reply")
-                            Key(text: "esc", what: "cancel")
-                        } else {
-                            Key(text: "click", what: "to type")
+                    if model.bubbleListening {
+                        HStack(spacing: 10) {
+                            Image(systemName: "mouth.fill").foregroundStyle(canopy).font(.system(size: 14))
+                            Text(verbatim: model.bubbleStatus.isEmpty ? "Listening… let go when done" : model.bubbleStatus)
+                                .font(.system(size: 12, weight: .medium)).foregroundStyle(ink)
+                            Spacer()
+                            Lips(open: model.lips)
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(canopy.opacity(0.14))
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(canopy.opacity(0.45), lineWidth: 1)))
+                    } else {
+                        if !model.bubbleStatus.isEmpty {
+                            HStack(spacing: 8) {
+                                if model.bubbleStatus.hasPrefix("Reading") {
+                                    ProgressView().controlSize(.small).colorScheme(.dark).brightness(0.5)
+                                }
+                                Text(verbatim: model.bubbleStatus).font(.system(size: 12, weight: .medium)).foregroundStyle(canopy)
+                            }
+                        }
+                        HStack(spacing: 10) {
+                            Compose(model: model)
+                            if model.hasKeys {
+                                Key(text: "return", what: "reply")
+                                Key(text: "esc", what: "cancel")
+                            } else {
+                                Key(text: "click", what: "to type")
+                            }
+                        }
+                        .padding(.horizontal, 12).padding(.vertical, 9)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.08))
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.white.opacity(0.14), lineWidth: 1)))
+                        HStack(spacing: 6) {
+                            Key(text: "hold right ⌥", what: "mouth your reply, or type above")
+                            Spacer()
                         }
                     }
-                    .padding(.horizontal, 12).padding(.vertical, 9)
-                    .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.08))
-                        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(.white.opacity(0.14), lineWidth: 1)))
                 } else if let text = m.text, !text.isEmpty {
                     Text(verbatim: text).font(.system(size: 12)).foregroundStyle(ink2).lineLimit(3)
                 }
                 if m.state == "ask" {
-                    HStack(spacing: 10) {
-                        Spacer()
-                        Button { model.answer("no") } label: {
-                            Key(text: model.hasKeys ? "esc" : "click", what: "no")
-                                .padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.08)))
+                    if model.bubbleListening {
+                        HStack(spacing: 10) {
+                            Image(systemName: "mouth.fill").foregroundStyle(canopy).font(.system(size: 14))
+                            Text(verbatim: model.bubbleStatus.isEmpty ? "Listening… mouth yes or no" : model.bubbleStatus)
+                                .font(.system(size: 12, weight: .medium)).foregroundStyle(ink)
+                            Spacer()
+                            Lips(open: model.lips)
                         }
-                        .buttonStyle(.plain)
-                        Button { model.answer("yes") } label: {
-                            Key(text: model.hasKeys ? "return" : "click", what: "yes")
-                                .padding(.horizontal, 10).padding(.vertical, 6)
-                                .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(canopy.opacity(0.28))
-                                    .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(canopy.opacity(0.55), lineWidth: 1)))
+                        .padding(.horizontal, 12).padding(.vertical, 8)
+                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(canopy.opacity(0.14))
+                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(canopy.opacity(0.45), lineWidth: 1)))
+                    } else {
+                        if !model.bubbleStatus.isEmpty {
+                            HStack(spacing: 8) {
+                                if model.bubbleStatus.hasPrefix("Reading") {
+                                    ProgressView().controlSize(.small).colorScheme(.dark).brightness(0.5)
+                                }
+                                Text(verbatim: model.bubbleStatus).font(.system(size: 12, weight: .medium)).foregroundStyle(canopy)
+                            }
                         }
-                        .buttonStyle(.plain)
+                        HStack(spacing: 10) {
+                            Key(text: "hold right ⌥", what: "mouth yes/no")
+                            Spacer()
+                            Button { model.answer("no") } label: {
+                                Key(text: model.hasKeys ? "esc" : "click", what: "no")
+                                    .padding(.horizontal, 10).padding(.vertical, 6)
+                                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.08)))
+                            }
+                            .buttonStyle(.plain)
+                            Button { model.answer("yes") } label: {
+                                Key(text: model.hasKeys ? "return" : "click", what: "yes")
+                                    .padding(.horizontal, 10).padding(.vertical, 6)
+                                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(canopy.opacity(0.28))
+                                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(canopy.opacity(0.55), lineWidth: 1)))
+                            }
+                            .buttonStyle(.plain)
+                        }
                     }
                 }
             }
@@ -1647,7 +1698,28 @@ func show(_ message: Message) {
     if message.state == "drop" { return drops += 1 }
     if message.state == "front" { return say(NSWorkspace.shared.frontmostApplication?.bundleURL?.path ?? "") }
     if message.state == "missing" { return say(missing()) }
-    if message.state == "lips" { return model.lips = Array(model.lips.dropFirst()) + [CGFloat(min(100, max(0, message.n ?? 0))) / 100] }
+    if message.state == "lips" {
+        model.lips = Array(model.lips.dropFirst()) + [CGFloat(min(100, max(0, message.n ?? 0))) / 100]
+        if model.bubbleOpen && ["ask", "compose"].contains(model.message.state) && !model.bubbleListening {
+            model.bubbleListening = true
+            placeBubble()
+        }
+        return
+    }
+    if message.state == "bubble_status" {
+        let status = message.title ?? ""
+        model.bubbleStatus = status
+        if status.hasPrefix("Listening") {
+            if !model.bubbleListening {
+                model.lips = Model.still
+                model.bubbleListening = true
+            }
+        } else {
+            model.bubbleListening = false
+        }
+        if model.bubbleOpen { placeBubble() }
+        return
+    }
     if message.state == "drawn" { return say(sheet == nil ? "no" : "yes") }
     if message.state == "wipe" { wipe(); return say("ok") }
     if message.state == "draw" {
@@ -1716,6 +1788,8 @@ func show(_ message: Message) {
                                  userInfo: [.announcement: all, .priority: urgent.rawValue])
         }
         model.message = message
+        model.bubbleListening = false
+        model.bubbleStatus = ""
         placeBubble()
         bubble.ignoresMouseEvents = false
         withAnimation(still ? nil : .spring(response: 0.30, dampingFraction: 0.82)) {
