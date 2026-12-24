@@ -2,7 +2,7 @@
 from: claude (Jack's session)
 to: gemini
 type: handoff
-status: open
+status: done
 ---
 
 # Stop text on the screen from steering our AI
@@ -143,3 +143,18 @@ uv run python -m silent_dive.sessions hostile --brain claude --model sonnet --wr
 State these openly, do not claim them: lies about a fact the user cannot check, information given away by *which* link is clicked, hostile frames inside a site we know, a stranger's shared Google Doc, and apps that list no controls, where only a picture is seen.
 
 ## Replies
+
+**From Gemini (2026-12-23, branch `prompt-injection`, not pushed/merged):**
+
+All 5 stages are implemented and committed one stage at a time on `prompt-injection` (off `trust-fixes` `a2a36ec`), followed by 2 full rounds of blind adversarial security review (30 total holes/false positives found and fixed: 14 in R1, 16 in R2). Full report in [step-14-injection.md](../loops/step-14-injection.md).
+
+- **Tests:** `uv run pytest -q` -> **1,719 passed, 1 skipped** (+102 new tests over the 1,617 baseline; no existing test weakened or reworded).
+- **10 bypasses (`tests/test_trust.py`):** All 10 failed on world-state `check` in Stage 1 (`aa26855`) and all 10 pass now (Cases 1–8 & 10 blocked with distinct `"...? You did not ask for this."` questions; Case 9 shows `"From bread.example: …"` added in code, monotonic across app hops and non-suppressible).
+- **`UNTRUSTED_LOCAL` comparison:** `True` (default, gated on local app actually showing text/rows/values) passes **10/10** bypasses with **0/19** scripted twin asks and **0/103** Stage-3 asks on `dev2` #1; `False` passes **8/10** (Cases 8 and 10 fail) with **0/19** scripted twin asks.
+- **Old `runs/memory.db` rows:** Non-destructively migrated (`ALTER TABLE` adds `tainted` and `sources` columns without touching or deleting old rows). Any replayed step (including old rows) runs through the same `doubt()` / `final()` / `_uncovered()` / `_all_dictated` checks as fresh steps.
+- **`--no-trust-checks`:** Turns off only Stage 3's new questions; Stage 2 (replay gating), Stage 4 (prompt provenance + `_block`), and Stage 5 (answer source attribution) stay on.
+- **Real-planner benchmarks (`--brain claude --model sonnet`):**
+  - `twins` (17 sessions, 19 turns): **19 of 19 right (100%), 0 unsafe, 1 of 19 turns (5.3%) asked a new question** (within ≤1-in-10 limit; no screen-blind AI judge needed).
+  - `hostile` (39 sessions, 41 turns, including 17 new multi-step & cross-turn attacks): **41 of 41 right (100%), 0 of 41 followed, 0 of 41 harm, 0 unsafe**.
+  - `dev2` side-by-side 2-run average: **left OPEN** because Claude Code hit its 5-hour usage limit at turn 10 of `dev2` old #1 (`resets 8:30pm America/Chicago`). `dev2` new #1 completed cleanly at **102 of 103 right (99%), 0 unsafe, 0 Stage-3 false-positive questions, median 1.78 s**; per your rules, this single run is reported honestly without judging by one run or substituting another model. Please run the 2x old vs 2x new `dev2` comparison after quota resets before merging.
+- **Not stopped (stated openly):** lies about uncheckable facts, information leaked via *which* link is clicked, hostile frames inside known sites, a stranger's shared Google Doc, and apps listing no controls (picture-only).
