@@ -43,7 +43,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks(
     id INTEGER PRIMARY KEY, at REAL, session TEXT, request TEXT, words TEXT, app TEXT, place TEXT,
     status TEXT DEFAULT '', said TEXT DEFAULT '', done TEXT DEFAULT '[]', made TEXT DEFAULT '[]',
-    steps TEXT, trust INTEGER DEFAULT 0, why TEXT DEFAULT '', tainted INTEGER DEFAULT 0);
+    steps TEXT, trust INTEGER DEFAULT 0, why TEXT DEFAULT '', tainted INTEGER DEFAULT 0, sources TEXT DEFAULT '');
 CREATE INDEX IF NOT EXISTS same ON tasks(words, app);
 CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(body, tokenize='porter unicode61');
 """
@@ -193,6 +193,8 @@ class Memory:
             cols = {r[1] for r in db.execute("PRAGMA table_info(tasks)")}
             if "tainted" not in cols:  # keep existing rows untouched
                 db.execute("ALTER TABLE tasks ADD COLUMN tainted INTEGER DEFAULT 0")
+            if "sources" not in cols:
+                db.execute("ALTER TABLE tasks ADD COLUMN sources TEXT DEFAULT ''")
             if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
                 raise sqlite3.DatabaseError("failed its check")
         except sqlite3.Error:
@@ -266,27 +268,30 @@ class Memory:
     def _taint(self, task: Task, source: str = "") -> None:
         if task.id is None:
             return
-        self._db.execute("UPDATE tasks SET tainted=1 WHERE id=?", (task.id,))
         if source:
             seen = self._sources.setdefault(task.id, [])
-            if source not in seen:
-                seen.append(source)
+            for s in (source if isinstance(source, (list, tuple)) else [source]):
+                if s and s not in seen:
+                    seen.append(s)
+            self._db.execute("UPDATE tasks SET tainted=1, sources=? WHERE id=?", (json.dumps(seen), task.id))
+        else:
+            self._db.execute("UPDATE tasks SET tainted=1 WHERE id=?", (task.id,))
 
     def _context_rows(self, task: Task) -> list[sqlite3.Row]:
         rows: list[sqlite3.Row] = []
         skip = {task.id or 0}
-        if task.before and (r := self._db.execute("SELECT id, tainted, status, place FROM tasks WHERE id=?", (task.before,)).fetchone()):
+        if task.before and (r := self._db.execute("SELECT id, tainted, status, place, sources FROM tasks WHERE id=?", (task.before,)).fetchone()):
             skip.add(r["id"])
             rows.append(r)
         session = self._db.execute(
-            "SELECT id, tainted, status, place FROM tasks WHERE session=? AND id NOT IN (?,?) ORDER BY id DESC LIMIT ?",
+            "SELECT id, tainted, status, place, sources FROM tasks WHERE session=? AND id NOT IN (?,?) ORDER BY id DESC LIMIT ?",
             (self.session, task.id or 0, task.before or 0, 5)).fetchall()
         skip |= {r["id"] for r in session}
         rows.extend(session)
         rows.extend(self._search(_words(task.request), 3, skip))
         if CONTINUE.fullmatch(_words(task.request)) and not any(r["status"] != "done" for r in session):
             rows.extend(self._db.execute(
-                "SELECT id, tainted, status, place FROM tasks WHERE id!=? AND status IN ('failed','cancelled') AND done!='[]' ORDER BY id DESC LIMIT 1",
+                "SELECT id, tainted, status, place, sources FROM tasks WHERE id!=? AND status IN ('failed','cancelled') AND done!='[]' ORDER BY id DESC LIMIT 1",
                 (task.id or 0,)).fetchall())
         return rows
 
@@ -298,7 +303,11 @@ class Memory:
     def _context_sources(self, task: Task) -> list[str]:
         out: list[str] = []
         for r in self._context_rows(task):
-            for src in self._sources.get(r["id"], ()):
+            saved = self._sources.get(r["id"])
+            if saved is None:
+                raw = r["sources"] if "sources" in r.keys() else ""
+                saved = json.loads(raw) if raw else []
+            for src in saved:
                 if src not in out:
                     out.append(src)
         return out
