@@ -2490,7 +2490,6 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             waiting = now if now.then else None
             kept["app"] = front
             navigation.clear()
-            selected_all_in.clear()
             same_streak = 0
             open_it(str(here))
             try:
