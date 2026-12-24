@@ -1,6 +1,6 @@
 # Frontier Blueprint: 2-Minute Onboarding + Self-Improving Lip Reading for Silent Dive
 
-Synthesized from five deep research streams (2018–2026 VSR/ASR literature) and a direct audit of Silent Dive's codebase and local `p1` (300 clips) / `p2` (200 clips) recordings.
+Synthesized from five deep research streams (2018–2026 VSR/ASR literature) and a direct audit of Silent Dive's codebase and local `p1` (300 speech clips + 20 idle/offlist) / `p2` (200 speech clips + 20 idle/offlist) recordings.
 
 ---
 
@@ -9,7 +9,7 @@ Synthesized from five deep research streams (2018–2026 VSR/ASR literature) and
 ```mermaid
 flowchart TD
     subgraph T0["T = 0 (Shipped Foundation)"]
-        B1["Chaplin (19.1%) + Auto-AVSR (20.3%)<br/>+ Optional USR 2.0 Large/Huge (17.6%, ICLR 2026)<br/>+ Offline Cross-Speaker Silent Pre-Adapter / Reptile Meta-Init"]
+        B1["Chaplin (19.1%) + Auto-AVSR (20.3%)<br/>+ Optional USR 2.0 Large/Huge (17.6%, arXiv:2602.19316)<br/>+ Offline Cross-Speaker Silent Pre-Adapter / Reptile Meta-Init"]
     end
 
     subgraph T1["T = 2 Minutes (Ultra-Few-Shot Onboarding — ~25-45s Tune)"]
@@ -50,7 +50,7 @@ flowchart TD
 | Model | Arch & Size | LRS3 VSR WER | Apple Silicon Live Fit | Verdict for Silent Dive |
 |---|---|---:|---|---|
 | **Chaplin + Auto-AVSR** *(current)* | 2× 250M Conformer AED+CTC + 54M LM | **19.1% / 20.3%** | **0.27s** live 2-view `beam=8` (~2.2 GB) | **Still #1 speed/accuracy Pareto frontier** on Apple Silicon |
-| **USR 2.0** (*ICLR 2026*, already in `vendor/usr2`) | Pure SSL Transformer: Base+ 171M / Large 503M / Huge 953M | **24.8% / 21.5% / 17.6%** | Large ~0.4–0.9s, Huge ~0.8–1.5s w/ `fast_beam_search` | **Best diversity upgrade** — Transformer vs Conformer ensemble beats two identical Conformers |
+| **USR 2.0** (*arXiv:2602.19316*, already in `vendor/usr2`) | Pure SSL Transformer: Base+ 171M / Large 503M / Huge 953M | **24.8% / 21.5% / 17.6%** | Large ~0.4–0.9s, Huge ~0.8–1.5s w/ `fast_beam_search` | **Best diversity upgrade** — Transformer vs Conformer ensemble beats two identical Conformers |
 | **VALLR** (*ICCV 2025*) | ViT/VideoMAE + Phoneme CTC → Compact LLM | **18.7%** | ~0.8–2.5s (4–10 GB) | Great architectural idea (phoneme bottleneck); CC BY-NC weights |
 | **Llama-AVSR / VSP-LLM / Omni-AVSR** *(2024–2026)* | AV-HuBERT (325M) + 7B–8B LLM | **25.3%–26.9%** | ~1.5–3.0s (6–17 GB) | **6 pts worse on pure VSR** and 3–5× heavier — avoid |
 | **Whisper-Flamingo / MMS-LLaMA** *(2024–2025)* | Audio-visual denoiser | N/A (AVSR only) | >1.5–3s | Wrong modality (needs audio) |
@@ -63,7 +63,7 @@ flowchart TD
 ## 2. Two-Minute Onboarding (20 Clips → ~25–45s Tuning on Apple Silicon)
 
 ### A. Optimal 2-Minute Prompt Script (Verified on Real `p1` Data)
-- **Why 100% mouthed beats 50/50 aloud+mouthed in a 2-minute budget:** Chaplin & Auto-AVSR already saw 3,448 hours of voiced speech. Crevier-Buchman (2011), Dromey & Black (2017), Teplansky (2019), and Gaddy & Klein (2020/2021) prove silent speech exhibits shorter durations and vertical lip hypoarticulation — spending the 2-minute budget on **100% natural mouthed speech** (prompting users *"mouth naturally, don't exaggerate"*) directly targets the deployment domain.
+- **Why 100% mouthed beats 50/50 aloud+mouthed in a 2-minute budget:** Chaplin (3,448h) & Auto-AVSR (3,291h) already saw thousands of hours of voiced speech. Crevier-Buchman (2011), Dromey & Black (2017), Teplansky (2019), and Gaddy & Klein (2020/2021) prove silent speech exhibits shorter durations and vertical lip hypoarticulation — spending the 2-minute budget on **100% natural mouthed speech** (prompting users *"mouth naturally, don't exaggerate"*) directly targets the deployment domain.
 - **Submodular Viseme-Bigram + Phoneme Set-Cover (Wei et al. ICASSP 2014; Bear & Harvey 2017):** Maximize $\sum_k \beta_k \sum_{u \in \mathcal{U}_k} w_u \log(1 + \sum_{s \in S} c_u(s))$ over 14 English visemes, 196 viseme bigrams (coarticulation), 39 ARPAbet phonemes, and top Unigram5000 pieces under a 120s wall-clock budget.
 - **Measured directly on `p1`'s real recordings:**
   - All 50 short `COMMANDS` (~3 min): **68.2%** of held-out `REQUESTS` viseme bigrams.
@@ -124,7 +124,7 @@ Direct audit of `p1` and `p2` errors proved **recurring speaker-specific confusi
 
 ## 5. Immediate Leak-Free Experimental & Engineering Roadmap
 
-All benchmarks below can run **immediately on `recordings/p1` (300 clips) and `recordings/p2` (200 clips)** with zero extra recording:
+All benchmarks below can run **immediately on `recordings/p1` (300 speech clips + 20 idle/offlist) and `recordings/p2` (200 speech clips + 20 idle/offlist)** with zero extra recording:
 
 1. **Milestone A — Instant Mistake-Fixing Stack (Highest Immediate UX Impact):**
    - Implement `FastContextTrieScorer` (+ anti-context & `▁` boundary) in `fast_decode.py`, `PersonalConfusionMemory` + `mistakes` SQLite table in `memory.py`, automatic capture in `live.py`, and Viseme-RAG + confidence gating in `intent.py`.
