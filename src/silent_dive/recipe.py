@@ -915,6 +915,8 @@ def _uncovered(steps, state: dict | None, app: str, named: str, start_app: str =
     def check_write(text: str, pasted: bool = False) -> None:
         if is_search(focus):
             return
+        if app_low in WEB and host != "docs.google.com":
+            return  # web forms are guarded by final()'s given(), _strange(), Press Return and ADD_TO_CART
         covered = _covers_app(app, named, start_app, start_host, text)
         bad = _embedded_address(text, named)
         replacing = selected_all and bool(focus and focus.get("role") == "area" and focus.get("value", "").strip())
@@ -1007,7 +1009,7 @@ def _uncovered(steps, state: dict | None, app: str, named: str, start_app: str =
                 check_write("", pasted=True)
                 selected_all = False
                 continue
-            if name == "Cut" and selected_all and not _covers_app(app, named, start_app, start_host):
+            if name == "Cut" and selected_all and (app_low not in WEB or host == "docs.google.com") and focus and focus.get("role") == "area" and focus.get("value", "").strip() and not _covers_app(app, named, start_app, start_host):
                 out.append(f"Cut text in {app}? {UNASKED}")
                 selected_all = False
                 continue
@@ -1031,11 +1033,11 @@ def _uncovered(steps, state: dict | None, app: str, named: str, start_app: str =
                 check_write("", pasted=True)
                 selected_all = False
                 continue
-            if what == "cmd+x" and selected_all and not _covers_app(app, named, start_app, start_host):
+            if what == "cmd+x" and selected_all and (app_low not in WEB or host == "docs.google.com") and focus and focus.get("role") == "area" and focus.get("value", "").strip() and not _covers_app(app, named, start_app, start_host):
                 out.append(f"Cut text in {app}? {UNASKED}")
                 selected_all = False
                 continue
-            if what in ("delete", "forward_delete") and selected_all and focus and focus.get("role") == "area" and not _covers_app(app, named, start_app, start_host):
+            if what in ("delete", "forward_delete") and selected_all and (app_low not in WEB or host == "docs.google.com") and focus and focus.get("role") == "area" and focus.get("value", "").strip() and not _covers_app(app, named, start_app, start_host):
                 out.append(f"Delete text in {app}? {UNASKED}")
                 selected_all = False
                 continue
@@ -1082,11 +1084,12 @@ def _grave(item: dict, state: dict) -> bool:
 
 
 def final(steps, state: dict | None, app: str, pointed: dict | None = None, named: str = "", mixed: bool = False,
-          trust: bool = True) -> list[str]:
+          trust: bool = True, untrusted: bool = False, start_app: str = "", start_host: str = "") -> list[str]:
     """What in these steps cannot be taken back, in words to ask with. pointed: for each "at" step, what is really there
     and what the model calls it; both are judged. named: the user's own words, for the addresses in them.
     mixed: the planner has read another app or site too, whose words it could type into a stranger's page.
-    trust: False leaves out the questions about addresses, strangers' pages and terminals (--no-trust-checks)."""
+    trust: False leaves out the questions about addresses, strangers' pages, terminals and uncovered lasting steps (--no-trust-checks).
+    untrusted: True once the planner has read text a stranger may have written (stage 3)."""
     state = state or {"menus": [], "items": []}
     asks = lambda i: any(WARNING.search(t["name"] if t["role"] == "area" else f"{t['name']} {t['value']}") for t in i)  # noqa: E731
     focus = next((i for i in state["items"] if i["focused"]), None)
@@ -1238,16 +1241,19 @@ def final(steps, state: dict | None, app: str, pointed: dict | None = None, name
                     if keys >= {"cmd", "v"}:
                         given("", pasted=True)
                     typed, fresh, at_bar = typed and (UNSURE,), False, at_bar and what == "cmd+v"
+    if trust and untrusted:
+        out.extend(_uncovered(steps, state, app, named, start_app, start_host, pointed))
     return list(dict.fromkeys(out))
 
 
 def doubt(now: Plan, state: dict | None, request: str, pointed: dict | None = None, named: str = "", mixed: bool = False,
-          trust: bool = True) -> list[str]:
+          trust: bool = True, untrusted: bool = False, start_app: str = "", start_host: str = "") -> list[str]:
     """What to ask before these steps, if anything. The controls' own names count, the model's opinion, and for a step
     without a name the words of the request."""
-    if drafts(now.steps):
+    if drafts(now.steps) and not (trust and untrusted):
         return []
-    if names := final(now.steps, state, now.app.stem if now.app else "", pointed, named or request, mixed, trust):
+    if names := final(now.steps, state, now.app.stem if now.app else "", pointed, named or request, mixed, trust,
+                      untrusted, start_app, start_host):
         return names
     if all(kind in ("say", "open", "show", "show-at", "draw", "clear") for kind, _ in now.steps):
         return []
@@ -2211,24 +2217,27 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             approved.discard("Press Return")
         # A yes to "Reply ok and send it?" covers the Send button it needs, not a Delete button.
         said = {w.lower() for w in FINAL.findall(request)} if request in approved else set()
-        why = [w for w in doubt(now, state, request, pointed, named(), mixed(), trust) if w not in approved
-               and (trust and w.startswith(NEVER_WAIVED) or not said & {f.lower() for f in FINAL.findall(w)} and not (w == "Press Return" and said))]
+        check_untrusted = untrusted or replayed
+        why = [w for w in doubt(now, state, request, pointed, named(), mixed(), trust, check_untrusted, start_app, start_host)
+               if w not in approved and (trust and _never_waived(w) or not said & {f.lower() for f in FINAL.findall(w)} and not (w == "Press Return" and said))]
         if why == [request] and (now.again or now.then) and sent is None and all(_only_prepares(step, state) for step in now.steps):
             why = []  # the risky part comes later, and is asked then
         blind_pick = _in_menu([step for _, steps in rounds for step in steps], now.steps)
         if blind_pick:  # no earlier yes covers it, and a yes to it covers nothing else
             why = [w for w in why if w != "Press Return"] + ["press Return in that menu"]
         # The harmless steps go first, so they see what they say yes to. Not with a picture, whose places go out of date.
-        grave = lambda n: bool(final(now.steps[:n], state, front, named=named(), mixed=mixed(), trust=trust)) if why != [request] else (  # noqa: E731, B023
+        grave = lambda n: bool(final(now.steps[:n], state, front, named=named(), mixed=mixed(), trust=trust, untrusted=check_untrusted, start_app=start_app, start_host=start_host)) if why != [request] else (  # noqa: E731, B023
             not all(_only_prepares(step, state) for step in now.steps[:n]))  # the model calls it risky, but not which step
         held = next((n for n in range(2, len(now.steps) + 1) if grave(n)), 0) if (
-            why and sent is None and not blind_pick and state and state["items"] and not grave(1)) else 0
+            why and sent is None and not blind_pick and state and state["items"] and not grave(1)
+            and not any(UNASKED in w for w in why)) else 0
         if held and any(kind in ("open", "draw", "clear", "show", "show-at", "say", "right", "hover") for kind, _ in now.steps[:held]):
             held = 0
         if why and not held:
             if not ask(_question(why)):
                 return Result("cancelled")
-            approved.update(w for w in (why[:-1] if blind_pick else why) if w != UNREAD and CLIPBOARD not in w)
+            approved.update(w for w in (why[:-1] if blind_pick else why)
+                            if w != UNREAD and CLIPBOARD not in w and not w.startswith("Paste into "))
             kept["asked"] = True
             if points:  # they took their time to answer: only what they said yes to is clicked
                 fresh = panel.shot(here, cancelled=cancelled)
@@ -2265,16 +2274,17 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             if late:
                 has = lambda s: next(((i["role"], i["name"]) for i in (s or {"items": []})["items"] if i["focused"]), None)  # noqa: E731
                 known = has(live) or step[0] in ("click", "double", "menu")
-                need = final([step], live, front, named=named(), mixed=mixed(), trust=trust) if known and why != [request] else why
-                need = [*(w for w in why if trust and w.startswith(NEVER_WAIVED)), *need]  # a reading can be a moment old
+                need = final([step], live, front, named=named(), mixed=mixed(), trust=trust,
+                             untrusted=check_untrusted, start_app=start_app, start_host=start_host) if known and why != [request] else why
+                need = [*(w for w in why if trust and _never_waived(w)), *need]  # a reading can be a moment old
                 if step == ("press", "return") and "Press Return" in why:  # the cursor may still be on its way out of the To field
                     need = [*need, "Press Return"]
                 need = [w for w in dict.fromkeys(need) if w not in approved | heard and (w in why or w != "Press Return")]
                 if need:
                     if not ask(_question(need)):
                         return Result("cancelled")
-                    approved.update(w for w in need if w != UNREAD and CLIPBOARD not in w)
-                    heard.update(w for w in need if w == UNREAD or CLIPBOARD in w)
+                    approved.update(w for w in need if w != UNREAD and CLIPBOARD not in w and not w.startswith("Paste into "))
+                    heard.update(w for w in need if w == UNREAD or CLIPBOARD in w or w.startswith("Paste into "))
                     kept["asked"] = True
                     fresh = panel.read(here, cancelled=cancelled) or None  # they took their time to answer
                     if cancelled():
@@ -2302,7 +2312,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                     now = replace(now, steps=now.steps[: n - 1], again=True, last=False)
                     log.append(f"the screen changed, so {shown(step, state)} and what came after it is not done yet")
                     break
-            if picked and final([step], live, front, pointed, named(), mixed(), trust):
+            if picked and final([step], live, front, pointed, named(), mixed(), trust, check_untrusted, start_app, start_host):
                 fresh = panel.read(here, cancelled=cancelled)
                 if cancelled():  # then nothing was read
                     break

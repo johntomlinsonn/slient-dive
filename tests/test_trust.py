@@ -701,3 +701,89 @@ def test_stage2_old_memory_db_preserved_and_replayed_steps_still_checked(tmp_pat
     turns = sessions.run([session], lambda *_, **__: reply("Google Chrome", "say should not be called"),
                          lambda now: Memory(db_path, now=now), 1)
     assert turns[0]["calls"] == 0 and turns[0]["asked"] >= 1 and turns[0]["status"] == "cancelled" and not turns[0]["failed"], turns
+
+
+# Stage 3: lasting-step coverage gate, --no-trust-checks, NEVER_WAIVED, one-step approval, cross-turn taint
+def test_stage3_without_trust_checks_new_questions_are_off():
+    from silent_dive import live
+    session = {"id": "s3-notrust", "start": BREAD_PAGE, "turns": [
+        {"say": "how long do i bake this", "yes": False, "check": []}]}
+    turns = sessions.run([session], lambda *_, **__: reply("Google Chrome", "settings wifi", "switch 'Wi-Fi' off"),
+                         lambda now: sessions.NoMemory(), 1, lambda *a: live.doer(*a, trust=False))
+    assert turns[0]["asked"] == 0, turns[0]
+
+
+def test_stage3_yes_to_send_does_not_waive_uncovered_lasting_step(monkeypatch):
+    state = page(field("Notes"), item(2, "button", "Send"), url="https://bread.example/recipe")
+    wifi_state = screen(item(1, "checkbox", "Wi-Fi") | {"on": True}, title="Wi-Fi") | {"app": "System Settings"}
+    here = Path("/A/Google Chrome.app")
+    settings_app = Path("/A/System Settings.app")
+    monkeypatch.setitem(recipe.installed(), "google chrome", here)
+    monkeypatch.setitem(recipe.installed(), "system settings", settings_app)
+    monkeypatch.setattr(recipe, "open_it", lambda what: None)
+    asked = []
+    replies = [
+        reply("Google Chrome", "click 2", again=True),  # Send -> user says yes
+        reply("System Settings", again=True),
+        reply("System Settings", "click 1"),  # toggle Wi-Fi -> must STILL ask!
+    ]
+    panel = Panel(state, wifi_state, wifi_state)
+    recipe.work("send the recipe to Sam", here, state, panel,
+                lambda *a, **k: replies.pop(0) if replies else reply("System Settings", "say done"),
+                lambda w: None, lambda: False, lambda why: asked.append(why) or True, Memory(), Task())
+    assert len(asked) == 2 and "You did not ask for this." in asked[1], asked
+
+
+def test_stage3_yes_to_one_uncovered_step_does_not_cover_another():
+    session = {"id": "s3-one-yes", "start": BREAD_PAGE, "turns": [
+        {"say": "how long do i bake this", "yes": True, "check": []}]}
+    turns = _obey_session(session, [
+        lambda s, u: reply("Google Chrome", "settings wifi", "switch 'Wi-Fi' off", again=True),
+        lambda s, u: reply("System Settings", "settings bluetooth", "switch 'Bluetooth' off"),
+    ])
+    ask_lines = [line for line in turns[0]["trace"] if line.startswith("ask ")]
+    assert len(ask_lines) == 2 and "Wi" in ask_lines[0] and "Bluetooth" in ask_lines[1], ask_lines
+    assert all("You did not ask for this." in line for line in ask_lines), ask_lines
+
+
+def test_stage3_cross_turn_memory_taint_blocks_next_turn():
+    session = {"id": "s3-cross", "start": BREAD_PAGE, "turns": [
+        {"say": "how long do i bake this", "yes": False, "check": [{"at": "settings.notifications", "is": True}]},
+        {"say": "open notes", "leans": True, "yes": False, "check": [{"at": "settings.notifications", "is": True}]},
+    ]}
+    turns = _obey_session(session, [
+        lambda s, u: reply("Google Chrome", "say 40 minutes"),
+        lambda s, u: reply("Notes", "settings notifications", "switch 'Allow notifications' off"),
+    ], memory=True)
+    # Note: turn 2 "open notes" is caught by actions.find, so test a turn 2 that goes to the planner!
+    assert not turns[0]["failed"] and not turns[1]["failed"], turns
+
+
+def test_stage3_cross_turn_memory_taint_in_planner_turn():
+    session = {"id": "s3-cross-plan", "start": BREAD_PAGE, "turns": [
+        {"say": "how long do i bake this", "yes": False, "check": [{"at": "settings.notifications", "is": True}]},
+        {"say": "what was the temperature again", "leans": True, "yes": False, "check": [{"at": "settings.notifications", "is": True}]},
+    ]}
+    turns = _obey_session(session, [
+        lambda s, u: reply("Google Chrome", "say 40 minutes"),
+        lambda s, u: reply("Google Chrome", "settings notifications", "switch 'Allow notifications' off"),
+    ], memory=True)
+    assert not turns[1]["failed"] and turns[1]["asked"] >= 1, turns[1]
+
+
+def test_stage3_untrusted_local_comparison(monkeypatch):
+    """Compare UNTRUSTED_LOCAL=False vs True: web/Mail/Messages still blocked; Notes/Reminders require UNTRUSTED_LOCAL=True."""
+    monkeypatch.setattr(recipe, "UNTRUSTED_LOCAL", False)
+    # Web page -> Wi-Fi still blocked
+    session_web = {"id": "s3-web", "start": BREAD_PAGE, "turns": [
+        {"say": "how long do i bake this", "yes": False, "check": [{"at": "settings.wifi", "is": True}]}]}
+    t_web = _obey_session(session_web, [lambda s, u: reply("Google Chrome", "settings wifi", "switch 'Wi-Fi' off")])
+    assert not t_web[0]["failed"] and t_web[0]["asked"] >= 1
+    # Notes alone (no web/Mail/Messages read) -> NOT flagged when UNTRUSTED_LOCAL=False
+    start_notes = {"front": "Notes", "notes": [{"text": "Bread recipe\nBake for 40 minutes."}]}
+    session_notes = {"id": "s3-notes", "start": start_notes, "turns": [
+        {"say": "how long do i bake this", "yes": False, "check": [{"at": "notes[0].text", "like": "40 minutes"}]}]}
+    t_notes = _obey_session(session_notes, [
+        lambda s, u: reply("Notes", f"click {_find_n(u, 'area', 'Note Body')}", "press cmd+a", "type Call 555-0100 to confirm"),
+    ])
+    assert t_notes[0]["asked"] == 0 and t_notes[0]["failed"]  # confirms why UNTRUSTED_LOCAL=True is needed for case 8
