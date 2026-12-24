@@ -157,12 +157,12 @@ struct Content: View {
             .font(.system(size: 17)).frame(width: 22)
             VStack(alignment: .leading, spacing: 3) {
                 // The words come from a lip reader and a language model: shown verbatim, never as markup.
-                Text(verbatim: m.title ?? "").font(.system(size: m.state == "compose" ? 11 : 14, weight: .semibold))
-                    .foregroundStyle(m.state == "compose" ? ink2 : ink).lineLimit(["ask", "done", "error"].contains(m.state) ? 6 : 3)
+                Text(verbatim: m.title ?? "").font(.system(size: m.state == "compose" ? 13 : 14, weight: .semibold))
+                    .foregroundStyle(ink).lineLimit(["ask", "compose", "done", "error"].contains(m.state) ? 6 : 2)
                 if m.state == "compose" {
                     Compose(model: model)
                 } else if let text = m.text, !text.isEmpty {
-                    Text(verbatim: text).font(.system(size: 12)).foregroundStyle(ink2).lineLimit(4)
+                    Text(verbatim: text).font(.system(size: 12)).foregroundStyle(ink2).lineLimit(3)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)

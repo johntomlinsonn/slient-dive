@@ -15,7 +15,7 @@ End with a final verification milestone covering the whole request. Preserve fin
 
 
 def needs_graph(request: str) -> bool:
-    return bool(re.search(r"\b(?:analy[sz]e|research|investigate|review|study)\b.*\b(?:then|and)\b|"
+    return bool(re.search(r"\b(?:analy[sz]e|research|investigate|review|study|compare)\b.*\b(?:then|and|across|between)\b|"
                           r"\bthen\b.*\bthen\b|^\s*(?:please\s+)?continue working\b", request, re.I))
 
 
@@ -145,6 +145,18 @@ class TaskGraph:
                 'If verification fails and needs rework use "check":"retry" with the observed problem. '
                 "Use wait for an event or ask for missing input. Never repeat a completed side effect. "
                 "Do not use say for completion. Final evidence is the answer to the user.")
+
+    def skip(self, reason: str) -> bool:
+        """Skip a stuck work milestone when another non-final work milestone still remains."""
+        node = self.nodes[self.current - 1]
+        target = node.next if node.next is not None else (node.branches[0][1] if node.branches else None)
+        if target is None or target >= len(self.nodes):
+            return False
+        self.evidence[self.current] = f"Skipped: {reason[:200]}"
+        self.current = target
+        self.correction = ""
+        self.retrying_from = 0
+        return True
 
     def check(self, report) -> bool:
         number = self.current

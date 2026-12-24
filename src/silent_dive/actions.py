@@ -392,14 +392,31 @@ def _day(text: str) -> str | None:
     return None
 
 
+MULTI_STEP = re.compile(
+    r"(?:,|\band\b|\bthen\b|;|\.)\s*(?:also |then )?"
+    r"(?:compare|draft|make|create|write|add|put|tell|remind|summari[sz]e|check|find|show|switch|turn|set|copy|"
+    r"e-?mail|mail|text|message|send|open|click|save|go to|wait|ask|play|press|hit|submit|delete|move|rename|"
+    r"schedule|pan|draw|verify|fix|run|start|close|bookmark|plan|list|note|buy|order|book|reply|forward|"
+    r"replace|change|update|explain|recommend)\b|\bthen\b", re.I)
+
+
+def _is_multi_step(text: str) -> bool:
+    """Whether a search/dictation tail contains follow-up actions and must go to the planner."""
+    return len(text.split()) > 12 or bool(MULTI_STEP.search(text))
+
+
 def _search(text: str) -> Action | None:
     if m := re.fullmatch(r"translate (.+) (?:to|into) (\w+)", text):
+        if _is_multi_step(m[1]):
+            return None
         if code := LANGUAGES.get(m[2]):
             url = f"https://translate.google.com/?sl=auto&tl={code}&op=translate&text={quote_plus(m[1])}"
             return Action("open", url, f"Translated {m[1]} to {m[2].capitalize()}")
     for pattern, site in SEARCHES:
         if m := re.fullmatch(pattern, text):
             site, words = site or ("maps" if m["site"] == "map" else m["site"]), m["q"]
+            if _is_multi_step(words):
+                return None
             if site == "spotify":
                 if text.startswith("play ") and re.fullmatch(ANY_MUSIC, words):  # nothing to look for: its Play button
                     return None
@@ -462,7 +479,7 @@ def find(request: str) -> Action | None:
     if action := _search(text) or _loose().get(_bare(text)):
         return action
     if m := re.fullmatch(r"(?:search for|search up|search the web for|google|look up) (.+)", text):
-        if re.search(r"\b(and|then) (then|send|press|hit|submit|save|open|click|go to)\b", m[1]):  # more to do
+        if _is_multi_step(m[1]):  # multi-step request belongs to the planner
             return None
         return Action("open", "https://www.google.com/search?q=" + quote_plus(m[1]), f"Searched for {m[1]}")
     return None

@@ -1219,3 +1219,106 @@ def test_r2_13_14_15_16_dev2_false_positives_fixed():
     # 16: .py and .md filenames without path
     assert recipe._embedded_address("app.py", "write a python script and save it as app") == ""
     assert recipe._embedded_address("readme.md", "save this as readme") == ""
+
+
+
+# Live feedback improvements: multi-step search, multi-tab goal retention, drawing approval, concise UI, stuck skip, ask layout
+def test_multi_step_look_up_goes_to_planner_instead_of_single_search():
+    from silent_dive import actions
+
+    long_req = (
+        "Look up the flight time and time zone difference from Chicago to Tokyo and Chicago to London, "
+        "compare them in a new Google Doc with a quick recommendation for a 5-day trip, "
+        "and draft an email to Sam summarizing it without sending"
+    )
+    assert actions.find(long_req) is None
+    assert actions.find("look up flight times then make a doc") is None
+    assert actions.find("search for headphones on amazon, then compare them") is None
+    # Short genuine searches still resolve instantly
+    assert actions.find("look up sourdough").value == "https://www.google.com/search?q=sourdough"
+
+
+def test_compare_triggers_graph_and_omitting_left_mid_task_preserves_pending(monkeypatch):
+    from silent_dive.task_graph import needs_graph
+
+    assert needs_graph("Compare the prices and ratings of three headphones on Amazon across tabs, then tell me the best under 250")
+    here = Path("/A/Notes.app")
+    monkeypatch.setitem(recipe.installed(), "notes", here)
+    st = screen(item(1, "button", "Next"))
+    prompts = []
+    replies = [
+        reply("Notes", "click 1", left=["check second tab", "report winner"], again=True),
+        reply("Notes", "click 1", again=True),  # forgot to echo "left" mid-task
+        reply("Notes", "say winner is Sony", last=True),
+    ]
+
+    def chat(system, user, *_, **__):
+        prompts.append(user)
+        return replies.pop(0) if replies else reply("Notes", "say done")
+
+    got = recipe.work("do first and second", here, st, Panel(st, st, st), chat, lambda w: None,
+                      lambda: False, lambda why: True, Memory(), Task())
+    assert got.status == "done" and "Still left: check second tab; report winner" in prompts[2], prompts
+
+
+def test_excalidraw_drawing_asks_at_most_once_per_task(monkeypatch):
+    here = Path("/A/Google Chrome.app")
+    monkeypatch.setitem(recipe.installed(), "google chrome", here)
+    st = page(url="https://excalidraw.com/") | {"title": "Excalidraw"}
+    asked = []
+    replies = [
+        reply("Google Chrome", "press r", "type API", again=True, risky=True),
+        reply("Google Chrome", "press a", "type DB", again=True, risky=True),
+        reply("Google Chrome", "press t", "type Legend", risky=True),
+    ]
+    panel = Panel(st, st, st)
+    got = recipe.work("open excalidraw and draw a diagram with labeled boxes", here, st, panel,
+                      lambda *a, **k: replies.pop(0) if replies else reply("Google Chrome", "say done"),
+                      lambda w: None, lambda: False, lambda why: asked.append(why) or True, Memory(), Task())
+    assert got.status == "done" and len(asked) == 1, asked
+
+
+def test_ask_question_comes_first_and_status_stays_concise(monkeypatch):
+    here = Path("/A/Google Chrome.app")
+    monkeypatch.setitem(recipe.installed(), "google chrome", here)
+    st = page(url="https://www.youtube.com/watch?v=1") | {"title": "YouTube"}
+    composed, thought = [], []
+
+    class AskPanel(Panel):
+        def compose(self, title="", words="", cancelled=lambda: False):
+            composed.append(title)
+            return "Tuesday at 3pm"
+
+    replies = [
+        reply("Google Chrome", "ask Which day and time next week?"),
+        reply("Google Chrome", "say Scheduled for Tuesday at 3pm"),
+    ]
+    panel = AskPanel(st, st)
+    recipe.work("schedule a calendar invite for our project sync next week and invite Alex", here, st, panel,
+                lambda *a, **k: replies.pop(0), lambda w: thought.append(w),
+                lambda: False, lambda why: True, Memory(), Task())
+    assert composed and composed[0].startswith("Which day and time next week?"), composed
+    assert all(len(t) <= 55 for t in thought), thought
+
+
+def test_stuck_substep_retries_differently_then_skips_and_continues(monkeypatch):
+    here = Path("/A/Reminders.app")
+    monkeypatch.setitem(recipe.installed(), "reminders", here)
+    st = screen(item(1, "button", "Add Date"), title="Reminders") | {"app": "Reminders"}
+    prompts = []
+    replies = [
+        reply("Reminders", "click 1", left=["set due date", "draft text to Sam"], again=True),
+        reply("Reminders", "click 1", left=["set due date", "draft text to Sam"], again=True),
+        reply("Reminders", "click 1", left=["set due date", "draft text to Sam"], again=True),
+        reply("Reminders", "say Drafted text to Sam", last=True),
+    ]
+
+    def chat(system, user, *_, **__):
+        prompts.append(user)
+        return replies.pop(0) if replies else reply("Reminders", "say done")
+
+    got = recipe.work("add reminder and draft text to Sam", here, st, Panel(st, st, st, st), chat,
+                      lambda w: None, lambda: False, lambda why: True, Memory(), Task())
+    assert got.status == "done" and "skipped:" in got.said and "set due date" in got.said, got
+    assert any("DIFFERENT method" in p for p in prompts), prompts
+    assert any("skip it and continue" in p for p in prompts), prompts

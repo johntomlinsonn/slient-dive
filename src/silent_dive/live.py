@@ -107,13 +107,17 @@ def handle(take, decide, do, show, cancelled, pool, first="Reading your lips") -
             return out | {"outcome": "not understood"}
         out["taken_for"] = request
         print(f"Understood: {request} ({since()} after the key)", flush=True)
-        state[:] = ["act", request[:1].upper() + request[1:]]
+        title = request[:1].upper() + request[1:]
+        state[:] = ["act", title if len(title) <= 52 else title[:51].rstrip() + "…"]
         think("")
         status, said = do(request, think)
         if status == "cancelled":
             return drop()
         print(f"{status}: {said} ({since()})", flush=True)
-        show("done" if status == "done" else "error", said or request, asked(request, said or request))
+        shown_said = (said or request)
+        if status == "done" and len(shown_said) > 120:
+            shown_said = shown_said[:119].rstrip() + "…"
+        show("done" if status == "done" else "error", shown_said, asked(request, said or request))
         return out | {"outcome": status}
     except ValueError as e:  # nothing to read; the message is for the user
         print(e, flush=True)

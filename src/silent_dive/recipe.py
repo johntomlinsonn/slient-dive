@@ -54,7 +54,7 @@ Rules:
 - "this" is what is open or selected now. Type exactly what they dictate, into what is open. To send or email a text of theirs, put all of it in, word for word, its title too.
 - "it", "that", "the page" may be from the earlier requests listed: go on from what is open or was made, do not start again. Questions about those requests are answered from that list.
 - "Too", "another", "also": what was typed last is already there, so first make a new item, or a new line at the end of the text.
-- The day or time of a reminder goes in its own date field, never only in its words. When that field is not listed yet, stop after the title and set "again" to true: you then see it.
+- The day or time of a reminder goes in its own date field or Info inspector (cmd+i / Add Date) first. When that field is not listed yet, stop after the title and set "again" to true: you then see it. If the date control does not respond after trying two different ways, put the day/time in the reminder's title or notes instead of looping.
 - "The same" for somebody else, after a correction: one message with the corrected words, not both.
 - For a correction change only what they say, and take back what was wrongly done if it is still there (remove that text, switch it back). If a wrong message was sent already, send the right one too.
 - To change part of a text: "replace". To write it anew: click it, "press cmd+a", then "type" all of it. To add at the end: click it, "press cmd+down", then type.
@@ -142,7 +142,7 @@ APP_WORDS = {
         r"\b(?:visual studio code|vs code|vscode|code|editor|scripts?|web ?pages?|html|files?|save)\b|"
         r"(?<![0-9])\.(?:py|js|ts|html|htm|css|json|md|txt|swift|sh|rs|go|c|h|cpp|java|rb|php|sql|yaml|yml)\b", re.I),
     "finder": re.compile(r"\b(?:finder|folders?|files?|downloads|documents|desktop|copy|duplicate|rename|move|trash)\b", re.I),
-    "google chrome": re.compile(r"\b(?:google docs?|docs?|documents?|sheets?|slides?|rename|bold|italic|write|put in it|swap|form|sign up|log in|book)\b", re.I),
+    "google chrome": re.compile(r"\b(?:google docs?|docs?|documents?|sheets?|slides?|rename|bold|italic|write|put in it|swap|form|sign up|log in|book|draw|drawing|sketch|doodle|diagram|excalidraw|tldraw|canvas|pan|legend)\b", re.I),
 }
 LASTING_MENUS = re.compile(
     r"\b(?:New Reminder|New List|Mark as Completed|New Note|New Folder|New Message|Reply|Reply All|Forward|"
@@ -302,6 +302,13 @@ class Plan:
     progress: str = field(default="", compare=False)  # evidence to carry between reviews
     refused: str = field(default="", compare=False)  # the step this may not take
     then: tuple[str, ...] = ()  # steps, as the model wrote them, for what only shows after these: see _later
+    has_left: bool = field(default=False, compare=False)  # whether the reply explicitly set "left"
+
+
+def _brief(text: str, limit: int = 52) -> str:
+    """Short one-line description for the notch box so status never overflows into an unreadable ellipsis."""
+    clean = " ".join(str(text).split())
+    return clean if len(clean) <= limit else clean[: limit - 1].rstrip() + "…"
 
 
 def fits(action, request: str, state: dict | None) -> bool:
@@ -722,6 +729,7 @@ def plan(request: str, here: Path, state: dict | None, chat: Callable[..., str],
         if "graph" in found or "check" in found:
             return Plan(here, control=found)  # a graph message never executes actions
         left = found.get("left")
+        has_left = "left" in found and isinstance(left, list)
         left = tuple(str(part) for part in left if part) if isinstance(left, list) else ()
         name = str(found["app"])
         app = here if name and name.lower() in front.lower() else apps.get(name.lower())
@@ -731,7 +739,7 @@ def plan(request: str, here: Path, state: dict | None, chat: Callable[..., str],
             if len(found["steps"]) != 1 or app != here:
                 return Plan(here, look=True, left=left, refused="ask or wait must be alone in the current app")
         steps, raws = (), [str(s) for s in found["steps"]]
-        flags = {"risky": bool(found.get("risky")), "left": left, "last": found.get("last") is True}
+        flags = {"risky": bool(found.get("risky")), "left": left, "last": found.get("last") is True, "has_left": has_left}
         if other and app == other[0]:
             state, size = other[1], None
         elif app and app != here and raws and not any(raw.startswith(("open ", "say ", "settings ")) for raw in raws):
@@ -764,7 +772,7 @@ def plan(request: str, here: Path, state: dict | None, chat: Callable[..., str],
                 steps[0] == ("press", "cmd+n") or steps[0][0] == "menu" and re.search(r" > New (Message|Email)", steps[0][1])):
             return Plan(app, steps[:1], again=True, left=left)  # then it sees the fields, and fills them
         return Plan(app, steps, bool(found.get("again")), not steps and not found.get("again"), bool(found.get("risky")), left,
-                    found.get("last") is True, progress=str(found.get("progress") or "")[:600])
+                    found.get("last") is True, progress=str(found.get("progress") or "")[:600], has_left=has_left)
     except (ValueError, KeyError, TypeError, IndexError):  # not JSON, or a step it may not take
         return Plan(here, look=True)
 
@@ -1320,6 +1328,9 @@ def _uncovered(steps, state: dict | None, app: str, named: str, start_app: str =
                 focus, searching, selected_all, wiped_existing = None, False, False, ""
                 continue
             if len(what) == 1 and what.isprintable():
+                if app_low in WEB and (DRAWING_SITES.search(f"{here} {state.get('title', '')}") or _by_pen(named, app, state) or PANS.search(named)):
+                    selected_all = False
+                    continue  # single-key canvas tool shortcut (p, r, a, t, h, 1-9)
                 check_write(what)
                 selected_all, wiped_existing = False, ""
                 continue
@@ -1406,7 +1417,9 @@ def final(steps, state: dict | None, app: str, pointed: dict | None = None, name
     def given(words: str, pasted: bool = False) -> None:
         """A page reads what is typed into it at once, without any Return."""
         host = "" if led_off else _host(state).removeprefix("www.")
-        ours = host and (here.startswith("file:") or host.partition(":")[0] in ("localhost", "127.0.0.1") or host in KNOWN and "/forms/" not in here)
+        user_canvas = bool(host and DRAWING_SITES.search(host) and _said(host, "", named) and (DRAW.search(named) or _by_pen(named, app, state)))
+        ours = host and (here.startswith("file:") or host.partition(":")[0] in ("localhost", "127.0.0.1")
+                         or host in KNOWN and "/forms/" not in here or user_canvas)
         theirs = re.search(r"\bpaste\b", named, re.I) if pasted else _dictated(words, named)
         if browser and (mixed or pasted) and not at_bar and not ours and not here.startswith("file:") and not theirs:  # what is pasted, nobody here has read
             out.append(f"Give {host or 'this page'} " + (CLIPBOARD if pasted else f"“{words}”"))
@@ -2023,6 +2036,9 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
     log, did, rounds, round_apps = [], [], [], []  # for the model, for the user, and (state, steps) of each round, to remember
     failed, question = False, bool(QUESTION.match(request))
     approved: set[str] = set()  # each thing is asked once; a yes to one is not a yes to another
+    approved_draw: set[tuple[str, str]] = set()  # (app, host) where the user already approved drawing in this task
+    skipped: list[str] = []  # stuck sub-parts skipped so later parts of a multi-part request still run
+    same_streak = 0
     global _drawn_over, _sketch, _pen_in
     if _on_screen() and not panel.drawn():  # they closed it
         _sketch = (None, [])
@@ -2071,7 +2087,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
         kept.update(asked=kept.get("asked", False) or bool(approved), answer=bool(said))
         rest = f" and {len(did) - 8} more steps" if len(did) > 8 else ""
         where = "" if len(did) == 1 and did[0].startswith("opened ") else f"{front}: "  # it was not done in the app they were in
-        return Result("done", said or where + ", then ".join(did[:8]) + rest + ", but I see no change" * bool(quiet), here)
+        skip_note = f" (skipped: {'; '.join(skipped)})" if skipped else ""
+        return Result("done", (said or where + ", then ".join(did[:8]) + rest + ", but I see no change" * bool(quiet)) + skip_note, here)
 
     def left_over():
         """As _left_over, for all that was done so far. An app gets a moment to empty the field."""
@@ -2096,6 +2113,29 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
         rest = f", still left: {'; '.join(pending)}" if pending else ""
         msg = f"I could not do that in {front}{rest}"
         return Result("failed", _with_source(msg, answer_sources or peeked_sources) if pending else msg, here)
+
+    def skip_stuck(reason: str) -> bool:
+        """If more parts remain in a multi-part task or graph, skip the stuck part and continue instead of aborting."""
+        nonlocal pending, misses, repeats, blocked, strays, stalled, quiet, nudged, seen, ahead, same_streak
+        if graph and graph.skip(reason):
+            skipped.append(_brief(graph.nodes[graph.current - 2].goal, 40))
+            navigation.clear()
+            pending = graph.remaining()
+            misses = repeats = blocked = strays = stalled = same_streak = 0
+            quiet, nudged, seen, ahead = None, False, b"", b""
+            log.append(f"Skipped stuck step ({reason}); continue with step {graph.current}: {pending[0]}")
+            think(_brief(f"Step {graph.current}/{len(graph.nodes)}: {pending[0]}", 52))
+            return True
+        if not graph and len(pending) >= 2:
+            dropped = pending[0]
+            skipped.append(_brief(dropped, 40))
+            pending = pending[1:]
+            misses = repeats = blocked = strays = stalled = same_streak = 0
+            quiet, nudged, seen, ahead = None, False, b"", b""
+            log.append(f'Could not complete "{dropped}" after trying different ways; skip it and continue with: {"; ".join(pending)}')
+            think(_brief(f"Skipping to: {pending[0]}", 52))
+            return True
+        return False
 
     while True:
         if active >= ACTIVE_LIMIT or stalled >= ROUNDS:
@@ -2158,13 +2198,15 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                     quiet, nudged = None, False
                 seen = picture
                 if misses > 1:
+                    if skip_stuck(f"screen did not respond in {front}"):
+                        continue
                     return could_not()
                 if misses and quiet:  # the panel says when a click does not get there, so this one did
                     log.append(f'the click on "{quiet[1].split(" ", 2)[2]}" reached the app, but shows nothing, as many do. Do not '
                                'click it again. If it is a field, "type" now; if it is a menu, "hover" over it; '
-                               'else go on with what is left, or say it is done')
+                               'else try a DIFFERENT method (menu item, keyboard shortcut, or inspector) or go on with what is left')
                 elif misses:
-                    log.append("nothing on screen changed, so that did not work; try another way")
+                    log.append(f"nothing on screen changed in {front}; try a DIFFERENT method (menu item, keyboard shortcut, or look for a picture) — do not repeat the same control")
             if brews and turn == 1 and not building and (len(request.split()) > 12 or PARTS.search(request)):  # short ones went as well without
                 brew = Brew(chat, request, front, task.context())
             if brew and brew.parts and not graph:
@@ -2243,7 +2285,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 now = replace(now, steps=steps)
             if review and now.progress:
                 reviews = [*reviews[-2:], now.progress]
-                think(now.progress[:140])
+                think(_brief(now.progress, 52))
             if picture and _by_pen(request, front, state):
                 drawn = _strokes(now.steps, _size(picture))
                 if any(kind == "draw" for kind, _ in now.steps) and not any(kind == "stroke" for kind, _ in drawn):
@@ -2286,7 +2328,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 wait_notice = ""
                 pending = graph.remaining()
                 message = f"Step {graph.current}/{len(graph.nodes)} · {pending[0]}"
-                think(message)
+                think(_brief(f"Step {graph.current}/{len(graph.nodes)}: {pending[0]}", 52))
                 print(message, flush=True)
             except ValueError as error:
                 invalid += 1
@@ -2294,6 +2336,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                     return Result("failed", f"Could not validate the task graph. {error}", here)
                 log.append(f"Graph rejected: {error}. Correct it without taking actions.")
             except RuntimeError as error:
+                if skip_stuck(str(error)):
+                    continue
                 return Result("failed", _with_source(str(error), answer_sources), here)
             continue
         if graph:
@@ -2303,9 +2347,9 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             pending = now.left or pending
             if kind == "ask":
                 srcs = answer_sources or peeked_sources
-                shown_srcs = srcs if len(srcs) <= 4 else [srcs[0], *srcs[-3:]]
-                src_note = f" (after reading {', '.join(dict.fromkeys(shown_srcs))})" if shown_srcs else ""
-                answer = panel.compose(f"Reply to planner{src_note} · No secrets · " + what, cancelled=cancelled)
+                shown_srcs = list(dict.fromkeys(srcs if len(srcs) <= 2 else [srcs[0], srcs[-1]]))
+                hint = f" (no secrets · read {', '.join(shown_srcs)})" if shown_srcs else " (no secrets)"
+                answer = panel.compose(f"{what}{hint}", cancelled=cancelled)
                 if not answer or cancelled():
                     return Result("cancelled")
                 replies.append((what, answer))
@@ -2336,6 +2380,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
         elif repeating:
             blocked += 1
             if blocked >= 2:
+                if not graph and skip_stuck(f"repeated navigation in {front}"):
+                    continue
                 return Result("failed", "Repeated navigation blocked. " + could_not().said, here)
             # Reconsider with fresh visual evidence before allowing any more input.
             eyes = looked = blind = True  # use the list if pictures are unavailable
@@ -2473,8 +2519,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             ahead = seen = b""
             continue
         verify = bool(graph or paused or active > ROUNDS or cycle)
-        checked = checked or bool(pending) and not now.left  # it kept count of the parts, and this does the last one
-        pending = now.left
+        checked = checked or bool(pending) and (now.has_left and not now.left or not now.again and not now.left)  # it kept count of the parts, and this does the last one
+        pending = now.left if now.has_left else (pending if now.again else ())
         opens = next((n for n, (kind, what) in enumerate(now.steps) if kind == "open" and (
             now.again or now.then or what.startswith("spotify:") and PLAY.match(request) or any(later != "say" for later, _ in now.steps[n + 1:]))), None)
         if opens is not None:  # the page has to open first; then it plans, and asks about, the rest from what is there
@@ -2496,16 +2542,22 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                     # Never twice. A click may be repeated, when it still wants to after this.
                     repeats += 1
                     if repeats > 1:
+                        if skip_stuck(f"repeated action in {front}"):
+                            continue
                         return could_not()
                     seen = b""  # nothing was done, so the same picture is no failure
-                    log.append("that is done already; say so, or do something else")
+                    log.append("that is done already; try a DIFFERENT method (menu, shortcut, or inspector) or move on to what is left")
                     continue
             elif _arrows(now.steps) and now.again:
                 pass  # a game: the same moves again are no mistake
             elif opens is None and not pending and not question and not now.again and not verify:  # a question is not answered by clicking twice
                 return done()
             else:
+                same_streak += 1
+                if same_streak >= 3 and skip_stuck(f"repeated unchanged step in {front}"):
+                    continue
                 eyes = looked = True
+                log.append(f"that step already ran in {front}; try a DIFFERENT method (menu item, keyboard shortcut, inspector, or picture click)")
                 continue
         sent = _grey(picture) if picture else None
         points = sent is not None and not skip and now.steps[0][0] in (*NAMED, "drag", "stroke")
@@ -2545,9 +2597,15 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             approved.discard("Press Return")
         # A yes to "Reply ok and send it?" covers the Send button it needs, not a Delete button.
         said = {w.lower() for w in FINAL.findall(request)} if request in approved else set()
+        draw_key = (front, _host(state).removeprefix("www."))
+        is_drawing_batch = bool(
+            (_by_pen(request, front, state) or PANS.search(request) or DRAWING_SITES.search(f"{(state or {}).get('url', '')} {(state or {}).get('title', '')}"))
+            and all(kind in ("stroke", "drag", "draw", "at", "double-at", "click", "press", "type", "scroll") for kind, _ in now.steps)
+        )
         check_untrusted = untrusted or replayed
         why = [w for w in doubt(now, state, request, pointed, named(), mixed(), trust, check_untrusted, start_app, start_host, replayed, start_local_html)
-               if w not in approved and (trust and _never_waived(w) or not said & {f.lower() for f in FINAL.findall(w)} and not (w == "Press Return" and said))]
+               if w not in approved and not (is_drawing_batch and draw_key in approved_draw and not any(FINAL.search(w) for _ in (0,)))
+               and (trust and _never_waived(w) or not said & {f.lower() for f in FINAL.findall(w)} and not (w == "Press Return" and said))]
         if why == [request] and (now.again or now.then) and sent is None and all(_only_prepares(step, state) for step in now.steps):
             why = []  # the risky part comes later, and is asked then
         blind_pick = _in_menu([step for _, steps in rounds for step in steps], now.steps)
@@ -2566,6 +2624,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 return Result("cancelled")
             approved.update(w for w in (why[:-1] if blind_pick else why)
                             if w != UNREAD and CLIPBOARD not in w and UNASKED not in w)
+            if is_drawing_batch:
+                approved_draw.add(draw_key)
             kept["asked"] = True
             if points:  # they took their time to answer: only what they said yes to is clicked
                 fresh = panel.shot(here, cancelled=cancelled)
@@ -2656,7 +2716,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             elif step[0] == "at" and pointed[step[1]][0]["role"] in ("row", "cell"):
                 picked = pointed[step[1]][0]
             words = shown(step, live)
-            think(words)
+            think(_brief(words, 48))
             if step[0] == "stroke" and _usable(panel.under(here, *(round(float(n)) for n in step[1].split()[:2]), cancelled=cancelled)):
                 now = replace(now, steps=now.steps[: n - 1], again=True, last=False)  # a line that ends where it starts would press it
                 log.append("the drawing is not finished: the next line starts on a button, not on the canvas. Look where it is free, and draw only what is missing")
@@ -2801,8 +2861,17 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             same = False
         if finished and (not same or approved or not state["items"]):
             return done()
-        if same and not typed and not picture:
-            log.append("nothing on screen changed, so that may not have worked; try another way")
+        if same and not typed and (not picture or not any(kind in POINTS for kind, _ in now.steps)):
+            same_streak += 1
+            if same_streak >= 3 and skip_stuck(f"no change in {front}"):
+                state = after
+                continue
+            if same_streak >= 2:
+                log.append(f"nothing on screen changed in {front} twice in a row; try a DIFFERENT method (menu item, keyboard shortcut, inspector, or look: true for a picture) — do not repeat the same control")
+            else:
+                log.append("nothing on screen changed, so that may not have worked; try another way")
+        else:
+            same_streak = 0
         state = after
     return Result("cancelled")
 
