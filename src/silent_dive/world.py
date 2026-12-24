@@ -324,7 +324,7 @@ class World:
 
     def under(self, app: Path, x: int, y: int, cancelled: Callable[[], bool] = lambda: False) -> dict:
         w = None if cancelled() else self._hit(app, x, y)[1]
-        return {"role": w.role, "name": w.name} if w else {}
+        return ({"role": w.role, "name": w.name} | ({"page": True} if w.page else {})) if w else {}
 
     def at(self, app: Path, x: int, y: int, count: int = 1, cancelled: Callable[[], bool] = lambda: False) -> None:
         if cancelled() or self.cancelled():

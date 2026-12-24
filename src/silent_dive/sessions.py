@@ -127,7 +127,10 @@ class NoMemory:
     def context_tainted(self):
         return False
 
-    def taint(self):
+    def context_sources(self):
+        return []
+
+    def taint(self, source=""):
         pass
 
     def note(self, step):

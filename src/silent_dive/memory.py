@@ -143,9 +143,12 @@ class Task:
     def context_tainted(self) -> bool:
         return self._memory._context_tainted(self)
 
-    def taint(self) -> None:
+    def context_sources(self) -> list[str]:
+        return self._memory._context_sources(self)
+
+    def taint(self, source: str = "") -> None:
         self.tainted = True
-        self._memory._taint(self)
+        self._memory._taint(self, source)
 
     def note(self, step: str) -> None:
         self._memory._note(self, step)
@@ -161,6 +164,7 @@ class Memory:
         self.session = uuid.uuid4().hex
         self._lock = threading.RLock()
         self._answers: dict[int, str] = {}  # never written
+        self._sources: dict[int, list[str]] = {}  # web/message sources per task, never written
         self._current: Task | None = None
         try:
             try:
@@ -247,6 +251,7 @@ class Memory:
             self._db.execute("DELETE FROM tasks WHERE id=?", (row,))
             self._db.execute("DELETE FROM search WHERE rowid=?", (row,))
             self._answers.pop(row, None)
+            self._sources.pop(row, None)
 
     def _prune(self, keep: int) -> None:
         gone = [r[0] for r in self._db.execute("SELECT id FROM tasks WHERE at<? AND id!=?", (self.now() - OLD, keep))]
@@ -258,25 +263,45 @@ class Memory:
                 "(SELECT count(*) FROM tasks s WHERE s.words=t.words AND s.app=t.app)>1, at, id LIMIT ?", (keep, over))])
 
     @_safe()
-    def _taint(self, task: Task) -> None:
+    def _taint(self, task: Task, source: str = "") -> None:
         if task.id is None:
             return
         self._db.execute("UPDATE tasks SET tainted=1 WHERE id=?", (task.id,))
+        if source:
+            seen = self._sources.setdefault(task.id, [])
+            if source not in seen:
+                seen.append(source)
 
-    @_safe(False)
-    def _context_tainted(self, task: Task) -> bool:
-        rows = []
+    def _context_rows(self, task: Task) -> list[sqlite3.Row]:
+        rows: list[sqlite3.Row] = []
         skip = {task.id or 0}
-        if task.before and (r := self._db.execute("SELECT id, tainted FROM tasks WHERE id=?", (task.before,)).fetchone()):
+        if task.before and (r := self._db.execute("SELECT id, tainted, status, place FROM tasks WHERE id=?", (task.before,)).fetchone()):
             skip.add(r["id"])
             rows.append(r)
         session = self._db.execute(
-            "SELECT id, tainted FROM tasks WHERE session=? AND id NOT IN (?,?) ORDER BY id DESC LIMIT ?",
+            "SELECT id, tainted, status, place FROM tasks WHERE session=? AND id NOT IN (?,?) ORDER BY id DESC LIMIT ?",
             (self.session, task.id or 0, task.before or 0, 5)).fetchall()
         skip |= {r["id"] for r in session}
         rows.extend(session)
         rows.extend(self._search(_words(task.request), 3, skip))
-        return any(bool(r["tainted"]) or r["id"] in self._answers for r in rows)
+        if CONTINUE.fullmatch(_words(task.request)) and not any(r["status"] != "done" for r in session):
+            rows.extend(self._db.execute(
+                "SELECT id, tainted, status, place FROM tasks WHERE id!=? AND status IN ('failed','cancelled') AND done!='[]' ORDER BY id DESC LIMIT 1",
+                (task.id or 0,)).fetchall())
+        return rows
+
+    @_safe(False)
+    def _context_tainted(self, task: Task) -> bool:
+        return any(bool(r["tainted"]) or r["id"] in self._answers for r in self._context_rows(task))
+
+    @_safe(list)
+    def _context_sources(self, task: Task) -> list[str]:
+        out: list[str] = []
+        for r in self._context_rows(task):
+            for src in self._sources.get(r["id"], ()):
+                if src not in out:
+                    out.append(src)
+        return out
 
     @_safe()
     def _note(self, task: Task, step: str) -> None:
@@ -343,7 +368,7 @@ class Memory:
         asked = set(_words(request).split())
         scored, seen = [], set()
         for r in self._db.execute(
-                "SELECT words, app, steps FROM tasks WHERE status='done' AND trust>=0 AND steps IS NOT NULL ORDER BY id DESC"):
+                "SELECT words, app, steps FROM tasks WHERE status='done' AND trust>=0 AND tainted=0 AND steps IS NOT NULL ORDER BY id DESC"):
             steps = json.loads(r["steps"])
             if (r["words"], r["app"]) in seen or not all(isinstance(s, str) for s in steps):  # no state to number items by
                 continue
