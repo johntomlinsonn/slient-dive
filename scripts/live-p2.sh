@@ -9,6 +9,7 @@
 # Set FEWER=1 for the default list only.
 # Set SAVE=1 to keep the video of each request on this Mac (--save-takes), then say what each one was:
 #   uv run python -m silent_dive.browse review p2
+# Set FAST=1 for fewer questions, less safe (--no-trust-checks).
 # Without --planner it also writes and searches from your own free reading (--free-text): mouth "type hello world"
 # or "search youtube for cats"; the words are shown and run only after you press Return (Esc says no).
 #
@@ -49,6 +50,7 @@ else
 fi
 [[ ${FEWER:-0} == 1 ]] || args+=(--more-commands)
 [[ ${SAVE:-0} == 1 ]] && args+=(--save-takes)
+[[ ${FAST:-0} == 1 ]] && args+=(--no-trust-checks)
 
 echo "ACTING FOR REAL as $who: actions happen in the app in front of you."
 echo "Needs Terminal allowed under Accessibility (and Screen Recording for --planner) in System Settings > Privacy & Security."

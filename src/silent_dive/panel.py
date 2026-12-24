@@ -147,6 +147,8 @@ class Panel:
         answer = self._request(cancelled, state="act", app=str(app), strokes=strokes or [], text=text, paste=paste)
         if answer == "away":
             raise RuntimeError(f"{app.stem} did not come to the front, so nothing was typed")
+        if answer == "gone":
+            raise Gone("This keyboard layout has no key for that shortcut, so nothing was pressed")
 
     def read(self, app: Path, cancelled: Callable[[], bool] = lambda: False) -> dict:
         """The running app's state: app, title, menus and items. {} when cancelled."""
@@ -182,7 +184,7 @@ class Panel:
         return base64.b64decode(answer)
 
     def under(self, app: Path, x: int, y: int, cancelled: Callable[[], bool] = lambda: False) -> dict:
-        """{"role", "name"} of what is at x, y (0 to 1000 over the last shot), {} when unknown. Does nothing to the app."""
+        """{"role", "name", "page": whether a web page made it} of what is at x, y (0 to 1000 over the last shot), {} when unknown. Does nothing to the app."""
         answer = self._operate(app, "under", cancelled, x=x, y=y)
         return json.loads(answer) if answer else {}
 

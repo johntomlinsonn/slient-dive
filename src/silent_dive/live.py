@@ -260,7 +260,7 @@ class NoEyes:
         pass
 
 
-def doer(panel, chat, acting, cancelled, pool, memory, has_planner=True):
+def doer(panel, chat, acting, cancelled, pool, memory, has_planner=True, trust=True):
     """(request, think) -> (status, what to say): a known command at once, else steps from what the app lists or, when it
     lists nothing, from a picture of its window. Every request is remembered, so that the next one can lean on it."""
     def do(request, think):
@@ -297,7 +297,7 @@ def doer(panel, chat, acting, cancelled, pool, memory, has_planner=True):
                 return ended("failed", "That needs the planner. Start again without --no-planner.")
             think("Working out the steps")
             if acting:
-                job = pool.submit(recipe.work, request, here, state, panel, chat, think, cancelled, ask, memory, task)
+                job = pool.submit(recipe.work, request, here, state, panel, chat, think, cancelled, ask, memory, task, False, trust)
             else:
                 job = pool.submit(recipe.plan, request, here, state, chat, task.context())
             if not finished(job, cancelled):
@@ -371,6 +371,9 @@ def main() -> None:
                     help="let the lips pick from the opt-in set too (actions.EXTRA_*): more commands, more misreads")
     ap.add_argument("--save-takes", action="store_true",
                     help="keep the video of each request on this Mac, to review and tune on")
+    ap.add_argument("--no-trust-checks", action="store_true",
+                    help="fewer questions, less safe: do not ask before an unknown web address, before other apps' words or "
+                         "the clipboard go into an unknown page, or before some Returns in a terminal")
     a = ap.parse_args()
     if not re.fullmatch(r"[\w-]+", a.participant):  # it names folders and files
         raise SystemExit("participant: letters, digits, - and _ only")
@@ -428,7 +431,7 @@ def main() -> None:
 
                 with hands or nullcontext():
                     outcome = handle(take, (lambda *_: words) if words else decide,
-                                     doer(panel, chat, a.act, cancelled, pool, memory, not a.no_planner),
+                                     doer(panel, chat, a.act, cancelled, pool, memory, not a.no_planner, not a.no_trust_checks),
                                      show, cancelled, pool, *["One moment"] * bool(words))
                 read = outcome.pop("read")
                 wrong[:] = time.monotonic(), "" if outcome["outcome"] == "done" else outcome["taken_for"] or words or read
@@ -449,6 +452,9 @@ def main() -> None:
 
             if a.no_planner:
                 print("No planner: known commands only. Anything that needs a model is refused, not guessed.")
+            if a.no_trust_checks:
+                print("TRUST CHECKS OFF: text on the screen can talk the planner into sending what it sees to a website "
+                      "without a question. Sending, deleting and paying still ask.")
             if a.act and a.no_planner:
                 print("ACTING: shortcuts, apps and pages happen at once, in the app in front. Tap right Option to "
                       "cancel. Only what cannot be undone asks first.")

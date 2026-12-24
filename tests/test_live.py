@@ -327,6 +327,14 @@ def test_replay_runs_once_in_dry_run(app, tmp_path):
     assert log.shown[-1] == ("done", "Dry run. Would do: Notes: ⌘N") and log.takes == [TAKE]
 
 
+@pytest.mark.parametrize("options, trust", [((), True), (("--no-trust-checks",), False)])
+def test_trust_checks_are_on_unless_turned_off(app, monkeypatch, capsys, options, trust):
+    seen = []
+    monkeypatch.setattr(live, "doer", lambda *a: seen.append(a[-1]) or (lambda request, think: ("done", "")))
+    app("--act", *options)
+    assert seen == [trust] and ("TRUST CHECKS OFF" in capsys.readouterr().out) != trust
+
+
 def test_replay_with_act_is_refused(app):
     with pytest.raises(SystemExit, match="dry run"):
         app("--replay", "v.mp4", "--act")

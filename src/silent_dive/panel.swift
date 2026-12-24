@@ -9,7 +9,7 @@
 // {app, title, web, url, loading, menus, items}; {"state": "menu", "app", "text": "File > New"}, {"state": "click", "app", "n", "count"} and
 // {"state": "set", "app", "n", "text"} (n: an item of the last read) answer "ok", "away" or "gone".
 // {"state": "shot", "app"} answers with a JPEG of its front window in base64, or "denied", "away" or "late". Over that
-// picture, x and y on a 0-1000 grid: "under" answers {role, name}; "at" (x, y, count), "right" and "hover" (x, y), "drag"
+// picture, x and y on a 0-1000 grid: "under" answers {role, name, page}; "at" (x, y, count), "right" and "hover" (x, y), "drag"
 // (x, y, x2, y2), "stroke" (path: x y x y ..., one line of a pen) and "scroll" (x, y, dy) answer "ok", "away" or "gone" (the window moved or closed, or something covers the
 // point). The mouse is only used for what Accessibility cannot press, open or give the keyboard. Then a pointer of our own
 // glides there, and the user's goes back to its place, after "hover" only with the next of these.
@@ -23,6 +23,7 @@
 // {"state": "missing"} answers with a JSON list of the macOS permissions not given. It never asks for one.
 // Colours taken from Freefall's Theme.swift, so the two read as one product. The box is black like the notch itself.
 import AppKit
+import Carbon.HIToolbox
 import ScreenCaptureKit
 import SwiftUI
 
@@ -238,8 +239,60 @@ let browsers: Set = [safari, "com.google.Chrome", "org.mozilla.firefox", "com.mi
 let newTab = [17, 1 << 20], closeWindow = [13, 1 << 20 | 1 << 17], closeTab = [13, 1 << 20]
 let hasTabs = browsers.union(["com.apple.Terminal", "com.googlecode.iterm2", "com.apple.finder", "com.mitchellh.ghostty"])
 
-func press(_ strokes: [[Int]]) {
-    for s in strokes where s.count == 2 {
+// keyboard layout: start (tests/test_panel.py compiles this part alone)
+/// actions.CODES names keys by their place on a US keyboard. These have another letter on other keyboards: Cmd-A pressed
+/// by its US place quits the app on a French one.
+let usKeys: [Int: String] = [
+    0: "a", 1: "s", 2: "d", 3: "f", 4: "h", 5: "g", 6: "z", 7: "x", 8: "c", 9: "v", 11: "b", 12: "q", 13: "w", 14: "e", 15: "r",
+    16: "y", 17: "t", 18: "1", 19: "2", 20: "3", 21: "4", 22: "6", 23: "5", 24: "=", 25: "9", 26: "7", 27: "-", 28: "8", 29: "0",
+    30: "]", 31: "o", 32: "u", 33: "[", 34: "i", 35: "p", 37: "l", 38: "j", 40: "k", 43: ",", 44: "/", 45: "n", 46: "m", 47: ".", 50: "`"]
+
+/// What a key gives in this layout. With cmd, for some layouts have other letters then (Dvorak - QWERTY ⌘, Russian).
+func letter(_ code: Int, cmd: Bool, shift: Bool, in layout: Data) -> String {
+    var dead: UInt32 = 0, length = 0, out = [UniChar](repeating: 0, count: 4)
+    let held = UInt32((cmd ? cmdKey : 0) | (shift ? shiftKey : 0)) >> 8
+    layout.withUnsafeBytes { bytes in
+        guard let table = bytes.bindMemory(to: UCKeyboardLayout.self).baseAddress else { return }
+        UCKeyTranslate(table, UInt16(code), UInt16(kUCKeyActionDown), held, UInt32(LMGetKbdType()),
+                       OptionBits(1 << kUCKeyTranslateNoDeadKeysBit), &dead, 4, &length, &out)
+    }
+    return String(utf16CodeUnits: out, count: length).lowercased()
+}
+
+/// The same stroke for this layout, nil when it has no key for it. Shift is added where the character needs it.
+func placed(_ stroke: [Int], in layout: Data) -> [Int]? {
+    guard let wanted = usKeys[stroke[0]] else { return stroke }  // Return, arrows and such are at one place everywhere
+    if wanted.first!.isNumber { return stroke }  // with Shift, as French digits are typed, Cmd-3 would take a picture of the screen
+    let cmd = stroke[1] & 1 << 20 != 0
+    if letter(stroke[0], cmd: cmd, shift: false, in: layout) == wanted { return stroke }
+    for shift in [false, true] {
+        if let code = (0...50).first(where: { letter($0, cmd: cmd, shift: shift, in: layout) == wanted }) {
+            return [code, stroke[1] | (shift ? 1 << 17 : 0)]
+        }
+    }
+    // Zoom In is Cmd and + in the menus; a German keyboard has that key, and no = that works with Cmd.
+    if cmd, wanted == "=", let plus = (0...50).first(where: { letter($0, cmd: true, shift: false, in: layout) == "+" }) {
+        return [plus, stroke[1]]
+    }
+    return nil
+}
+// keyboard layout: end
+
+/// The layout in use, or the one under an input method such as Japanese. macOS wants to be asked on the main thread.
+func currentLayout() -> Data? {
+    guard Thread.isMainThread else { return DispatchQueue.main.sync { currentLayout() } }
+    guard let source = TISCopyCurrentKeyboardLayoutInputSource()?.takeRetainedValue(),
+          let data = TISGetInputSourceProperty(source, kTISPropertyUnicodeKeyLayoutData) else { return nil }
+    return Unmanaged<CFData>.fromOpaque(data).takeUnretainedValue() as Data
+}
+
+/// false, and no key at all, when this keyboard cannot type one of them: another key would do something else.
+@discardableResult
+func press(_ strokes: [[Int]]) -> Bool {
+    let layout = strokes.isEmpty ? nil : currentLayout()
+    let keys = strokes.filter { $0.count == 2 }.map { layout == nil ? $0 : placed($0, in: layout!) }
+    if keys.contains(nil) { return false }
+    for s in keys.compactMap({ $0 }) {
         for down in [true, false] {
             let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(s[0]), keyDown: down)
             event?.flags = CGEventFlags(rawValue: UInt64(s[1]))
@@ -247,6 +300,7 @@ func press(_ strokes: [[Int]]) {
         }
         usleep(30_000)  // three quick page downs are otherwise taken as one
     }
+    return true
 }
 
 /// Types text as it is, whatever the keyboard layout.
@@ -308,7 +362,7 @@ var drops = 0
 func act(_ message: Message, in app: String, since: Int, tries: Int = 100) {
     if drops != since { return say("away") }
     if isReady(app) {
-        press(message.strokes ?? [])
+        guard press(message.strokes ?? []) else { return say("gone") }
         if let shapes = message.shapes { return paste("", picture: picture(of: shapes)) { say("ok") } }
         if message.paste == true { return paste(message.text ?? "") { say("ok") } }
         type(message.text ?? "")
@@ -321,10 +375,10 @@ func act(_ message: Message, in app: String, since: Int, tries: Int = 100) {
 /// Shortcuts go to the app in front, as if typed. Two of them depend on which app that is.
 func pressInFront(_ strokes: [[Int]]) {
     let front = NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? ""
-    if strokes == [closeWindow], !browsers.contains(front) { return press([closeTab]) }  // plain Cmd-W elsewhere
+    if strokes == [closeWindow], !browsers.contains(front) { press([closeTab]); return }  // plain Cmd-W elsewhere
     guard strokes == [newTab], !hasTabs.contains(front),
           let browser = NSWorkspace.shared.urlForApplication(toOpen: URL(string: "https://example.com")!)
-    else { return press(strokes) }
+    else { press(strokes); return }
     NSWorkspace.shared.openApplication(at: browser, configuration: .init()) { running, _ in
         // Only once it is in front: before that the shortcut would go to the wrong app.
         for _ in 0..<40 where running?.isActive == false { usleep(50_000) }
@@ -396,7 +450,8 @@ struct Node {
         self.element = element
         role = text("AXRole"); subrole = text("AXSubrole"); title = text("AXTitle"); description = text("AXDescription")
         placeholder = text("AXPlaceholderValue"); help = text("AXHelp")
-        value = text("AXValue", role == "AXTextArea" ? 6000 : 120)  // all of the open document: changing it takes that
+        // All of the open document: changing it takes that. All of a field: a cut address hides its site, a cut message its end.
+        value = text("AXValue", ["AXTextArea", "AXTextField", "AXComboBox"].contains(role) ? 6000 : 120)
         let id = text("AXIdentifier")
         identifier = id.hasPrefix("_") ? "" : id  // AppKit's own numbering, not a name
         frame = rectangle(a["AXPosition"], a["AXSize"])
@@ -447,6 +502,7 @@ struct Item {
     let on, focused: Bool
     let at: CGPoint
     let over: Bool  // in a sheet, popover or open menu
+    let page: Bool  // part of a web page, which may call its controls what it likes
 }
 
 /// Sheets, popovers, open menus and dialogs first, then the window; each top to bottom.
@@ -471,7 +527,7 @@ func readItems(_ app: AXUIElement, until deadline: Double) -> (title: String, it
 
     var walked: [AXUIElement] = [], items: [Item] = [], seen = 0, web = false
     var page: (url: String, loading: Bool)?
-    func walk(_ element: AXUIElement, clip: CGRect, inside: String, inRow: Bool, over onTop: Bool, depth: Int) {
+    func walk(_ element: AXUIElement, clip: CGRect, inside: String, inRow: Bool, over onTop: Bool, page inPage: Bool, depth: Int) {
         guard items.count < 250, seen < 5000, depth < 60, now() < deadline,
               !walked.contains(where: { CFEqual($0, element) }) else { return }
         seen += 1
@@ -488,7 +544,7 @@ func readItems(_ app: AXUIElement, until deadline: Double) -> (title: String, it
                     (attribute(element, "AXLoaded") as? Bool).map { !$0 } ?? false)
         }
         var inside = inside, inRow = inRow
-        let onTop = onTop || over.contains(n.role)
+        let onTop = onTop || over.contains(n.role), inPage = inPage || n.role == "AXWebArea"
         // Inside a row its text is already the row's name.
         let absorbed = inRow && ["AXStaticText", "AXTextField", "AXImage", "AXCell"].contains(n.role)
         if let kind = n.kind, !absorbed, let f = n.frame, f.width > 1, f.height > 1 {
@@ -506,7 +562,7 @@ func readItems(_ app: AXUIElement, until deadline: Double) -> (title: String, it
             if keep && !repeated {
                 let on = ["checkbox", "radio", "tab"].contains(kind) ? n.value == "1" : kind == "row" && n.selected
                 items.append(Item(element: element, kind: kind, name: name, value: value, on: on,
-                                  focused: focus.map { CFEqual($0, element) } ?? false, at: f.origin, over: onTop))
+                                  focused: focus.map { CFEqual($0, element) } ?? false, at: f.origin, over: onTop, page: inPage))
                 if !name.isEmpty { inside = name }
             }
         }
@@ -514,7 +570,7 @@ func readItems(_ app: AXUIElement, until deadline: Double) -> (title: String, it
         // A long table hands over only the rows on screen.
         if ["AXTable", "AXOutline"].contains(n.role),
            let rows = attribute(element, "AXVisibleRows") as? [AXUIElement], !rows.isEmpty { children = rows }
-        for child in children { walk(child, clip: clip, inside: inside, inRow: inRow, over: onTop, depth: depth + 1) }
+        for child in children { walk(child, clip: clip, inside: inside, inRow: inRow, over: onTop, page: inPage, depth: depth + 1) }
     }
 
     var out: [Item] = []
@@ -522,7 +578,7 @@ func readItems(_ app: AXUIElement, until deadline: Double) -> (title: String, it
         items = []
         let n = Node(root)
         let clip = n.frame.flatMap { $0.width > 1 ? $0 : nil } ?? .infinite
-        walk(root, clip: clip, inside: "", inRow: false, over: false, depth: 0)
+        walk(root, clip: clip, inside: "", inRow: false, over: false, page: false, depth: 0)
         walked.append(root)
         out += items.sorted { ($0.over ? 0 : 1, $0.at.y, $0.at.x) < ($1.over ? 0 : 1, $1.at.y, $1.at.x) }
     }
@@ -641,7 +697,7 @@ func read(_ path: String) -> String {
         "menus": readMenus(app, until: start + 1.3).map { [$0.path, $0.key] },
         "items": seen.items.enumerated().map { i, item in
             ["n": i + 1, "role": item.kind, "name": item.name, "value": item.value, "on": item.on,
-             "focused": item.focused] as [String: Any]
+             "focused": item.focused, "page": item.page] as [String: Any]
         },
     ]
     let data = try? JSONSerialization.data(withJSONObject: state, options: [.withoutEscapingSlashes])
@@ -811,7 +867,7 @@ func set(_ element: AXUIElement, to text: String, in path: String) -> String {
     // Never type unless the keyboard is really in that field.
     let focus = elementAttribute(AXUIElementCreateApplication(app.processIdentifier), "AXFocusedUIElement")
     guard isWithin(focus, element) else { return "gone" }
-    press([[0, 1 << 20]])  // cmd+a
+    guard press([[0, 1 << 20]]) else { return "gone" }  // cmd+a: without it the old text would stay
     if text.isEmpty { press([[51, 0]]) } else { type(text) }
     return "ok"
 }
@@ -977,8 +1033,8 @@ func point(_ message: Message, in path: String) -> String {
             guard let up = elementAttribute(element, "AXParent"), Node(up).role != "AXWindow" else { break }
             element = up; node = Node(up)
         }
-        let found = node.secure ? ["role": "AXSecureTextField", "name": ""]
-            : ["role": node.kind ?? node.role, "name": node.name.isEmpty && node.kind == "text" ? node.value : node.name]
+        let found: [String: Any] = node.secure ? ["role": "AXSecureTextField", "name": ""]
+            : ["page": inWeb(element), "role": node.kind ?? node.role, "name": node.name.isEmpty && node.kind == "text" ? node.value : node.name]
         let data = try? JSONSerialization.data(withJSONObject: found, options: [.withoutEscapingSlashes])
         return data.map { String(decoding: $0, as: UTF8.self) } ?? "{}"
     }

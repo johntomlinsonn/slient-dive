@@ -91,7 +91,9 @@ Waiting for a reply has no timer. The planner can request repeated waits of up t
 
 Some apps list nothing (Spotify's window, games). There the same AI gets a picture of that app's window and clicks in it with your real mouse. macOS asks for Screen Recording for this. It can also hover, right-click and drag there, and draw with a site's own pen: "draw a boat with the website's pen" (lines only, in the pen's color). "Draw a boat on my screen" still draws over everything.
 
-**Tap right Option to cancel**, at any moment, or hold it to say something else instead. Clicks and typing do not ask first. Sending, posting, deleting, paying, calling, logging out and quitting do, each one separately: Return for yes, Esc for no. It goes by the names of buttons and menus, the words of your request and the AI's own opinion, and a button with an odd name can slip through. So watch the box, and close your password manager first.
+**Tap right Option to cancel**, at any moment, or hold it to say something else instead. Clicks and typing do not ask first. Sending, posting, deleting, paying, calling, logging out and quitting do, and so does opening a web address you did not name, on a site we do not know, or giving such a page words from another app. Each one asks separately: Return for yes, Esc for no. It goes by the names of buttons and menus, the words of your request and the AI's own opinion, and a button with an odd name can slip through. So watch the box, and close your password manager first.
+
+**Fewer questions, less safe:** add `--no-trust-checks` to the command (or `FAST=1` before `scripts/live-p2.sh`). Then it no longer asks before an unknown web address, before words from another app or your clipboard go into an unknown page, or before some Returns in a terminal. Text on a page could then talk the AI into sending what it sees to a stranger. Sending, deleting and paying still ask. It saves you those questions; the checks themselves take no time you would notice.
 
 **Other ways to steer it:**
 

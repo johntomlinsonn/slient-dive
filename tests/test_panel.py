@@ -1,10 +1,12 @@
+import shutil
+import subprocess
 import sys
 import time
 from pathlib import Path
 
 import pytest
 
-from silent_dive.panel import Gone, Moved, Panel
+from silent_dive.panel import SOURCE, Gone, Moved, Panel
 from silent_dive.watch import Hands
 
 # Stands in for the Swift program: gives this answer when asked.
@@ -39,6 +41,8 @@ for line in sys.stdin:
         print("ok" if m.get("n") == 3 or m.get("x") == 5 else "gone", flush=True)
     elif m["state"] == "missing":
         print('["Accessibility", "Screen Recording"]', flush=True)
+    elif m.get("strokes") == [[33, 1 << 20]]:
+        print("gone", flush=True)
     elif "app" in m:
         print("ok" if m["text"] == "hi" or m["paste"] and m["text"] == "a\\n\\tb" else "away", flush=True)
     elif m["state"] == "drop":
@@ -220,3 +224,51 @@ def test_a_cancelled_step_is_called_off_and_another_is_not(panel, capfd):
     p.menu(notes, "slow", cancelled=lambda: time.monotonic() - start > 0.05)
     p.read(notes)
     assert capfd.readouterr().err.count("dropped") == 1
+
+
+LAYOUTS = """
+import AppKit
+import Carbon.HIToolbox
+SOURCE
+func layout(_ id: String) -> Data {
+    let found = TISCreateInputSourceList([kTISPropertyInputSourceID: "com.apple.keylayout." + id] as CFDictionary, true)
+    let sources = found!.takeRetainedValue() as! [TISInputSource]
+    precondition(!sources.isEmpty, "no layout " + id)
+    return Unmanaged<CFData>.fromOpaque(TISGetInputSourceProperty(sources[0], kTISPropertyUnicodeKeyLayoutData)).takeUnretainedValue() as Data
+}
+for id in ["US", "French", "German", "Dvorak", "DVORAK-QWERTYCMD", "Spanish-ISO", "Russian"] {
+    let table = layout(id)
+    for (code, wanted) in usKeys.sorted(by: { $0.key < $1.key }) {
+        guard let key = placed([code, 1 << 20], in: table) else { print(id, wanted, "none"); continue }
+        let gives = letter(key[0], cmd: true, shift: key[1] & 1 << 17 != 0, in: table)
+        print(id, wanted, gives, key[0], key[1] == 1 << 20 ? "plain" : "shift")
+    }
+    precondition(placed([36, 0], in: table)! == [36, 0], "Return moved")
+}
+"""
+
+
+@pytest.mark.skipif(not shutil.which("swiftc"), reason="needs Apple's Swift compiler")
+def test_a_shortcut_presses_the_letter_it_names_on_every_keyboard(tmp_path):
+    part = SOURCE.read_text().partition("// keyboard layout: start")[2].partition("// keyboard layout: end")[0]
+    (tmp_path / "main.swift").write_text(LAYOUTS.replace("SOURCE", "//" + part))
+    done = subprocess.run(["swiftc", "-swift-version", "5", str(tmp_path / "main.swift"), "-o", str(tmp_path / "keys")],
+                          capture_output=True, text=True)
+    assert not done.returncode, done.stderr
+    out = subprocess.run([str(tmp_path / "keys")], capture_output=True, text=True, timeout=30)
+    assert not out.returncode, out.stderr
+    keys = {tuple(line.split()[:2]): line.split()[2:] for line in out.stdout.splitlines()}
+    assert keys["French", "a"] == ["a", "12", "plain"] and keys["French", "w"] == ["w", "6", "plain"]
+    assert keys["German", "z"] == ["z", "16", "plain"] and keys["Dvorak", "s"] == ["s", "41", "plain"]
+    assert keys["US", "a"] == ["a", "0", "plain"] == keys["DVORAK-QWERTYCMD", "a"] == keys["Russian", "a"]
+    assert keys["German", "="] == ["+", "30", "plain"] == keys["Spanish-ISO", "="]  # zoom in
+    assert keys["French", "3"][1:] == ["20", "plain"]  # digits stay: with the Shift they need there, Cmd-3 takes a picture
+    wrong = {k: v for k, v in keys.items() if not k[1].isdigit() and v[0] not in (k[1], "none") and (k[1], v[0]) != ("=", "+")}
+    assert not wrong, wrong
+    letters = {k: v for k, v in keys.items() if k[1].isalpha() and v[0] == "none"}
+    assert not letters, letters
+
+
+def test_a_shortcut_the_keyboard_does_not_have_is_no_step_done(panel):
+    with pytest.raises(Gone):
+        panel("yes").act(Path("/A/Notes.app"), strokes=[[33, 1 << 20]])
