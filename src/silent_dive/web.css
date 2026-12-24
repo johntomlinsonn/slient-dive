@@ -1,6 +1,6 @@
-:root { color-scheme: light dark; --bg: light-dark(#f4f6f5, #101514); --card: light-dark(#fff, #1a2120);
-        --ink: light-dark(#14201d, #e8efed); --soft: light-dark(#55645f, #9dada8); --line: light-dark(#d6dedb, #2e3937);
-        --go: light-dark(#0b6b57, #4fd1b3); --rec: #d42a2a; }
+:root { color-scheme: light dark; --bg: light-dark(#f2f7f6, #081214); --card: light-dark(#ffffff, #0f1d20);
+        --ink: light-dark(#0c1b1d, #eef6f5); --soft: light-dark(#4a6362, #9cb8b4); --line: light-dark(#cde0dd, #1f3538);
+        --go: light-dark(#0d9488, #2dd4bf); --rec: #f45b69; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.5 system-ui, sans-serif; }
 main { max-width: 1160px; margin: auto; padding: 24px 16px; display: grid; gap: 24px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
