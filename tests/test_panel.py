@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from silent_dive.panel import SOURCE, Gone, Moved, Panel
+from silent_dive.panel import SOURCE, Gone, Moved, Panel, compiled
 from silent_dive.watch import Hands
 
 # Stands in for the Swift program: gives this answer when asked.
@@ -272,3 +272,9 @@ def test_a_shortcut_presses_the_letter_it_names_on_every_keyboard(tmp_path):
 def test_a_shortcut_the_keyboard_does_not_have_is_no_step_done(panel):
     with pytest.raises(Gone):
         panel("yes").act(Path("/A/Notes.app"), strokes=[[33, 1 << 20]])
+
+
+@pytest.mark.skipif(not shutil.which("swiftc"), reason="needs Apple's Swift compiler")
+def test_the_panel_and_its_designs_compile_together():
+    done = compiled("-typecheck", "-target", "arm64-apple-macos15")
+    assert done.returncode == 0, done.stderr[-2000:]

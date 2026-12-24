@@ -7,6 +7,7 @@ import os
 import queue
 import shutil
 import subprocess
+import tempfile
 import threading
 import time
 from collections.abc import Callable
@@ -15,20 +16,29 @@ from pathlib import Path
 from . import VENDOR
 
 SOURCE = Path(__file__).with_name("panel.swift")
+UI = SOURCE.with_name("ui")  # the designs
 BINARY = VENDOR / "silent-dive-panel"
+
+
+def compiled(*options: str) -> subprocess.CompletedProcess:
+    with tempfile.TemporaryDirectory() as folder:
+        # Of several files, Swift runs only the one called main.swift.
+        main = shutil.copy(SOURCE, Path(folder) / "main.swift")
+        return subprocess.run(["swiftc", "-swift-version", "5", str(main), *map(str, sorted(UI.glob("*.swift"))), *options],
+                              capture_output=True, text=True)
 
 
 def build() -> Path:
     """The compiled panel; compiling takes about 15 s, the first time and after a change."""
     if bundled := os.environ.get("SILENT_DIVE_PANEL"):
         return Path(bundled)
-    if not BINARY.exists() or BINARY.stat().st_mtime < SOURCE.stat().st_mtime:
+    newest = max(s.stat().st_mtime for s in [SOURCE, *UI.glob("*.swift")])
+    if not BINARY.exists() or BINARY.stat().st_mtime < newest:
         if not shutil.which("swiftc"):
             raise RuntimeError("The panel needs Apple's Swift compiler. Install it with: xcode-select --install")
         print("Building the panel (once)...", flush=True)
         fresh = BINARY.with_suffix(".new")  # a stopped build must not leave half a program behind
-        done = subprocess.run(["swiftc", "-O", "-swift-version", "5", str(SOURCE), "-o", str(fresh)],
-                              capture_output=True, text=True)
+        done = compiled("-O", "-o", str(fresh))
         if done.returncode:
             raise RuntimeError(f"The panel did not build:\n{done.stderr[-2000:]}")
         fresh.replace(BINARY)

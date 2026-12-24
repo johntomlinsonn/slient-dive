@@ -21,458 +21,26 @@
 // {"state": "draw", "shapes", "text": app or ""} draws over the screen, over the last shot of that app or in a square in the
 // middle; "drawn" answers "yes" or "no", "wipe" clears it. "act" with "shapes" pastes them into the app as a picture.
 // {"state": "missing"} answers with a JSON list of the macOS permissions not given. It never asks for one.
-// Colours taken from Freefall's Theme.swift, so the two read as one product. The box is black like the notch itself.
+// How it looks is in ui/.
 import AppKit
 import Carbon.HIToolbox
+import Combine
 import ScreenCaptureKit
 import SwiftUI
-
-/// Places from 0 to 1000 (sketch.py).
-struct Mark: Decodable, Equatable {
-    var kind: String
-    var color: Int
-    var at: [Double]
-    var text: String
-}
-
-struct Message: Decodable, Equatable {
-    var state: String  // wait, go, lost, think, act, ask, compose, done, stop, error, hide
-    var title: String?
-    var text: String?
-    var note: String?
-    var strokes: [[Int]]?
-    var app: String?
-    var n: Int?
-    var count: Int?
-    var paste: Bool?
-    var x, y, x2, y2, dy: Int?
-    var seconds: Double?
-    var shapes: [Mark]?
-    var path: [Double]?
-}
-
-func color(_ hex: UInt32) -> Color {
-    Color(.sRGB, red: Double(hex >> 16 & 0xFF) / 255, green: Double(hex >> 8 & 0xFF) / 255, blue: Double(hex & 0xFF) / 255)
-}
-// Silent Dive design tokens: abyssal ocean slate + bioluminescent seafoam teal.
-let dive = color(0x2DD4BF), diveHi = color(0x7EEAD8), diveDeep = color(0x0D9488)
-let abyss = color(0x081214), hold = color(0xF5B731), cutaway = color(0xF45B69), landed = color(0x34D399)
-let canopy = dive
-let ink = color(0xEEF6F5), ink2 = color(0x9CB8B4)
-let bubbleBg = Color(.sRGB, red: 0.032, green: 0.071, blue: 0.080, opacity: 0.94)
-let bubbleRim = Color(.sRGB, red: 0.50, green: 0.92, blue: 0.85, opacity: 0.22)
-
-/// Native macOS 26+ Liquid Glass surface with .ultraThinMaterial and high-contrast / reduce-transparency fallbacks.
-struct DiveGlass<S: Shape>: ViewModifier {
-    let shape: S
-    var tint: Color = abyss
-    var tintOpacity: Double = 0.80
-    func body(content: Self.Content) -> some View {
-        let solid = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency
-            || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast
-        let rim = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? ink.opacity(0.42) : bubbleRim
-        let rimWidth: CGFloat = NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast ? 1.25 : 0.85
-        return Group {
-            if solid {
-                content
-                    .background(shape.fill(abyss))
-                    .overlay(shape.stroke(rim, lineWidth: rimWidth))
-                    .shadow(color: .black.opacity(0.46), radius: 18, y: 8)
-            } else if #available(macOS 26, *) {
-                content
-                    .background(shape.fill(tint.opacity(tintOpacity * 0.70)))
-                    .glassEffect(.regular.tint(tint.opacity(0.42)), in: shape)
-                    .overlay(shape.stroke(rim, lineWidth: rimWidth))
-                    .shadow(color: .black.opacity(0.38), radius: 18, y: 8)
-            } else {
-                content
-                    .background(shape.fill(.ultraThinMaterial).overlay(shape.fill(tint.opacity(tintOpacity))))
-                    .overlay(shape.stroke(rim, lineWidth: rimWidth))
-                    .shadow(color: .black.opacity(0.44), radius: 18, y: 8)
-            }
-        }
-    }
-}
-
-extension View {
-    func diveGlass<S: Shape>(_ shape: S, tint: Color = abyss, opacity: Double = 0.80) -> some View {
-        modifier(DiveGlass(shape: shape, tint: tint, tintOpacity: opacity))
-    }
-}
-
-final class Model: ObservableObject {
-    @Published var message = Message(state: "hide")
-    @Published var open = false
-    @Published var bubbleOpen = false
-    @Published var bubbleListening = false
-    @Published var bubbleStatus = ""
-    @Published var bubbleHovered = false
-    @Published var words = ""  // typed so far. Not @State: that needs all of Xcode to build
-    @Published var lips = Model.still
-    @Published var hasKeys = true  // the box gets the keys: not after a click elsewhere
-    static let still = [CGFloat](repeating: 0, count: 18)
-    var notch = CGSize(width: 190, height: 32)
-    var dismissBubble: (() -> Void)?
-    var onBubbleHover: ((Bool) -> Void)?
-
-    func answer(_ text: String) {
-        guard (open || bubbleOpen), ["ask", "compose"].contains(message.state) else { return }  // one answer a question, however fast the keys come
-        message.state = "think"
-        bubbleOpen = false
-        bubbleListening = false
-        bubbleStatus = ""
-        bubbleHovered = false
-        dismissBubble?()
-        say(text)
-    }
-}
 
 func say(_ text: String) {
     print(text)
     fflush(stdout)
 }
 
-/// Flat against the top edge with small outward corners there, like the notch, and round at the bottom.
-struct Notch: Shape {
-    var ear: CGFloat = 8, round: CGFloat = 22
-    func path(in r: CGRect) -> Path {
-        let k = min(round, r.height / 2)
-        return Path { p in
-            p.move(to: CGPoint(x: r.minX - ear, y: r.minY))
-            p.addQuadCurve(to: CGPoint(x: r.minX, y: r.minY + ear), control: CGPoint(x: r.minX, y: r.minY))
-            p.addLine(to: CGPoint(x: r.minX, y: r.maxY - k))
-            p.addQuadCurve(to: CGPoint(x: r.minX + k, y: r.maxY), control: CGPoint(x: r.minX, y: r.maxY))
-            p.addLine(to: CGPoint(x: r.maxX - k, y: r.maxY))
-            p.addQuadCurve(to: CGPoint(x: r.maxX, y: r.maxY - k), control: CGPoint(x: r.maxX, y: r.maxY))
-            p.addLine(to: CGPoint(x: r.maxX, y: r.minY + ear))
-            p.addQuadCurve(to: CGPoint(x: r.maxX + ear, y: r.minY), control: CGPoint(x: r.maxX, y: r.minY))
-            p.closeSubpath()
-        }
-    }
-}
-
-struct Key: View {
-    let text: String, what: String
-    var body: some View {
-        HStack(spacing: 5) {
-            Text(verbatim: text).font(.system(size: 11, weight: .semibold, design: .monospaced)).foregroundStyle(ink)
-                .padding(.horizontal, 6).frame(minHeight: 20)
-                .background(RoundedRectangle(cornerRadius: 6).fill(.white.opacity(0.14)))
-            Text(verbatim: what).font(.system(size: 11, weight: .medium)).foregroundStyle(ink2)
-        }
-        .fixedSize()
-    }
-}
-
-/// The mouth over the last half second or so: bioluminescent seafoam waveform bars.
-struct Lips: View {
-    let open: [CGFloat]
-    var body: some View {
-        let grad = LinearGradient(colors: [diveHi, dive, diveDeep], startPoint: .top, endPoint: .bottom)
-        HStack(spacing: 2.5) {
-            ForEach(open.indices, id: \.self) {
-                Capsule().fill(grad).frame(width: 3, height: 4 + 22 * open[$0])
-            }
-        }
-        .frame(height: 26).accessibilityHidden(true)
-    }
-}
-
-/// One line to type a request in.
-struct Compose: View {
-    @ObservedObject var model: Model
-    @FocusState private var typing: Bool
-    var body: some View {
-        TextField("What should I do?", text: $model.words)
-            .textFieldStyle(.plain).font(.system(size: 14, weight: .medium)).foregroundStyle(ink).colorScheme(.dark)
-            .focused($typing)
-            .onAppear { DispatchQueue.main.async { typing = true } }
-            .onSubmit {
-                let line = model.words.split(whereSeparator: \.isWhitespace).joined(separator: " ")
-                model.answer(line.isEmpty ? "no" : "typed " + line.prefix(500))
-            }
-            .onExitCommand { model.answer("no") }
-    }
-}
-
-struct Content: View {
-    @ObservedObject var model: Model
-    var body: some View {
-        let m = model.message
-        let longDone = ["done", "error"].contains(m.state) && (m.title?.count ?? 0) > 140
-        HStack(alignment: .center, spacing: 12) {
-            Group {
-                switch m.state {
-                case "wait", "think", "act": ProgressView().controlSize(.small).colorScheme(.dark).brightness(0.5)
-                case "done": Image(systemName: "checkmark.circle.fill").foregroundStyle(landed)
-                case "error": Image(systemName: "exclamationmark.circle.fill").foregroundStyle(cutaway)
-                case "stop": Image(systemName: "xmark.circle.fill").foregroundStyle(ink2)
-                case "lost": Image(systemName: "eye.slash.fill").foregroundStyle(cutaway)
-                case "compose": Image(systemName: "keyboard").foregroundStyle(canopy)
-                case "ask": Image(systemName: "questionmark.circle.fill").foregroundStyle(canopy)
-                default: Image(systemName: "mouth.fill").foregroundStyle(canopy)
-                }
-            }
-            .font(.system(size: 17)).frame(width: 22)
-            VStack(alignment: .leading, spacing: 3) {
-                // The words come from a lip reader and a language model: shown verbatim, never as markup.
-                Text(verbatim: m.title ?? "").font(.system(size: longDone ? 13 : (m.state == "compose" ? 13 : 14), weight: longDone ? .medium : .semibold))
-                    .foregroundStyle(ink).lineLimit(["done", "error"].contains(m.state) ? 14 : (["ask", "compose"].contains(m.state) ? 6 : 2))
-                if m.state == "compose" {
-                    if let note = m.note, !note.isEmpty {
-                        Text(verbatim: note).font(.system(size: 11)).foregroundStyle(ink2).lineLimit(2)
-                    }
-                    Compose(model: model)
-                } else if let text = m.text, !text.isEmpty {
-                    Text(verbatim: text).font(.system(size: 12)).foregroundStyle(ink2).lineLimit(2)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            switch m.state {
-            case "go": Lips(open: model.lips)
-            case "think", "act": Key(text: "right ⌥", what: "cancel")
-            case "ask":
-                Button { model.answer("yes") } label: { Key(text: model.hasKeys ? "return" : "click", what: "yes") }.buttonStyle(.plain)
-                Button { model.answer("no") } label: { Key(text: model.hasKeys ? "esc" : "click", what: "no") }.buttonStyle(.plain)
-            case "compose" where !model.hasKeys: Key(text: "click", what: "to type")
-            case "compose":
-                Key(text: "return", what: "go")
-                Key(text: "esc", what: "close")
-            default: EmptyView()
-            }
-        }
-        .padding(.horizontal, 18).padding(.top, model.notch.height + 8).padding(.bottom, 14).frame(width: longDone ? 520 : 440)
-    }
-}
-
-struct Root: View {
-    @ObservedObject var model: Model
-    var body: some View {
-        VStack(spacing: 0) {
-            ZStack(alignment: .top) {
-                if model.open { Content(model: model).transition(.opacity) }
-            }
-            .frame(minWidth: model.notch.width, minHeight: model.notch.height)
-            .background(Notch().fill(.black).shadow(color: .black.opacity(model.open ? 0.35 : 0), radius: 10, y: 4))
-            .fixedSize()
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-}
-
-final class Host: NSHostingView<Root> {
+final class OverlayHost: NSHostingView<OverlayStageRoot> {
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-    override var safeAreaInsets: NSEdgeInsets { .init() }  // drawn under the notch on purpose
+    override var safeAreaInsets: NSEdgeInsets { .init() }
 }
 
-/// Takes the keyboard while it asks, without becoming the active app, so the user's app stays in front.
-final class Panel: NSPanel {
-    let model: Model
-    init(_ model: Model) {
-        self.model = model
-        super.init(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-        level = .screenSaver
-        isOpaque = false
-        backgroundColor = .clear
-        hasShadow = false
-        hidesOnDeactivate = false
-        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        contentView = Host(rootView: Root(model: model))
-    }
-    override var canBecomeKey: Bool { ["ask", "compose"].contains(model.message.state) }
-    override func becomeKey() { super.becomeKey(); model.hasKeys = true }
-    override func resignKey() { super.resignKey(); model.hasKeys = false }
-    override func constrainFrameRect(_ rect: NSRect, to screen: NSScreen?) -> NSRect { rect }  // over the menu bar
-
-    override func keyDown(with event: NSEvent) {
-        guard model.message.state == "ask", !event.isARepeat, event.modifierFlags.intersection([.command, .control]).isEmpty else { return }
-        switch event.keyCode {
-        case 36, 76: model.answer("yes")
-        case 53: model.answer("no")
-        default: break
-        }
-    }
-}
-
-/// Floating on-screen thought bubble for answers, notices, and questions; dismissed once answered or no longer needed.
-struct BubbleCard: View {
-    @ObservedObject var model: Model
-    var body: some View {
-        let m = model.message
-        let title = m.title ?? ""
-        let asking = ["ask", "compose"].contains(m.state)
-        let accent: Color = switch m.state {
-        case "done": landed
-        case "error": cutaway
-        case "ask": hold
-        default: dive
-        }
-        let label: String = switch m.state {
-        case "ask": "Confirm action"
-        case "compose": "Silent Dive asks"
-        case "error": "Notice"
-        default: "Silent Dive"
-        }
-        VStack(spacing: 5) {
-            Circle().fill(bubbleBg).overlay(Circle().stroke(accent.opacity(0.45), lineWidth: 1))
-                .frame(width: 7, height: 7).offset(x: -16)
-                .shadow(color: accent.opacity(0.28), radius: 4, y: 2)
-            Circle().fill(bubbleBg).overlay(Circle().stroke(accent.opacity(0.35), lineWidth: 1))
-                .frame(width: 12, height: 12).offset(x: -6)
-                .shadow(color: accent.opacity(0.25), radius: 5, y: 2)
-            VStack(alignment: .leading, spacing: 10) {
-                HStack(spacing: 8) {
-                    Group {
-                        switch m.state {
-                        case "done": Image(systemName: "checkmark.circle.fill").foregroundStyle(landed)
-                        case "error": Image(systemName: "exclamationmark.circle.fill").foregroundStyle(cutaway)
-                        case "ask": Image(systemName: "exclamationmark.shield.fill").foregroundStyle(hold)
-                        default: Image(systemName: "bubble.left.and.text.bubble.right.fill").foregroundStyle(dive)
-                        }
-                    }
-                    .font(.system(size: 14))
-                    Text(verbatim: label).font(.system(size: 12, weight: .semibold)).foregroundStyle(ink2)
-                    Spacer()
-                    if !asking {
-                        Button { model.dismissBubble?() } label: {
-                            Image(systemName: "xmark").font(.system(size: 10, weight: .bold)).foregroundStyle(ink2)
-                                .frame(width: 22, height: 22)
-                                .background(Circle().fill(.white.opacity(0.10)))
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityLabel("Dismiss")
-                    }
-                }
-                if title.count > 420 {
-                    ScrollView {
-                        Text(verbatim: title).font(.system(size: 14, weight: .medium)).foregroundStyle(ink)
-                            .fixedSize(horizontal: false, vertical: true)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                    }
-                    .frame(maxHeight: 260)
-                } else {
-                    Text(verbatim: title).font(.system(size: title.count > 220 ? 14 : 15, weight: .medium)).foregroundStyle(ink)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if m.state == "compose" {
-                    if let note = m.note, !note.isEmpty {
-                        Text(verbatim: note).font(.system(size: 11)).foregroundStyle(ink2).lineLimit(2)
-                    }
-                    if model.bubbleListening {
-                        HStack(spacing: 10) {
-                            Image(systemName: "mouth.fill").foregroundStyle(diveHi).font(.system(size: 14))
-                            Text(verbatim: model.bubbleStatus.isEmpty ? "Listening… let go when done" : model.bubbleStatus)
-                                .font(.system(size: 12, weight: .medium)).foregroundStyle(ink)
-                            Spacer()
-                            Lips(open: model.lips)
-                        }
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(dive.opacity(0.14))
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(dive.opacity(0.50), lineWidth: 1)))
-                    } else {
-                        if !model.bubbleStatus.isEmpty {
-                            HStack(spacing: 8) {
-                                if model.bubbleStatus.hasPrefix("Reading") {
-                                    ProgressView().controlSize(.small).colorScheme(.dark).brightness(0.5)
-                                }
-                                Text(verbatim: model.bubbleStatus).font(.system(size: 12, weight: .medium)).foregroundStyle(diveHi)
-                            }
-                        }
-                        HStack(spacing: 10) {
-                            Compose(model: model)
-                            if model.hasKeys {
-                                Key(text: "return", what: "reply")
-                                Key(text: "esc", what: "cancel")
-                            } else {
-                                Key(text: "click", what: "to type")
-                            }
-                        }
-                        .padding(.horizontal, 12).padding(.vertical, 9)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(.white.opacity(0.07))
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(dive.opacity(0.24), lineWidth: 1)))
-                        HStack(spacing: 6) {
-                            Key(text: "hold right ⌥", what: "mouth your reply, or type above")
-                            Spacer()
-                        }
-                    }
-                } else if let text = m.text, !text.isEmpty {
-                    Text(verbatim: text).font(.system(size: 12)).foregroundStyle(ink2).lineLimit(3)
-                }
-                if m.state == "ask" {
-                    if model.bubbleListening {
-                        HStack(spacing: 10) {
-                            Image(systemName: "mouth.fill").foregroundStyle(diveHi).font(.system(size: 14))
-                            Text(verbatim: model.bubbleStatus.isEmpty ? "Listening… mouth yes or no" : model.bubbleStatus)
-                                .font(.system(size: 12, weight: .medium)).foregroundStyle(ink)
-                            Spacer()
-                            Lips(open: model.lips)
-                        }
-                        .padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(RoundedRectangle(cornerRadius: 12, style: .continuous).fill(dive.opacity(0.14))
-                            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).stroke(dive.opacity(0.50), lineWidth: 1)))
-                    } else {
-                        if !model.bubbleStatus.isEmpty {
-                            HStack(spacing: 8) {
-                                if model.bubbleStatus.hasPrefix("Reading") {
-                                    ProgressView().controlSize(.small).colorScheme(.dark).brightness(0.5)
-                                }
-                                Text(verbatim: model.bubbleStatus).font(.system(size: 12, weight: .medium)).foregroundStyle(diveHi)
-                            }
-                        }
-                        HStack(spacing: 10) {
-                            Key(text: "hold right ⌥", what: "mouth yes/no")
-                            Spacer()
-                            Button { model.answer("no") } label: {
-                                Key(text: model.hasKeys ? "esc" : "click", what: "cancel")
-                                    .padding(.horizontal, 10).padding(.vertical, 6)
-                                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(.white.opacity(0.08)))
-                            }
-                            .buttonStyle(.plain)
-                            Button { model.answer("yes") } label: {
-                                Key(text: model.hasKeys ? "return" : "click", what: "confirm")
-                                    .padding(.horizontal, 10).padding(.vertical, 6)
-                                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(dive.opacity(0.24))
-                                        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).stroke(dive.opacity(0.58), lineWidth: 1)))
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal, 20).padding(.vertical, 16)
-            .frame(width: 484)
-            .diveGlass(RoundedRectangle(cornerRadius: 24, style: .continuous))
-            .onHover { hovering in
-                model.bubbleHovered = hovering
-                model.onBubbleHover?(hovering)
-            }
-        }
-        .padding(.horizontal, 20).padding(.top, 4).padding(.bottom, 22)
-    }
-}
-
-struct BubbleRoot: View {
-    @ObservedObject var model: Model
-    var body: some View {
-        VStack(spacing: 0) {
-            if model.bubbleOpen {
-                BubbleCard(model: model)
-                    .transition(.asymmetric(insertion: .scale(scale: 0.94, anchor: .top).combined(with: .opacity),
-                                            removal: .opacity))
-            }
-            Spacer(minLength: 0)
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-    }
-}
-
-final class BubbleHost: NSHostingView<BubbleRoot> {
-    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-}
-
-final class BubblePanel: NSPanel {
+/// Unified non-activating overlay panel: displays every Silent Dive state in one spatially continuous HUD
+/// and takes keyboard focus only for safety confirmations (`ask`) and typing (`compose`) without activating over the user's app.
+final class OverlayPanel: NSPanel {
     let model: Model
     init(_ model: Model) {
         self.model = model
@@ -484,14 +52,15 @@ final class BubblePanel: NSPanel {
         hidesOnDeactivate = false
         sharingType = .none  // never captured in Silent Dive's own window screenshots
         collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        contentView = BubbleHost(rootView: BubbleRoot(model: model))
+        contentView = OverlayHost(rootView: OverlayStageRoot(model: model))
     }
-    override var canBecomeKey: Bool { model.bubbleOpen && ["ask", "compose"].contains(model.message.state) }
+    override var canBecomeKey: Bool { model.open && ["ask", "compose"].contains(model.message.state) }
     override func becomeKey() { super.becomeKey(); model.hasKeys = true }
     override func resignKey() { super.resignKey(); model.hasKeys = false }
+    override func constrainFrameRect(_ rect: NSRect, to screen: NSScreen?) -> NSRect { rect }
 
     override func keyDown(with event: NSEvent) {
-        guard model.bubbleOpen, model.message.state == "ask", !event.isARepeat,
+        guard model.open, model.message.state == "ask", !event.isARepeat,
               event.modifierFlags.intersection([.command, .control]).isEmpty else { return }
         switch event.keyCode {
         case 36, 76: model.answer("yes")
@@ -1364,36 +933,12 @@ func point(_ message: Message, in path: String) -> String {
     return "ok"
 }
 
-/// A bioluminescent highlight ring around a target control, with a Liquid Glass callout pill. Clicks and pictures pass through.
-struct Circled: View {
-    let text: String, size: CGSize, below: Bool
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: min(16, size.height / 2), style: .continuous)
-        VStack(spacing: 8) {
-            if !below { note }
-            shape.fill(dive.opacity(0.11))
-                .overlay(shape.strokeBorder(LinearGradient(colors: [diveHi, dive], startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 2.8))
-                .shadow(color: dive.opacity(0.50), radius: 8)
-                .frame(width: size.width, height: size.height)
-            if below { note }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: below ? .top : .bottom)
-    }
-    @ViewBuilder var note: some View {
-        if !text.isEmpty {
-            Text(verbatim: text).font(.system(size: 13, weight: .semibold)).foregroundStyle(ink).lineLimit(3)
-                .padding(.horizontal, 12).padding(.vertical, 6)
-                .diveGlass(Capsule(), opacity: 0.86)
-        }
-    }
-}
-
 var circle: NSPanel?, circles = 0
 
 /// place: from the top left of the main screen, as Accessibility has it.
 func ring(_ place: CGRect, _ text: String, _ seconds: Double) {
     circles += 1
-    let this = circles, r = place.insetBy(dx: -8, dy: -8), note: CGFloat = 90, wide = max(r.width, 320)
+    let this = circles, r = place.insetBy(dx: -8, dy: -8), note: CGFloat = 90, wide = max(r.width + 24, 340)
     let height = CGDisplayBounds(CGMainDisplayID()).height, below = r.maxY + note < height
     let frame = CGRect(x: r.midX - wide / 2, y: height - (below ? r.maxY + note : r.maxY), width: wide, height: r.height + note)
     let p = circle ?? NSPanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
@@ -1405,7 +950,7 @@ func ring(_ place: CGRect, _ text: String, _ seconds: Double) {
     p.ignoresMouseEvents = true
     p.sharingType = .none
     p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-    p.contentView = NSHostingView(rootView: Circled(text: text, size: r.size, below: below))
+    p.contentView = NSHostingView(rootView: RingView(text: text, size: r.size, below: below))
     p.setFrame(frame, display: true)
     p.orderFrontRegardless()
     circle = p
@@ -1521,246 +1066,6 @@ func layer(_ frame: CGRect, clicks: Bool) -> NSPanel {
     return p
 }
 
-// Skydive-inspired Silent Dive companion overlay: gliding Diver Drop cursor with Bezier arc flight,
-// bioluminescent comet trail, expanding click ripples, floating live action pill, and subtle screen-edge aura.
-
-/// Teardrop companion pointer (28 x 28, hotspot tip at 3,3).
-struct DiveDropShape: Shape {
-    func path(in rect: CGRect) -> Path {
-        let k = rect.width / 28
-        func p(_ x: CGFloat, _ y: CGFloat) -> CGPoint { CGPoint(x: rect.minX + x * k, y: rect.minY + y * k) }
-        var path = Path()
-        path.move(to: p(3, 3))
-        path.addLine(to: p(18.43, 7.34))
-        let c = p(16, 16)
-        let a0 = atan2(7.34 - 16, 18.43 - 16)
-        let a1 = atan2(18.43 - 16, 7.34 - 16)
-        path.addArc(center: c, radius: 9 * k, startAngle: .radians(a0), endAngle: .radians(a1), clockwise: false)
-        path.closeSubpath()
-        return path
-    }
-}
-
-/// Quadratic Bezier flight arcing smoothly upward toward each click/drag target (Quartz top-left coordinates).
-struct DiveFlight {
-    let start: CGPoint, control: CGPoint, end: CGPoint, duration: Double, startTime: Double
-
-    static func plan(from s: CGPoint, to t: CGPoint, at time: Double, duration given: Double? = nil) -> DiveFlight {
-        let dx = t.x - s.x, dy = t.y - s.y, d = max(0.001, hypot(dx, dy))
-        let mid = CGPoint(x: (s.x + t.x) / 2, y: (s.y + t.y) / 2)
-        var n = CGPoint(x: -dy / d, y: dx / d)
-        if n.y > 0 || (n.y == 0 && n.x > 0) { n = CGPoint(x: -n.x, y: -n.y) }
-        let lift = min(d * 0.20, 96)
-        let c = CGPoint(x: mid.x + n.x * lift, y: mid.y + n.y * lift)
-        let dur = given ?? min(max(Double(d) / 1400, 0.16), 0.34)
-        return DiveFlight(start: s, control: c, end: t, duration: dur, startTime: time)
-    }
-
-    static func ease(_ u: Double) -> Double { u < 0.5 ? 4 * u * u * u : 1 - pow(-2 * u + 2, 3) / 2 }
-    func progress(at t: Double) -> Double { duration <= 0 ? 1 : min(max((t - startTime) / duration, 0), 1) }
-    func finished(at t: Double) -> Bool { t >= startTime + duration }
-
-    func point(_ e: Double) -> CGPoint {
-        let a = (1 - e) * (1 - e), b = 2 * (1 - e) * e, c = e * e
-        return CGPoint(x: a * start.x + b * control.x + c * end.x, y: a * start.y + b * control.y + c * end.y)
-    }
-
-    func pose(at t: Double) -> (point: CGPoint, tilt: Double, scale: Double) {
-        let u = progress(at: t), e = Self.ease(u)
-        let tx = 2 * (1 - e) * (control.x - start.x) + 2 * e * (end.x - control.x)
-        let ty = 2 * (1 - e) * (control.y - start.y) + 2 * e * (end.y - control.y)
-        var angle = atan2(ty, tx) * 180 / .pi + 135
-        while angle > 180 { angle -= 360 }
-        while angle < -180 { angle += 360 }
-        let w = sin(.pi * u)
-        return (point(e), max(-38, min(38, angle * w)), 1 + 0.12 * w)
-    }
-
-    func trail(at t: Double) -> [(CGPoint, CGFloat, Double)] {
-        guard !finished(at: t) else { return [] }
-        var out: [(CGPoint, CGFloat, Double)] = []
-        let n = 12
-        for i in 1...n {
-            let sampleT = t - Double(i) * 0.016
-            guard sampleT > startTime else { break }
-            let k = Double(i - 1) / Double(n - 1)
-            out.append((point(Self.ease(progress(at: sampleT))), CGFloat(7.5 - 6.0 * k), 0.50 * (1 - k)))
-        }
-        return out
-    }
-}
-
-final class CompanionModel: ObservableObject {
-    @Published var dropVisible = false
-    @Published var tip = CGPoint.zero
-    @Published var tilt: Double = 0
-    @Published var scale: CGFloat = 1
-    @Published var breath: Double = 0
-    @Published var trail: [(CGPoint, CGFloat, Double)] = []
-    @Published var ripple: (point: CGPoint, time: Double)?
-    @Published var pillText = ""
-    @Published var auraState = "hide"  // go, think, act, ask, hide
-    @Published var time: Double = 0
-
-    var flight: DiveFlight?
-    var hideAt: Double = 0
-    private var timer: Timer?
-    private weak var hostPanel: NSPanel?
-
-    func attach(_ panel: NSPanel) { hostPanel = panel }
-
-    func setAura(_ state: String, detail: String = "") {
-        let active = ["go", "think", "act", "ask"].contains(state)
-        auraState = active ? state : "hide"
-        if !detail.isEmpty && ["think", "act"].contains(state) {
-            pillText = String(detail.prefix(34))
-        } else if !active {
-            pillText = ""
-            if dropVisible { hideAt = min(hideAt, CACurrentMediaTime() + 0.6) }
-        }
-        if active { ensureRunning() } else { tick() }
-    }
-
-    func fly(from start: CGPoint, to end: CGPoint, duration: Double?, click: Bool) {
-        let t = CACurrentMediaTime()
-        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        let origin = dropVisible ? tip : start
-        if reduce || hypot(end.x - origin.x, end.y - origin.y) < 3 {
-            flight = nil
-            tip = end
-            tilt = 0
-            scale = 1
-            trail = []
-        } else {
-            flight = DiveFlight.plan(from: origin, to: end, at: t, duration: duration)
-            tip = origin
-        }
-        if click { ripple = (end, t) }
-        dropVisible = true
-        hideAt = t + 2.8
-        ensureRunning()
-    }
-
-    private func ensureRunning() {
-        let bounds = CGDisplayBounds(CGMainDisplayID())
-        if let p = hostPanel {
-            if p.frame != bounds { p.setFrame(bounds, display: false) }
-            if !p.isVisible { p.orderFrontRegardless() }
-        }
-        if timer == nil {
-            let t = Timer(timeInterval: 1.0 / 60.0, repeats: true) { [weak self] _ in self?.tick() }
-            RunLoop.main.add(t, forMode: .common)
-            timer = t
-        }
-        tick()
-    }
-
-    func tick() {
-        let t = CACurrentMediaTime()
-        time = t
-        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        if let f = flight {
-            let pose = f.pose(at: t)
-            tip = pose.point
-            tilt = pose.tilt
-            scale = CGFloat(pose.scale)
-            trail = reduce ? [] : f.trail(at: t)
-            if f.finished(at: t) {
-                flight = nil
-                tip = f.end
-                tilt = 0
-                scale = 1
-                trail = []
-            }
-        } else {
-            breath = reduce ? 0 : 0.5 - 0.5 * cos(2 * .pi * t / 3.4)
-        }
-        if let r = ripple, t - r.time > 0.58 { ripple = nil }
-        if dropVisible && t >= hideAt && flight == nil {
-            dropVisible = false
-            trail = []
-        }
-        if !dropVisible && ripple == nil && auraState == "hide" {
-            timer?.invalidate()
-            timer = nil
-            hostPanel?.orderOut(nil)
-        }
-    }
-}
-
-struct CompanionView: View {
-    @ObservedObject var c: CompanionModel
-    let size: CGSize
-
-    var auraColor: Color { c.auraState == "ask" ? hold : dive }
-
-    var body: some View {
-        let reduce = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-        ZStack(alignment: .topLeading) {
-            Color.clear
-            if c.auraState != "hide" {
-                let pulse = reduce ? 0.55 : (0.45 + 0.30 * (0.5 + 0.5 * sin(2 * .pi * c.time / 2.6)))
-                let rect = RoundedRectangle(cornerRadius: 12, style: .continuous)
-                rect.stroke(auraColor.opacity(pulse * 0.72), lineWidth: reduce ? 2 : 3.5)
-                    .shadow(color: auraColor.opacity(pulse * 0.65), radius: reduce ? 0 : 10)
-                    .padding(1)
-                    .allowsHitTesting(false)
-            }
-            if !c.trail.isEmpty && !reduce {
-                Canvas { ctx, _ in
-                    for (pt, diameter, alpha) in c.trail {
-                        let r = CGRect(x: pt.x - diameter / 2, y: pt.y - diameter / 2, width: diameter, height: diameter)
-                        ctx.fill(Path(ellipseIn: r), with: .color(diveHi.opacity(alpha)))
-                    }
-                }
-                .allowsHitTesting(false)
-            }
-            if let r = c.ripple {
-                let k = max(0, min(1, (c.time - r.time) / 0.55))
-                Circle().stroke(diveHi, lineWidth: 2.2)
-                    .frame(width: 28, height: 28)
-                    .scaleEffect(0.35 + 1.45 * k)
-                    .opacity(max(0, 0.80 * (1 - k)))
-                    .position(r.point)
-                    .allowsHitTesting(false)
-            }
-            if c.dropVisible {
-                let cx = c.tip.x + 13, cy = c.tip.y + 13
-                ZStack {
-                    DiveDropShape().fill(LinearGradient(colors: [diveHi, dive, diveDeep], startPoint: .topLeading, endPoint: .bottomTrailing))
-                    Ellipse().fill(.white.opacity(0.38)).frame(width: 9, height: 6)
-                        .rotationEffect(.degrees(-45)).position(x: 12.5, y: 12.5)
-                    DiveDropShape().stroke(.white.opacity(0.95), lineWidth: 1.6)
-                }
-                .frame(width: 28, height: 28)
-                .compositingGroup()
-                .shadow(color: dive.opacity(0.58), radius: 10, y: 5)
-                .scaleEffect(c.scale * (1 + 0.03 * c.breath), anchor: UnitPoint(x: 16 / 28, y: 16 / 28))
-                .rotationEffect(.degrees(c.tilt), anchor: UnitPoint(x: 16 / 28, y: 16 / 28))
-                .offset(y: -1.4 * c.breath)
-                .position(x: c.tip.x + 11, y: c.tip.y + 11)
-                .allowsHitTesting(false)
-                if !c.pillText.isEmpty {
-                    let pillX = min(max(96, cx), size.width - 96)
-                    let pillY = min(size.height - 26, cy + 32)
-                    HStack(spacing: 7) {
-                        Circle().fill(diveHi).frame(width: 6, height: 6)
-                            .opacity(reduce ? 1 : (0.55 + 0.45 * cos(2 * .pi * c.time / 1.2)))
-                        Text(verbatim: c.pillText).font(.system(size: 11.5, weight: .semibold)).foregroundStyle(ink).lineLimit(1)
-                    }
-                    .padding(.horizontal, 11).frame(height: 25)
-                    .diveGlass(Capsule(), opacity: 0.84)
-                    .fixedSize()
-                    .position(x: pillX, y: pillY)
-                    .allowsHitTesting(false)
-                }
-            }
-        }
-        .frame(width: size.width, height: size.height)
-        .accessibilityHidden(true)
-    }
-}
-
 func makeCompanion(_ c: CompanionModel) -> NSPanel {
     let bounds = CGDisplayBounds(CGMainDisplayID())
     let p = layer(bounds, clicks: false)
@@ -1769,7 +1074,7 @@ func makeCompanion(_ c: CompanionModel) -> NSPanel {
     return p
 }
 
-/// Sends the Silent Dive Diver Drop arcing to a point (Quartz top-left coordinates), with an optional click ripple.
+/// Sends the active design's precision pointer arcing to a point (Quartz top-left coordinates), with an optional click ripple.
 func aim(at point: CGPoint, in given: Double? = nil, click: Bool = false) {
     let from = pointer() ?? point
     DispatchQueue.main.async {
@@ -1905,72 +1210,54 @@ func operate(_ message: Message, in path: String) -> String {
 AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 0.2)  // for every element
 let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
-let model = Model(), panel = Panel(model), bubble = BubblePanel(model)
+let model = Model(), panel = OverlayPanel(model)
 let companionModel = CompanionModel(), companion = makeCompanion(companionModel)
-var shown = 0, pendingBubbleHide = false
+var shown = 0, pendingHide = false
 
 func primaryScreen() -> NSScreen {
     NSScreen.screens.first { $0.safeAreaInsets.top > 0 } ?? NSScreen.main ?? NSScreen.screens[0]
 }
 
-/// The screen with a notch; without one (lid closed, older Mac) the box drops from the top of the main screen.
-func place() {
+/// Measures and positions the unified overlay tightly around its visible content so clicks below always pass through.
+func placeOverlay() {
     let screen = primaryScreen(), f = screen.frame
     if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
         model.notch = CGSize(width: f.width - left.width - right.width, height: screen.safeAreaInsets.top)
     } else {
         model.notch = CGSize(width: 190, height: 6)
     }
-    let size = CGSize(width: 520, height: 300)  // room for the box, its shadow and its bounce
-    panel.setFrame(CGRect(x: f.midX - size.width / 2, y: f.maxY - size.height, width: size.width, height: size.height),
-                   display: true)
+    let fit = NSHostingView(rootView: OverlayView(model: model)).fittingSize
+    let width = max(420, ceil(fit.width) + 8)
+    let height = min(540, max(80, ceil(fit.height) + 8))
+    let top = f.maxY - max(model.notch.height, 28) - 2
+    panel.setFrame(CGRect(x: f.midX - width / 2, y: top - height, width: width, height: height), display: true)
 }
 
-func useBubble(_ message: Message) -> Bool {
-    switch message.state {
-    case "ask", "error": return true
-    case "compose":
-        let title = (message.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return !(message.note ?? "").isEmpty || title.hasSuffix("?")
-    case "done":
-        let title = (message.title ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
-        return !title.isEmpty && !title.hasPrefix("Ready")
-    default: return false
-    }
-}
-
-func placeBubble() {
-    let screen = primaryScreen(), f = screen.frame
-    if let left = screen.auxiliaryTopLeftArea, let right = screen.auxiliaryTopRightArea {
-        model.notch = CGSize(width: f.width - left.width - right.width, height: screen.safeAreaInsets.top)
-    } else {
-        model.notch = CGSize(width: 190, height: 6)
-    }
-    let fit = NSHostingView(rootView: BubbleCard(model: model)).fittingSize
-    let width = max(520, ceil(fit.width)), height = min(460, max(120, ceil(fit.height)))
-    let top = f.maxY - max(model.notch.height, 26) - 6
-    bubble.setFrame(CGRect(x: f.midX - width / 2, y: top - height, width: width, height: height), display: true)
-}
-
-func hideBubble(animated: Bool = true) {
+func hideOverlay(animated: Bool = true) {
     shown += 1
     let this = shown
-    let still = !animated || NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    let wasKey = bubble.isKeyWindow
-    withAnimation(still ? nil : .easeIn(duration: 0.16)) { model.bubbleOpen = false }
+    let still = !animated || AccessibilityDisplay.reduceMotion
+    let wasKey = panel.isKeyWindow
+    withAnimation(still ? nil : .easeOut(duration: 0.16)) { model.open = false }
     if wasKey || still {
-        bubble.orderOut(nil)
+        panel.orderOut(nil)
     } else {
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { if shown == this && !model.bubbleOpen { bubble.orderOut(nil) } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.20) {
+            if shown == this && !model.open { panel.orderOut(nil) }
+        }
     }
 }
 
-model.dismissBubble = { pendingBubbleHide = false; hideBubble() }
-model.onBubbleHover = { hovering in
-    if !hovering && pendingBubbleHide && model.bubbleOpen {
+// The text field grows with what is typed. $words tells before it is set, so only the next turn can measure it.
+let growing = model.$words.removeDuplicates().receive(on: DispatchQueue.main).sink { _ in
+    if model.open, model.message.state == "compose" { placeOverlay() }
+}
+model.dismiss = { pendingHide = false; hideOverlay() }
+model.onHoverChange = { hovering in
+    if !hovering && pendingHide && model.open {
         let this = shown
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2.2) {
-            if shown == this && !model.bubbleHovered { show(Message(state: "hide")) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2.0) {
+            if shown == this && !model.hovered { show(Message(state: "hide")) }
         }
     }
 }
@@ -1981,24 +1268,24 @@ func show(_ message: Message) {
     if message.state == "missing" { return say(missing()) }
     if message.state == "lips" {
         model.lips = Array(model.lips.dropFirst()) + [CGFloat(min(100, max(0, message.n ?? 0))) / 100]
-        if model.bubbleOpen && ["ask", "compose"].contains(model.message.state) && !model.bubbleListening {
-            model.bubbleListening = true
-            placeBubble()
+        if model.open && model.isInteractivePrompt && !model.listeningInPrompt {
+            model.listeningInPrompt = true
+            placeOverlay()
         }
         return
     }
     if message.state == "bubble_status" {
         let status = message.title ?? ""
-        model.bubbleStatus = status
+        model.promptStatus = status
         if status.hasPrefix("Listening") {
-            if !model.bubbleListening {
+            if !model.listeningInPrompt {
                 model.lips = Model.still
-                model.bubbleListening = true
+                model.listeningInPrompt = true
             }
         } else {
-            model.bubbleListening = false
+            model.listeningInPrompt = false
         }
-        if model.bubbleOpen { placeBubble() }
+        if model.open { placeOverlay() }
         return
     }
     if message.state == "drawn" { return say(sheet == nil ? "no" : "yes") }
@@ -2036,96 +1323,56 @@ func show(_ message: Message) {
     }
     shown += 1
     let this = shown, asking = ["ask", "compose"].contains(message.state)
-    let wasAsking = panel.isKeyWindow || bubble.isKeyWindow
-    let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
-    pendingBubbleHide = false
+    let wasAsking = panel.isKeyWindow
+    let still = AccessibilityDisplay.reduceMotion
+    pendingHide = false
     let stepDetail = !(message.text ?? "").isEmpty ? (message.text ?? "") : (message.title ?? "")
     companionModel.setAura(message.state, detail: stepDetail)
     if message.state == "hide" {
-        withAnimation(still ? nil : .easeIn(duration: 0.18)) {
-            model.open = false
-            model.bubbleOpen = false
-        }
-        if wasAsking {
+        withAnimation(still ? nil : .easeOut(duration: 0.16)) { model.open = false }
+        if wasAsking || still {
             panel.orderOut(nil)
-            bubble.orderOut(nil)
-        }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-            if shown == this {
-                panel.orderOut(nil)
-                bubble.orderOut(nil)
+        } else {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) {
+                if shown == this && !model.open { panel.orderOut(nil) }
             }
         }
         return
     }
     let all = [message.title ?? "", message.text ?? ""].filter { !$0.isEmpty }.joined(separator: ". ")
-    if useBubble(message) {
-        if model.open || panel.isVisible {
-            model.open = false
-            panel.orderOut(nil)
-        }
-        if wasAsking && !asking { bubble.orderOut(nil) }
-        if message.state == "compose" { model.words = message.text ?? "" }
-        if message != model.message || !model.bubbleOpen {
-            let urgent: NSAccessibilityPriorityLevel = asking || message.state == "error" ? .high : .medium
-            NSAccessibility.post(element: bubble, notification: .announcementRequested,
-                                 userInfo: [.announcement: all, .priority: urgent.rawValue])
-        }
-        model.message = message
-        model.bubbleListening = false
-        model.bubbleStatus = ""
-        model.bubbleHovered = false
-        placeBubble()
-        bubble.ignoresMouseEvents = false
-        withAnimation(still ? nil : .spring(response: 0.30, dampingFraction: 0.82)) {
-            model.bubbleOpen = true
-        }
-        if asking {
-            bubble.makeKeyAndOrderFront(nil)
-        } else {
-            bubble.orderFrontRegardless()
-        }
-        if ["done", "error"].contains(message.state) {
-            let reading = min(18, Double(all.count) / 14)
-            DispatchQueue.main.asyncAfter(deadline: .now() + max(message.state == "error" ? 6 : 5, reading)) {
-                if shown == this {
-                    if model.bubbleHovered {
-                        pendingBubbleHide = true
-                    } else {
-                        show(Message(state: "hide"))
-                    }
-                }
-            }
-        }
-        return
-    }
-    if model.bubbleOpen || bubble.isVisible {
-        model.bubbleOpen = false
-        bubble.orderOut(nil)
-    }
-    if !model.open { place() }
-    panel.ignoresMouseEvents = !asking
     if wasAsking && !asking { panel.orderOut(nil) }
     if message.state == "compose" { model.words = message.text ?? "" }
     if message.state == "go" { model.lips = Model.still }
-    if message != model.message || !model.open {  // the box never takes the focus just to be read out
+    if message != model.message || !model.open {  // never steals focus solely to announce
         let urgent: NSAccessibilityPriorityLevel = asking || message.state == "error" ? .high : .medium
         NSAccessibility.post(element: panel, notification: .announcementRequested,
                              userInfo: [.announcement: all, .priority: urgent.rawValue])
     }
-    withAnimation(still ? nil : .spring(response: 0.32, dampingFraction: 0.8)) {
+    model.listeningInPrompt = false
+    model.promptStatus = ""
+    model.hovered = false
+    withAnimation(still ? nil : .spring(response: 0.26, dampingFraction: 0.86)) {
         model.message = message
         model.open = true
     }
-    if asking {  // it takes clicks now, also where it is see-through: so no lower than the box
-        let height = NSHostingView(rootView: Content(model: model)).fittingSize.height + 12, top = panel.frame.maxY
-        panel.setFrame(CGRect(x: panel.frame.minX, y: top - height, width: panel.frame.width, height: height), display: true)
+    placeOverlay()
+    panel.ignoresMouseEvents = !(asking || model.isRichCard)
+    if asking {
         panel.makeKeyAndOrderFront(nil)
-    } else { panel.orderFrontRegardless() }
+    } else {
+        panel.orderFrontRegardless()
+    }
     if ["done", "stop", "error"].contains(message.state) {
-        let reading = min(12, Double(all.count) / 14)  // an answer has to be read
-        DispatchQueue.main.asyncAfter(deadline: .now() + max(message.state == "error" ? 4 : 3, reading)) {
-            if shown == this { show(Message(state: "hide")) }
+        let reading = min(18, Double(all.count) / 14)
+        let base: Double = message.state == "error" ? 6 : (model.isRichCard ? 5 : 3.2)
+        DispatchQueue.main.asyncAfter(deadline: .now() + max(base, reading)) {
+            if shown == this {
+                if model.hovered && model.isRichCard {
+                    pendingHide = true
+                } else {
+                    show(Message(state: "hide"))
+                }
+            }
         }
     }
 }

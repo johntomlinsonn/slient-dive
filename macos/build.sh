@@ -30,7 +30,8 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>NSAppleEventsUsageDescription</key><string>Carry out your commands in other Mac apps.</string>
 </dict></plist>
 PLIST
-swiftc -target arm64-apple-macos15 -O -swift-version 5 src/silent_dive/panel.swift -o "$bin/panel"
+cp src/silent_dive/panel.swift "$out/main.swift"  # of several files, Swift runs only the one with this name
+swiftc -target arm64-apple-macos15 -O -swift-version 5 "$out/main.swift" src/silent_dive/ui/*.swift -o "$bin/panel"
 swiftc -target arm64-apple-macos15 -O -swift-version 5 macos/main.swift -o "$bin/SilentDive"
 codesign --force --sign - "$bin/panel"
 codesign --force --sign - "$bin/uv"
