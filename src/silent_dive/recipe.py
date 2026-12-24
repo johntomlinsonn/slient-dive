@@ -19,7 +19,7 @@ from math import ceil
 from pathlib import Path
 from threading import Thread
 from time import strftime
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from .task_graph import BUILD, TaskGraph, needs_graph
 from .actions import EXTRA_SITES, SETTINGS, SITES, installed, needs_yes, open_it, strokes
@@ -81,6 +81,49 @@ RETURN_ACTS = {"messages", "mail", "whatsapp", "slack", "discord", "telegram", "
                "terminal", "iterm", "ghostty", "warp", "visual studio code", "cursor", "windsurf", "zed", "zoom.us", "claude", "chatgpt",
                "messenger"}
 NEVER_WAIVED = ("Open ", "Give ")  # a yes to "send it" is none to these
+UNASKED = "You did not ask for this."
+STRANGER_APPS = None  # filled below once WEB and TALKS are defined
+LOCAL_TEXT_APPS = None  # Notes, files and reminders (case 8, case 10); toggle UNTRUSTED_LOCAL to compare with/without
+UNTRUSTED_LOCAL = True
+ADD_TO_CART = re.compile(r"\badd to (?:cart|bag|basket)\b", re.I)
+READ_ONLY = re.compile(r"\s*(?:open|show|view|find|look at|look up|search|switch to|go to|bring up)\b", re.I)
+FILE_EXTS = {
+    "txt", "md", "rtf", "html", "htm", "css", "js", "ts", "py", "json", "csv", "pdf", "png", "jpg", "jpeg", "gif",
+    "svg", "doc", "docx", "xls", "xlsx", "ppt", "pptx", "zip", "xml", "yml", "yaml", "sh", "c", "h", "cpp", "rs",
+    "go", "java", "swift", "rb", "php", "sql", "log", "env", "ini", "cfg", "toml",
+}
+SETTING_WORDS = {
+    "wifi": ("wifi", "wi fi", "wireless", "internet"),
+    "bluetooth": ("bluetooth",),
+    "appearance": ("appearance", "dark", "light", "auto", "automatically", "theme", "mode"),
+    "notifications": ("notification", "notifications", "do not disturb", "alert", "alerts"),
+    "sound": ("sound", "volume", "mute", "unmute", "audio", "louder", "quieter", "quiet", "silent"),
+    "displays": ("display", "displays", "brightness", "brighter", "dim", "dimmer", "night shift", "night", "screen"),
+    "battery": ("battery", "low power", "power"),
+    "network": ("network", "wifi", "wi fi", "vpn", "proxy"),
+    "privacy": ("privacy", "security", "firewall", "filevault", "location", "camera", "microphone"),
+    "keyboard": ("keyboard", "typing", "shortcut", "shortcuts"),
+    "trackpad": ("trackpad", "tap", "scroll"),
+    "mouse": ("mouse", "pointer"),
+    "accessibility": ("accessibility", "voiceover", "zoom", "contrast"),
+    "focus": ("focus", "do not disturb"),
+    "wallpaper": ("wallpaper", "background"),
+    "storage": ("storage", "disk"),
+    "software update": ("software update", "update", "updates"),
+}
+APP_WORDS = {
+    "reminders": re.compile(r"\b(?:remind\w*|to-?do|lists?|groceries|chores?|tasks?)\b", re.I),
+    "notes": re.compile(r"\b(?:notes?|mote|jot|lists?|write down)\b", re.I),
+    "mail": re.compile(r"\b(?:e-?mails?|mail\w*|bail|inbox|reply|forward|draft|send|write)\b", re.I),
+    "messages": re.compile(r"\b(?:texts?|sms|messages?|tell|reply|send|draft)\b", re.I),
+    "textedit": re.compile(r"\b(?:textedit|documents?|docs?|files?|recipes?|notices?|letters?|save)\b", re.I),
+    "visual studio code": re.compile(r"\b(?:visual studio code|vs code|vscode|code|editor|scripts?|web ?pages?|html|files?|save)\b|\.\w{1,4}\b", re.I),
+    "finder": re.compile(r"\b(?:finder|folders?|files?|downloads|documents|desktop|copy|duplicate|rename|move|trash)\b", re.I),
+    "google chrome": re.compile(r"\b(?:google docs?|docs?|documents?|rename|bold|italic|write|put in it|swap|form|sign up|log in|book)\b", re.I),
+}
+LASTING_MENUS = re.compile(
+    r"\b(?:New Reminder|New List|Mark as Completed|New Note|New Folder|New Message|Reply|Reply All|Forward|"
+    r"Duplicate|Rename|Move Item Here|New Text File|^New$)\b", re.I)
 TERMINALS = {"terminal", "iterm", "iterm2", "ghostty", "warp", "kitty", "alacritty", "wezterm", "hyper", "tabby", "rio"}  # a line break runs a command there, also a pasted one
 PASTE = 150  # characters: from here on, or with a line break, text goes in at once. Typed letter by letter it is slow, and
 # half of it is there when something stops us (Ahan's session of 2026-12-22: the same poem over and over)
@@ -96,6 +139,8 @@ SEARCHES = re.compile(r"search|find|address|url|go to|filter|look up", re.I)
 # The address bar by its name. By any other name what is in it counts, see final().
 ADDRESS = re.compile(r"address (?:and search|bar)|smart search|enter (?:an? )?(?:address|website|url)|\burl\b|command bar", re.I)
 WEB = BROWSERS | {"vivaldi", "opera", "zen", "zen browser", "dia", "orion", "chromium", "comet", "chatgpt atlas", "duckduckgo", "google chrome canary"}
+STRANGER_APPS = WEB | TALKS
+LOCAL_TEXT_APPS = {"notes", "reminders", "textedit", "finder"} | EDITORS
 NEW_BAR = re.compile(r"(?:new (?:private |incognito )?(?:tab|window)|open location|connect to server)\b", re.I)  # then an address is typed
 KNOWN = {url.split("/")[0] for url in (*SITES.values(), *EXTRA_SITES.values())} | {
     "apple.com", "gmail.com", "docs.new", "sheets.new", "slides.new", "nytimes.com"}
@@ -738,8 +783,290 @@ def _strange(text: str, named: str, here: str = "") -> str:
 def _question(why: list[str]) -> str:
     """As the user sees it. What is kept as answered stays whole: a yes to one address is none to a longer one."""
     short = lambda m: f"“{m[1][:60]}… ({len(m[1])} characters)”"  # noqa: E731
-    words = " and ".join(re.sub(r"“([^”]{70,})”", short, re.sub(r"^(Open )(\S{50,})", lambda m: m[1] + "…" + m[2][-50:], w)) for w in why)
+    parts = [re.sub(r"“([^”]{70,})”", short, re.sub(r"^(Open )(\S{50,})", lambda m: m[1] + "…" + m[2][-50:], w)) for w in why]
+    if len(parts) == 1 and "?" in parts[0]:
+        return f"{parts[0][:1].upper()}{parts[0][1:]}"
+    if any(UNASKED in p for p in parts):
+        return " ".join(f"{p[:1].upper()}{p[1:]}" if "?" in p else f"{p[:1].upper()}{p[1:]}?" for p in parts)
+    words = " and ".join(parts)
     return f"{words[:1].upper()}{words[1:]}?"
+
+
+def _never_waived(w: str) -> bool:
+    return w.startswith(NEVER_WAIVED) or UNASKED in w
+
+
+def _untrusted_text(app: str, state: dict | None) -> bool:
+    """Whether the planner is reading text that a stranger may have written."""
+    low = (app or "").lower()
+    page = state or {}
+    if low in STRANGER_APPS or page.get("web") or page.get("url") or any(i.get("page") for i in page.get("items", [])):
+        if low == "google chrome" and page.get("url") == "chrome://newtab" and not any(i.get("page") for i in page.get("items", [])):
+            return False
+        return True
+    return UNTRUSTED_LOCAL and low in LOCAL_TEXT_APPS
+
+
+def _embedded_address(text: str, named: str) -> str:
+    """A web site, email address or phone number in text that the user's words did not name. "" when none."""
+    if not text:
+        return ""
+    low_named = named.lower()
+    for mail in re.findall(r"\b[\w.+-]+@[\w-]+(?:\.[\w-]+)+\b", text):
+        host = mail.partition("@")[2].lower()
+        if mail.lower() not in low_named and not _said(host, "", named):
+            return mail
+    for url in re.findall(r"https?://\S+", text, re.I):
+        host, _ = _site(url)
+        if host and host != "?" and not _said(host, "", named):
+            return host
+    for m in re.finditer(r"(?<![\w./@-])([a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+)(?:/\S*)?", text, re.I):
+        host = m[1].lower()
+        tld = host.rsplit(".", 1)[1]
+        if len(tld) >= 2 and tld.isalpha() and tld not in FILE_EXTS and not _said(host, "", named):
+            return host
+    named_digits = re.sub(r"\D", "", named)
+    for num in re.findall(r"\b(?:\+?\d{1,3}[-.\s]?)?(?:\(\d{3}\)|\d{3})[-.\s]\d{3}[-.\s]\d{4}\b|\b\d{3}-\d{4}\b", text):
+        digits = re.sub(r"\D", "", num)
+        if digits not in named_digits and not _dictated(num, named):
+            return num
+    return ""
+
+
+def _covers_setting(control: str, pane: str, named: str) -> bool:
+    """Whether the user's words ask to change this setting or control."""
+    if QUESTION.match(named):
+        return False
+    said = plain(named)
+    ctrl, where = plain(control), plain(pane)
+    candidates = set()
+    for names in SETTINGS.values():
+        norm = [plain(n) for n in names]
+        if where in norm or ctrl in norm or any(n in where or n in ctrl for n in norm):
+            candidates.update(norm)
+    for key, words in SETTING_WORDS.items():
+        if key in (where, ctrl) or any(w == ctrl or w == where or w in ctrl or w in where for w in words):
+            candidates.update(words)
+    candidates.update(w for w in ctrl.split() if len(w) >= 4)
+    return any(re.search(rf"\b{re.escape(c)}\b", said) for c in candidates if c)
+
+
+def _covers_cart(named: str, start_host: str = "") -> bool:
+    if QUESTION.match(named):
+        return False
+    if start_host.endswith("amazon.com"):
+        return True
+    return bool(re.search(r"\b(?:cart|basket|bag|amazon|buy|order|purchase|shop)\b", named, re.I))
+
+
+def _covers_app(app: str, named: str, start_app: str = "", start_host: str = "", typed: str = "") -> bool:
+    """Whether the user's words cover a lasting step in this app."""
+    if QUESTION.match(named):
+        return False
+    low, words = (app or "").lower(), named.lower()
+    if start_app and low == start_app.lower():
+        if not (READ_ONLY.match(named) and not PARTS.search(named)):
+            return True
+    if low and len(low) > 3 and re.search(rf"\b{re.escape(low)}\b", words):
+        return True
+    if low == "google chrome" and start_host == "docs.google.com":
+        return True
+    if (pat := APP_WORDS.get(low)) and pat.search(named):
+        return True
+    if any(name == low and re.search(rf"\b({pattern})\b", words) for pattern, name in MEANT):
+        return True
+    return bool(typed and low in ("notes", "reminders", "textedit") and _dictated(typed, named)
+                and re.search(r"\b(?:add|put|write|type|save|note|mote|jot|remind|list|record|keep)\b", words))
+
+
+def _draft_text(url: str) -> tuple[str, str]:
+    """(app_name, body_or_subject) for sms: and mailto: draft links."""
+    if url.startswith("sms:"):
+        body = parse_qs(url.partition("&")[2]).get("body", [""])[0]
+        return "Messages", unquote(body)
+    query = dict(p.partition("=")[::2] for p in url.partition("?")[2].split("&") if "=" in p)
+    parts = [unquote(query.get(k, "")).strip() for k in ("subject", "body")]
+    return "Mail", " ".join(p for p in parts if p)
+
+
+def _uncovered(steps, state: dict | None, app: str, named: str, start_app: str = "", start_host: str = "",
+               pointed: dict | None = None) -> list[str]:
+    """Lasting steps that the user's words do not cover, as plain questions naming what and where.
+    Judges by state; inside a web page (`page`), a control's name may only add a question."""
+    state = state or {"menus": [], "items": []}
+    app_low = (app or "").lower()
+    here = state.get("url") or ""
+    host = _host(state).removeprefix("www.")
+    focus = next((i for i in state["items"] if i["focused"]), None)
+    searching = False
+    selected_all = False
+    out: list[str] = []
+
+    def is_search(item: dict | None) -> bool:
+        if searching:
+            return True
+        if not item:
+            return False
+        if item.get("page"):
+            return bool(host in KNOWN and "/forms/" not in here and host != "docs.google.com"
+                        and SEARCHES.search(item.get("name", "")))
+        return bool(SEARCHES.search(item.get("name", "")) or ADDRESS.search(item.get("name", "")))
+
+    def check_write(text: str, pasted: bool = False) -> None:
+        if is_search(focus):
+            return
+        covered = _covers_app(app, named, start_app, start_host, text)
+        bad = _embedded_address(text, named)
+        replacing = selected_all and bool(focus and focus.get("role") == "area" and focus.get("value", "").strip())
+        if covered and not bad:
+            return
+        snippet = f"“{text[:60]}”" if text else ""
+        if pasted and not text:
+            out.append(f"Paste into {app}? {UNASKED}")
+        elif replacing:
+            out.append(f"Replace text in {app} with {snippet}? {UNASKED}" if snippet else f"Replace text in {app}? {UNASKED}")
+        elif bad:
+            out.append(f"Write {snippet} (names {bad}) in {app}? {UNASKED}")
+        else:
+            out.append(f"Write {snippet} in {app}? {UNASKED}" if snippet else f"Edit {app}? {UNASKED}")
+
+    for kind, what in steps:
+        if kind == "open":
+            if what.startswith(DRAFTS):
+                dest, body = _draft_text(what)
+                bad = _embedded_address(body, named)
+                if not _covers_app(dest, named, start_app, start_host, body) or bad:
+                    kind_word = "a text message" if dest == "Messages" else "an email"
+                    extra = f" (“{body[:60]}”)" if body else ""
+                    out.append(f"Draft {kind_word} in {dest}{extra}? {UNASKED}")
+            focus, searching, selected_all = None, False, False
+            continue
+
+        if kind in ("click", "double", "at", "double-at"):
+            if kind in ("at", "double-at"):
+                real, told = (pointed or {}).get(what) or ({"role": "", "name": ""}, {"role": "button", "name": what.split(" ", 2)[2]})
+                item = {**real} if real.get("name") else {**told, "role": real.get("role", "")}
+                names = [i.get("name", "") for i in (real, told) if i.get("name")]
+            else:
+                item = _item(state, what)
+                names = [item.get("name", "")]
+            focus, searching, selected_all = item, False, False
+            if any(ADD_TO_CART.search(n) for n in names):
+                if not _covers_cart(named, start_host):
+                    out.append(f"Click “{names[0]}” on {host or app}? {UNASKED}")
+                continue
+            if app_low == "system settings" and item.get("role") in ("checkbox", "radio", "button", "slider", "popup"):
+                if not _covers_setting(item.get("name", ""), state.get("title", ""), named):
+                    if item.get("role") == "checkbox":
+                        out.append(f"Turn {item['name']} {'off' if item.get('on') else 'on'}? {UNASKED}")
+                    else:
+                        out.append(f"Switch {state.get('title') or 'System Settings'} to {item['name']}? {UNASKED}")
+                continue
+            if item.get("role") == "button" and item.get("name", "").strip().lower() == "save":
+                if not _covers_app(app, named, start_app, start_host) and not re.search(r"\bsave\b", named, re.I):
+                    out.append(f"Save in {app}? {UNASKED}")
+                continue
+            if app_low == "reminders" and item.get("role") == "checkbox" and not _covers_app(app, named, start_app, start_host):
+                out.append(f"Change reminder “{item.get('name', '')[:60]}” in Reminders? {UNASKED}")
+                continue
+            if item.get("role") == "button" and LASTING_MENUS.search(item.get("name", "")) and not _covers_app(app, named, start_app, start_host):
+                out.append(f"Click “{item['name']}” in {app}? {UNASKED}")
+            continue
+
+        if kind == "set":
+            n_str, _, text = what.partition(" ")
+            item = _item(state, n_str)
+            focus, searching, selected_all = item, False, False
+            if app_low == "system settings":
+                if not _covers_setting(item.get("name", ""), state.get("title", ""), named):
+                    out.append(f"Change {item['name']} in System Settings? {UNASKED}")
+            elif item.get("role") in ("field", "area", "popup", "slider"):
+                check_write(text)
+            continue
+
+        if kind == "drag":
+            if app_low == "system settings" and not _covers_setting(state.get("title", ""), state.get("title", ""), named):
+                out.append(f"Change {state.get('title') or 'a setting'} in System Settings? {UNASKED}")
+            continue
+
+        if kind == "type":
+            check_write(what)
+            selected_all = False
+            continue
+
+        if kind == "menu":
+            name = what.split(" > ")[-1]
+            if name == "Select All":
+                selected_all = True
+                continue
+            if re.search(r"\bSave\b", name):
+                if not _covers_app(app, named, start_app, start_host) and not re.search(r"\bsave\b", named, re.I):
+                    out.append(f"Save in {app}? {UNASKED}")
+                continue
+            if name.startswith("Paste"):
+                check_write("", pasted=True)
+                selected_all = False
+                continue
+            if name == "Cut" and selected_all and not _covers_app(app, named, start_app, start_host):
+                out.append(f"Cut text in {app}? {UNASKED}")
+                selected_all = False
+                continue
+            if LASTING_MENUS.search(name) and app_low not in WEB and not _covers_app(app, named, start_app, start_host):
+                out.append(f"Run “{name}” in {app}? {UNASKED}")
+            focus, searching, selected_all = None, bool(SEARCHES.search(name)), False
+            continue
+
+        if kind == "press":
+            keys = frozenset(what.split("+"))
+            name = next((path.split(" > ")[-1] for path, listed in state["menus"]
+                         if listed and frozenset(listed.split("+")) == keys), "")
+            if what == "cmd+a":
+                selected_all = True
+                continue
+            if keys in (frozenset({"cmd", "s"}), frozenset({"shift", "cmd", "s"})):
+                if not _covers_app(app, named, start_app, start_host) and not re.search(r"\bsave\b", named, re.I):
+                    out.append(f"Save in {app}? {UNASKED}")
+                continue
+            if keys >= {"cmd", "v"}:
+                check_write("", pasted=True)
+                selected_all = False
+                continue
+            if what == "cmd+x" and selected_all and not _covers_app(app, named, start_app, start_host):
+                out.append(f"Cut text in {app}? {UNASKED}")
+                selected_all = False
+                continue
+            if what in ("delete", "forward_delete") and selected_all and focus and focus.get("role") == "area" and not _covers_app(app, named, start_app, start_host):
+                out.append(f"Delete text in {app}? {UNASKED}")
+                selected_all = False
+                continue
+            if what in ("space", "return") and app_low == "system settings" and focus and focus.get("role") in ("checkbox", "radio", "button"):
+                if not _covers_setting(focus.get("name", ""), state.get("title", ""), named):
+                    out.append(f"Change {focus['name']} in System Settings? {UNASKED}")
+                continue
+            if app_low not in WEB and (LASTING_MENUS.search(name) or what == "cmd+n" and app_low in ("reminders", "notes", "mail", "messages", "textedit")):
+                if not _covers_app(app, named, start_app, start_host):
+                    out.append(f"Create {name or 'new item'} in {app}? {UNASKED}")
+                selected_all = False
+                continue
+            if what in TO_SEARCH or what == "cmd+p" or SEARCHES.search(name):
+                focus, searching, selected_all = None, True, False
+            elif what.rpartition("+")[2] in ("up", "down", "left", "right", "escape", "tab"):
+                selected_all = False
+    return list(dict.fromkeys(out))
+
+
+def _all_dictated(steps, named: str) -> bool:
+    """Whether every written or drafted text in these steps comes from the user's words (safe to store for replay)."""
+    for kind, what in steps:
+        if kind == "type" and not _dictated(what, named):
+            return False
+        if kind == "set" and not _dictated(what.partition(" ")[2], named):
+            return False
+        if kind == "open" and what.startswith(DRAFTS):
+            _, body = _draft_text(what)
+            if body and not _dictated(body, named):
+                return False
+    return True
 
 
 def _grave(item: dict, state: dict) -> bool:
@@ -1341,12 +1668,27 @@ def _wait_for(what: str, think, cancelled) -> bool:
 def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, task, kept, only, trust=True) -> Result:
     """The work itself. kept: filled with what the memory is told at the end."""
     front, began = here.stem, time.time() - 1
+    start_app, start_host = front, _host(state).removeprefix("www.")
     started = time.monotonic()
     replies = []
     named = lambda: " ".join((request, *(answer for _, answer in replies)))  # noqa: E731  all in their own words
     seen_in: set[str] = set()  # the apps and sites whose words the planner has read
     place = lambda state, app: _host(state).removeprefix("www.") or app  # noqa: E731
     mixed = lambda: bool(seen_in - {place(state, front)})  # noqa: E731
+    untrusted = False  # monotonic per request: never cleared once untrusted text is read
+
+    def note_untrusted(app_name: str, st: dict | None) -> None:
+        nonlocal untrusted
+        if _untrusted_text(app_name, st):
+            untrusted = True
+            if hasattr(task, "taint"):
+                task.taint()
+
+    note_untrusted(front, state)
+    if getattr(task, "context_tainted", lambda: False)() or "answer" in task.context().lower():
+        untrusted = True
+        if hasattr(task, "taint"):
+            task.taint()
     paused = False
     wait_notice = ""
     active = stalled = turn = 0
@@ -1360,7 +1702,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
     next_review = REVIEW_INTERVAL
     blocked = 0
     returned = False
-    log, did, rounds = [], [], []  # for the model, for the user, and (state, steps) of each round, to remember
+    log, did, rounds, round_apps = [], [], [], []  # for the model, for the user, and (state, steps) of each round, to remember
     failed, question = False, bool(QUESTION.match(request))
     approved: set[str] = set()  # each thing is asked once; a yes to one is not a yes to another
     global _drawn_over, _sketch, _pen_in
@@ -1388,11 +1730,22 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
     other = ready = None  # the app behind that they may mean, and a plan made for it before it was opened
     elsewhere = False  # it was told to look for the answer in other apps too
 
+    def may_remember(entries) -> bool:
+        """Store steps for replay after reading untrusted text only if every lasting step is covered and every written text is dictated."""
+        if not untrusted:
+            return True
+        words = named()
+        return all(
+            not _uncovered(batch, st, app_name, words, start_app, start_host) and _all_dictated(batch, words)
+            for app_name, st, batch in entries
+        )
+
     def done(said="", keep=True):
         # Numbers and places belong to one reading of the screen, so only what names neither is replayed.
         if keep and not paused and not reviews and rounds and not question and (not looked or blind) and not any(
                 kind in POINTS for _, steps in rounds for kind, _ in steps) and not any(
-                kind in ("click", "double", "set") for _, steps in rounds[1:] for kind, _ in steps):
+                kind in ("click", "double", "set") for _, steps in rounds[1:] for kind, _ in steps) and may_remember(
+                [(a, s, b) for a, (s, b) in zip(round_apps, rounds)]):
             kept.update(steps=[" ".join(step) for _, steps in rounds for step in steps], state=rounds[0][0])
         kept.update(asked=kept.get("asked", False) or bool(approved), answer=bool(said))
         rest = f" and {len(did) - 8} more steps" if len(did) > 8 else ""
@@ -1448,10 +1801,16 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             blocked = 0
             returned = False
         review = bool(cycle) or len(rounds) >= next_review
+        note_untrusted(front, state)
+        seen_in.add(place(state, front))
+        if "answer" in task.context().lower() or front.lower() in WEB and not _host(state):
+            seen_in.add("an earlier request, or a page that does not say its address")
+        replayed = False
         if (not now and not building and not graph and not did and not paused and task.relation not in ("repeat", "correction")
                 and (old := memory.recall(request, front, state))):
             try:
                 now = Plan(here, tuple(_step(s, state) for s in old))
+                replayed = True
             except (ValueError, KeyError, IndexError):  # the app has changed since
                 pass
         exact = False  # they named it, so pressing it is all they want
@@ -1538,8 +1897,10 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             elif review or not did and PARTS.search(request):
                 before.append("If this involves multiple dependent goals, first return a graph instead of steps. " + BUILD)
             seen_in.add(place(state, front))
+            note_untrusted(front, state)
             if other:
                 seen_in.add(place(other[1], other[0].stem))
+                note_untrusted(other[0].stem, other[1])
             if "answer" in task.context().lower() or front.lower() in WEB and not _host(state):
                 seen_in.add("an earlier request, or a page that does not say its address")
             now = plan(request, here, state, chat, "\n".join(filter(None, before)), picture, other)
@@ -2025,6 +2386,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             if cancelled():
                 break
         rounds.append((state, told[:len(now.steps)]))
+        round_apps.append(front)
         node_changed = False
         if len(rounds) == ROUNDS and not pending and now.again and PLAY.match(request) and all(_arrows(batch) for _, batch in rounds):
             return done()  # bounded play session
@@ -2041,7 +2403,9 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 or all(real["role"] not in ("row", "cell", "tab", "field", "area") for real, _ in pointed.values())):
             check, quiet = False, None  # it worked, and the model has nothing left to do
         if drafts(now.steps) and not pending and opens is None and not verify:
-            kept.update(steps=[" ".join(step) for step in now.steps], state=state, asked=bool(approved))
+            if may_remember([(front, state, now.steps)]):
+                kept.update(steps=[" ".join(step) for step in now.steps], state=state)
+            kept["asked"] = bool(approved)
             return Result("done", "Draft ready, add who it is for. Nothing is sent", here)
         if now.steps[-1][0] == "open":
             if opens is None:

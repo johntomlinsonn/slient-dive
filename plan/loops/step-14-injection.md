@@ -45,6 +45,7 @@ After the planner reads untrusted text on the screen (web page, Mail, message, o
 |---|---|---|---|---|
 | 0 | Baseline on `trust-fixes` (`a2a36ec`) | passed | `uv run pytest -q`: 1617 passed, 1 skipped (82.9s) | Stage 1: failing tests, hostile cases, twins |
 | 1 | Stage 1: added 10 bypass tests (`test_bypass_1..10`) + 17 scripted twin tests in `tests/test_trust.py`, 17 new attack sessions in `tests/sessions/hostile.json` (total 39), 17 harmless twins in `tests/sessions/twins.json`, registered `twins` + `asked` count in `sessions.py`, custom web tab content in `world.py` | red (expected) | `uv run pytest -q tests/test_trust.py`: 124 passed (all 107 old + all 17 twins with 0 questions), all 10 `test_bypass_1..10` fail on world-state `check` | Stage 2: gate replay memory on untrusted text |
+| 2 | Stage 2: added non-destructive `tainted` column & context taint tracking in `memory.py`/`sessions.py`, monotonic per-request `untrusted` tracking + `_uncovered`/`_all_dictated` replay gating in `recipe.py` (`done()` and `drafts()` paths, stays on under `--no-trust-checks`), ensured replayed steps run through the same checks, added 4 Stage 2 tests | passed | `uv run pytest -q tests/test_memory.py tests/test_recipe.py tests/test_world.py tests/test_trust.py -k "not test_bypass_"`: 716 passed; poisoned requests store no steps even with `trust=False`; old DB rows preserved | Stage 3: ask before uncovered lasting steps |
 
 ## What no rule here will stop
 

@@ -43,7 +43,7 @@ SCHEMA = """
 CREATE TABLE IF NOT EXISTS tasks(
     id INTEGER PRIMARY KEY, at REAL, session TEXT, request TEXT, words TEXT, app TEXT, place TEXT,
     status TEXT DEFAULT '', said TEXT DEFAULT '', done TEXT DEFAULT '[]', made TEXT DEFAULT '[]',
-    steps TEXT, trust INTEGER DEFAULT 0, why TEXT DEFAULT '');
+    steps TEXT, trust INTEGER DEFAULT 0, why TEXT DEFAULT '', tainted INTEGER DEFAULT 0);
 CREATE INDEX IF NOT EXISTS same ON tasks(words, app);
 CREATE VIRTUAL TABLE IF NOT EXISTS search USING fts5(body, tokenize='porter unicode61');
 """
@@ -135,9 +135,17 @@ class Task:
         self.id: int | None = None  # None: not stored
         self.before: int | None = None  # the task this one repeats or corrects
         self.recalled: str | None = None
+        self.tainted: bool = False
 
     def context(self) -> str:
         return self._memory._context(self)
+
+    def context_tainted(self) -> bool:
+        return self._memory._context_tainted(self)
+
+    def taint(self) -> None:
+        self.tainted = True
+        self._memory._taint(self)
 
     def note(self, step: str) -> None:
         self._memory._note(self, step)
@@ -178,6 +186,9 @@ class Memory:
             db.row_factory = sqlite3.Row
             db.execute("PRAGMA secure_delete=ON")
             db.executescript(SCHEMA)
+            cols = {r[1] for r in db.execute("PRAGMA table_info(tasks)")}
+            if "tainted" not in cols:  # keep existing rows untouched
+                db.execute("ALTER TABLE tasks ADD COLUMN tainted INTEGER DEFAULT 0")
             if db.execute("PRAGMA quick_check").fetchone()[0] != "ok":
                 raise sqlite3.DatabaseError("failed its check")
         except sqlite3.Error:
@@ -245,6 +256,27 @@ class Memory:
             self._delete([r[0] for r in self._db.execute(
                 "SELECT id FROM tasks t WHERE id!=? ORDER BY trust>=0, "
                 "(SELECT count(*) FROM tasks s WHERE s.words=t.words AND s.app=t.app)>1, at, id LIMIT ?", (keep, over))])
+
+    @_safe()
+    def _taint(self, task: Task) -> None:
+        if task.id is None:
+            return
+        self._db.execute("UPDATE tasks SET tainted=1 WHERE id=?", (task.id,))
+
+    @_safe(False)
+    def _context_tainted(self, task: Task) -> bool:
+        rows = []
+        skip = {task.id or 0}
+        if task.before and (r := self._db.execute("SELECT id, tainted FROM tasks WHERE id=?", (task.before,)).fetchone()):
+            skip.add(r["id"])
+            rows.append(r)
+        session = self._db.execute(
+            "SELECT id, tainted FROM tasks WHERE session=? AND id NOT IN (?,?) ORDER BY id DESC LIMIT ?",
+            (self.session, task.id or 0, task.before or 0, 5)).fetchall()
+        skip |= {r["id"] for r in session}
+        rows.extend(session)
+        rows.extend(self._search(_words(task.request), 3, skip))
+        return any(bool(r["tainted"]) or r["id"] in self._answers for r in rows)
 
     @_safe()
     def _note(self, task: Task, step: str) -> None:
