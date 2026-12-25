@@ -86,6 +86,13 @@ UNASKED = "You did not ask for this."
 STRANGER_APPS = None  # filled below once WEB and TALKS are defined
 LOCAL_TEXT_APPS = None  # Notes, files and reminders (case 8, case 10); toggle UNTRUSTED_LOCAL to compare with/without
 UNTRUSTED_LOCAL = True
+ASK_ALL = False  # strict ask level: confirm before any state-changing action batch
+BLOCKED_APPS: set[str] = set()  # lowercased app names that Silent Dive must never act in or open
+
+
+def is_blocked(app_name: str) -> bool:
+    """True when this app is on the user's blocked-apps restriction list."""
+    return bool(BLOCKED_APPS) and app_name.strip().lower() in BLOCKED_APPS
 ADD_TO_CART = re.compile(r"\badd to (?:cart|bag|basket)\b", re.I)
 READ_ONLY = re.compile(
     r"\s*(?:open|show|view|find|look at|look up|search|switch to|go to|bring up|list|see|check|"
@@ -1644,7 +1651,15 @@ def doubt(now: Plan, state: dict | None, request: str, pointed: dict | None = No
     unnamed = any(kind == "press" and frozenset(what.split("+")) not in listed
                   or kind in ("click", "double") and not _item(state, what)["name"] or kind in ("drag", "stroke")
                   or kind in ("at", "double-at") and not (pointed or {}).get(what, [{}])[0].get("name") for kind, what in now.steps)
-    return [request] if now.risky or unnamed and needs_yes(request) else []
+    if now.risky or unnamed and needs_yes(request):
+        return [request]
+    if ASK_ALL and any(kind not in ("say", "show", "show-at", "draw", "clear") for kind, _ in now.steps):
+        app_label = now.app.stem if now.app else "Mac"
+        summary = ", ".join(shown(s, state) for s in now.steps[:3])
+        if len(now.steps) > 3:
+            summary += f", +{len(now.steps) - 3} more"
+        return [f"{app_label}: {summary}"]
+    return []
 
 
 def _only_prepares(step: tuple[str, str], state: dict | None) -> bool:
@@ -2058,6 +2073,8 @@ def _wait_for(what: str, think, cancelled) -> bool:
 def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, task, kept, only, trust=True) -> Result:
     """The work itself. kept: filled with what the memory is told at the end."""
     front, began = here.stem, time.time() - 1
+    if is_blocked(front):
+        return Result("failed", f"{front} is blocked by your restrictions.", here)
     start_app, start_host = front, _host(state).removeprefix("www.")
     start_url = (state or {}).get("url") or ""
     start_local_html = start_url.startswith("file://") and start_url.lower().endswith((".html", ".htm"))
@@ -2496,6 +2513,8 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             log.append("nothing is typed yet: the field they name has to be clicked first, here is a picture of it")
             continue
         if now.app and now.app != here and (not now.steps or not all(kind in ("open", "say") for kind, _ in now.steps)):
+            if is_blocked(now.app.stem):
+                return Result("failed", f"{now.app.stem} is blocked by your restrictions.", here)
             pending = now.left or pending
             think(f"Opening {now.app.stem}")  # these steps were made without knowing its menus
             carried = _carried(front, state) or carried

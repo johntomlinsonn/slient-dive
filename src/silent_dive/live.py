@@ -32,6 +32,7 @@ from .web import closest, load_reader, mouth, readings
 
 TAP_SECONDS = 0.35
 SPEEDS = {"deliberate": (0.6, 0.8), "balanced": (0.35, 0.0), "fast": (0.15, 0.0)}  # pause after a step, circle before a click
+ASK_LEVELS = ("strict", "balanced", "relaxed")
 MANNERS = RUNS / "instructions.txt"  # the user's own, never in git
 BEAM = 5  # 40 in the experiments. See plan/loops/step-12-reader-speed.md
 STARTING = "Getting ready", "This takes about a minute"
@@ -65,12 +66,20 @@ def finished(job, cancelled) -> bool:
     return not cancelled()
 
 
-def set_up(panel, speed: str, manners: Path) -> None:
-    """How fast it acts, and how the user likes things done."""
+def set_up(panel, speed: str, manners: Path, ask_level: str = "balanced", blocked_apps: str = "",
+           untrusted_local: bool | None = None) -> None:
+    """How fast it acts, how often it asks, which apps are blocked, and how the user likes things done."""
     speed = (speed or "balanced").lower()
     if speed not in SPEEDS:
         raise RuntimeError(f"SILENT_DIVE_SPEED in .env is not one of {', '.join(SPEEDS)}")
+    ask_level = (ask_level or "balanced").lower()
+    if ask_level not in ASK_LEVELS:
+        raise RuntimeError(f"SILENT_DIVE_ASK is not one of {', '.join(ASK_LEVELS)}")
     recipe.SETTLE, panel.slowly = SPEEDS[speed]
+    recipe.ASK_ALL = ask_level == "strict"
+    recipe.BLOCKED_APPS = {name.strip().lower() for name in (blocked_apps or "").split(",") if name.strip()}
+    if untrusted_local is not None:
+        recipe.UNTRUSTED_LOCAL = bool(untrusted_local)
     recipe._manners = manners.read_text(encoding="utf-8").strip() if manners.is_file() else ""
     if recipe._manners:
         print(f"Your own instructions are used ({manners.relative_to(RUNS.parent) if manners.is_relative_to(RUNS.parent) else manners})."
@@ -390,8 +399,10 @@ def doer(panel, chat, acting, cancelled, pool, memory, has_planner=True, trust=T
         try:
             if cancelled():  # a tap while the app was being read: the read comes back empty and would pass as "fits"
                 return ended("cancelled")
+            if recipe.is_blocked(here.stem):
+                return ended("failed", f"{here.stem} is blocked by your restrictions.")
             if action and recipe.fits(action, request, state):
-                if acting and actions.needs_yes(request) and not ask(f"{request[:1].upper()}{request[1:]}?"):
+                if acting and (recipe.ASK_ALL or actions.needs_yes(request)) and not ask(f"{request[:1].upper()}{request[1:]}?"):
                     return ended("cancelled")
                 return ended("done", actions.do(action, panel.press) if acting else f"Would do: {request}")
             if not has_planner:
@@ -431,16 +442,20 @@ def check_allowed(panel, acting: bool) -> None:
 
 def who_thinks(chosen: dict[str, str]) -> str:
     """Says where the words and the screen go. RuntimeError for a choice that cannot work, before the slow part."""
-    from .settings import BRAINS
+    from . import providers
+    from .settings import BRAINS, api_key_for
 
-    name = chosen.get("SILENT_DIVE_BRAIN", "local").lower()
-    if name not in BRAINS:
+    name, inline_model = providers.parse_brain(chosen.get("SILENT_DIVE_BRAIN", "local"), chosen.get("SILENT_DIVE_MODEL"))
+    spec = providers.PROVIDERS.get(name)
+    if not spec or name == "off":
         raise RuntimeError(f"SILENT_DIVE_BRAIN in .env is not one of {', '.join(BRAINS)}")
-    if name == "openrouter" and not chosen.get("OPENROUTER_API_KEY"):
-        raise RuntimeError("OPENROUTER_API_KEY is empty: put your key in .env (see .env.example)")
-    if name == "local":
-        return "Thinking: local. Everything stays on this Mac."
-    return (f"Thinking: {name}, {chosen.get('SILENT_DIVE_MODEL') or 'its default model'}. The words you mouth, what you "
+    if spec.needs_key and not api_key_for(name, chosen):
+        key_name = spec.env_key or "SILENT_DIVE_API_KEY"
+        raise RuntimeError(f"{key_name} is empty: put your key in Settings or .env (see .env.example)")
+    if spec.is_local:
+        label = f"{name}, {inline_model}" if inline_model and name != "local" else name
+        return f"Thinking: {label}. Everything stays on this Mac."
+    return (f"Thinking: {name}, {inline_model or spec.default_model or 'its default model'}. The words you mouth, what you "
             f"asked before and what the app in front shows (text, and sometimes a picture of its window) go to {name}.")
 
 
@@ -460,7 +475,7 @@ def run(film, one, held, eyes, typed=None) -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--participant", required=True)
+    ap.add_argument("--participant", default=None)
     ap.add_argument("--act", action="store_true", help="really move the mouse and type")
     ap.add_argument("--replay", type=Path, metavar="VIDEO", help="read this video once instead of the camera")
     ap.add_argument("--no-planner", action="store_true",
@@ -475,7 +490,25 @@ def main() -> None:
     ap.add_argument("--no-trust-checks", action="store_true",
                     help="fewer questions, less safe: do not ask before an unknown web address, before other apps' words or "
                          "the clipboard go into an unknown page, or before some Returns in a terminal")
+    ap.add_argument("--ask", choices=ASK_LEVELS, default="",
+                    help="how much it asks: strict (confirm every action), balanced (default trust checks), or relaxed")
+    ap.add_argument("--block-app", action="append", default=[], metavar="APP",
+                    help="never act in or switch to this app (repeatable)")
+    ap.add_argument("--headless", action="store_true",
+                    help="run directly in Terminal without launching the macOS status bar app")
+    ap.add_argument("--app", action="store_true",
+                    help="launch the macOS status bar app (default when run interactively in Terminal)")
+    ap.add_argument("--setup", action="store_true",
+                    help="open the provider chooser window on startup")
+    ap.add_argument("--activate", action="store_true",
+                    help="activate immediately when starting the macOS status bar app")
     a = ap.parse_args()
+    from . import app as mac_app
+    if mac_app.should_launch_app(a):
+        raise SystemExit(mac_app.launch(mac_app.forward_flags(a)))
+    from .settings import load_config
+    if not a.participant:
+        a.participant = str(load_config().get("participant") or "default")
     if not re.fullmatch(r"[\w-]+", a.participant):  # it names folders and files
         raise SystemExit("participant: letters, digits, - and _ only")
     if a.replay and a.act:
@@ -511,13 +544,23 @@ def main() -> None:
               (NoPlanner() if a.no_planner else open_brain(chosen=chosen)) as brain,
               ThreadPoolExecutor(1) as saving,  # leaving waits for the last take
               closing(Memory() if a.act else Memory(":memory:")) as memory):  # what a dry run would do was not done
-            set_up(panel, settings().get("SILENT_DIVE_SPEED", ""), MANNERS)
+            cfg_env = settings()
+            ask_level = ("relaxed" if a.no_trust_checks else a.ask or cfg_env.get("SILENT_DIVE_ASK", "balanced")).lower()
+            blocked = ",".join(part for part in (cfg_env.get("SILENT_DIVE_BLOCKED_APPS", ""), *a.block_app) if part)
+            untrusted_local = (
+                cfg_env["SILENT_DIVE_UNTRUSTED_LOCAL"].lower() not in ("0", "false", "no", "off")
+                if "SILENT_DIVE_UNTRUSTED_LOCAL" in cfg_env else None
+            )
+            set_up(panel, cfg_env.get("SILENT_DIVE_SPEED", ""), MANNERS, ask_level, blocked, untrusted_local)
+            trust_on = ask_level != "relaxed"
             hands = panel.hands = Hands() if a.act else None
             pool = ThreadPoolExecutor(1)  # one reading at a time: the models are shared
             session = datetime.now().strftime("%Y%m%d-%H%M")
             eyes = NoEyes() if a.no_planner else Eyes(panel, brain.chat)
             chat, early = brain.chat, lambda text: None  # noqa: E731
-            if not a.no_planner and chosen.get("SILENT_DIVE_BRAIN", "local").lower() != "local":  # that one can do one thing at a time
+            from . import providers as _providers
+            _brain_id, _ = _providers.parse_brain(chosen.get("SILENT_DIVE_BRAIN", "local")) if not a.no_planner else ("off", None)
+            if not a.no_planner and not _providers.PROVIDERS[_brain_id].is_local:  # local servers do one thing at a time
                 chat = Ahead(brain.chat)
                 early = starter(chat, eyes, memory)
             wrong = [0.0, ""]  # when the last request went wrong, and its words
@@ -535,7 +578,7 @@ def main() -> None:
 
                 with hands or nullcontext():
                     outcome = handle(take, (lambda *_: words) if words else decide,
-                                     doer(panel, chat, a.act, cancelled, pool, memory, not a.no_planner, not a.no_trust_checks),
+                                     doer(panel, chat, a.act, cancelled, pool, memory, not a.no_planner, trust_on),
                                      show, cancelled, pool, *["One moment"] * bool(words))
                 read = outcome.pop("read")
                 wrong[:] = time.monotonic(), "" if outcome["outcome"] == "done" else outcome["taken_for"] or words or read
@@ -556,9 +599,13 @@ def main() -> None:
 
             if a.no_planner:
                 print("No planner: known commands only. Anything that needs a model is refused, not guessed.")
-            if a.no_trust_checks:
+            if not trust_on:
                 print("TRUST CHECKS OFF: text on the screen can talk the planner into sending what it sees to a website "
                       "without a question. Sending, deleting and paying still ask.")
+            elif ask_level == "strict":
+                print("STRICT ASKING: Silent Dive will ask before clicking, typing, or running commands.")
+            if recipe.BLOCKED_APPS:
+                print(f"BLOCKED APPS: {', '.join(sorted(recipe.BLOCKED_APPS))}")
             if a.act and a.no_planner:
                 print("ACTING: shortcuts, apps and pages happen at once, in the app in front. Tap right Option to "
                       "cancel. Only what cannot be undone asks first.")

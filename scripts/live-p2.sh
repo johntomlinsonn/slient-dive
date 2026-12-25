@@ -10,6 +10,8 @@
 # Set SAVE=1 to keep the video of each request on this Mac (--save-takes), then say what each one was:
 #   uv run python -m silent_dive.browse review p2
 # Set FAST=1 for fewer questions, less safe (--no-trust-checks).
+# Set HEADLESS=1 to skip the macOS status bar app and run directly in Terminal.
+# Set SETUP=1 to open the provider chooser window on startup.
 # Without --planner it also writes and searches from your own free reading (--free-text): mouth "type hello world"
 # or "search youtube for cats"; the words are shown and run only after you press Return (Esc says no).
 #
@@ -51,9 +53,13 @@ fi
 [[ ${FEWER:-0} == 1 ]] || args+=(--more-commands)
 [[ ${SAVE:-0} == 1 ]] && args+=(--save-takes)
 [[ ${FAST:-0} == 1 ]] && args+=(--no-trust-checks)
+[[ ${HEADLESS:-0} == 1 ]] && args+=(--headless)
+[[ ${SETUP:-0} == 1 ]] && args+=(--setup)
 
-echo "ACTING FOR REAL as $who: actions happen in the app in front of you."
-echo "Needs Terminal allowed under Accessibility (and Screen Recording for --planner) in System Settings > Privacy & Security."
-read -r -p "Type yes to start: " ok
-[[ $ok == yes ]] || { echo "Not started."; exit 0; }
+if [[ ${HEADLESS:-0} == 1 ]]; then
+  echo "ACTING FOR REAL as $who: actions happen in the app in front of you."
+  echo "Needs Terminal allowed under Accessibility (and Screen Recording for --planner) in System Settings > Privacy & Security."
+  read -r -p "Type yes to start: " ok
+  [[ $ok == yes ]] || { echo "Not started."; exit 0; }
+fi
 exec uv run python -m silent_dive.live --participant "$who" "${args[@]}"
