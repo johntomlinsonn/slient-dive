@@ -5,6 +5,53 @@ import SwiftUI
 
 func say(_ text: String) {}  // Satisfies DesignSystem.swift's shared overlay helper
 
+/// Hosting view that accepts first-mouse clicks immediately, even when another app is active (same fix as panel.swift).
+final class FirstMouseHost<Content: View>: NSHostingView<Content> {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+}
+
+/// Quiet Ink floating menu panel anchored directly beneath the status bar icon.
+/// Replaces NSPopover so clicks never get swallowed when another app (e.g. Terminal) is frontmost,
+/// and visually matches the Quiet Ink agent popups pixel-for-pixel.
+final class StatusPanel: NSPanel {
+    var onEscape: (() -> Void)?
+
+    init(contentView: NSView) {
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: 384, height: 390),
+            styleMask: [.borderless],
+            backing: .buffered,
+            defer: false
+        )
+        level = .popUpMenu
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        hidesOnDeactivate = false
+        isFloatingPanel = true
+        becomesKeyOnlyIfNeeded = false
+        ignoresMouseEvents = false
+        isReleasedWhenClosed = false
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
+        self.contentView = contentView
+    }
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    override func cancelOperation(_ sender: Any?) {
+        onEscape?()
+    }
+
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode == 53 {
+            onEscape?()
+            return
+        }
+        super.keyDown(with: event)
+    }
+}
+
 /// Crisp monochrome Pebble silhouette for the macOS status bar (template image adapts to light/dark menu bars).
 func statusBarIcon(active: Bool, starting: Bool) -> NSImage {
     let size = NSSize(width: 20, height: 18)
@@ -54,7 +101,7 @@ func statusBarIcon(active: Bool, starting: Bool) -> NSImage {
     return image
 }
 
-final class Delegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
+final class Delegate: NSObject, NSApplicationDelegate {
     let prefs = Preferences()
     let appState = AppState()
     let nav = SettingsNavState()
@@ -62,11 +109,13 @@ final class Delegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     let actions = AppActions()
 
     var statusItem: NSStatusItem?
-    var popover: NSPopover?
+    var statusPanel: StatusPanel?
     var settingsWindow: NSWindow?
     var startupWindow: NSWindow?
     var window: NSWindow? { settingsWindow }  // compatibility alias for native tests
 
+    private var globalClickMonitor: Any?
+    private var localClickMonitor: Any?
     var worker: Process?
     var weightDownloadTask: Process?
     var recorderTask: Process?
@@ -195,7 +244,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             button.toolTip = "Silent Dive"
             button.target = self
             button.action = #selector(statusItemClicked(_:))
-            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+            button.sendAction(on: [.leftMouseDown, .rightMouseUp])
         }
         statusItem = item
         updateStatusItem()
@@ -225,10 +274,15 @@ final class Delegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         }
     }
 
+    private func activateApp() {
+        NSRunningApplication.current.activate(options: .activateAllWindows)
+        NSApp.activate()
+    }
+
     @objc func statusItemClicked(_ sender: Any?) {
         if let event = NSApp.currentEvent,
            event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
-            popover?.performClose(nil)
+            closeStatusPanel()
             if let button = statusItem?.button {
                 let m = menu()
                 m.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
@@ -238,35 +292,94 @@ final class Delegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
         togglePopover()
     }
 
-    func ensurePopover() -> NSPopover {
-        if let popover { return popover }
-        let p = NSPopover()
-        p.behavior = .transient
-        p.animates = true
-        p.delegate = self
-        let controller = NSHostingController(
-            rootView: StatusPopoverView(prefs: prefs, appState: appState, actions: actions)
+    func ensureStatusPanel() -> StatusPanel {
+        if let statusPanel { return statusPanel }
+        let host = FirstMouseHost(
+            rootView: StatusPopoverView(
+                prefs: prefs,
+                appState: appState,
+                actions: actions,
+                floatingCard: true,
+                onLayoutChange: { [weak self] in self?.positionStatusPanel() }
+            )
         )
-        p.contentViewController = controller
-        self.popover = p
-        return p
+        let panel = StatusPanel(contentView: host)
+        panel.onEscape = { [weak self] in self?.closeStatusPanel() }
+        statusPanel = panel
+        return panel
+    }
+
+    func positionStatusPanel() {
+        guard let panel = statusPanel, let content = panel.contentView else { return }
+        content.layoutSubtreeIfNeeded()
+        let fit = content.fittingSize
+        let width = max(384, fit.width)
+        let height = max(240, fit.height)
+
+        var origin = NSPoint(x: 200, y: 200)
+        if let button = statusItem?.button, let btnWin = button.window {
+            let btnFrame = btnWin.frame
+            let screen = btnWin.screen ?? NSScreen.main ?? NSScreen.screens.first
+            let visible = screen?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1440, height: 900)
+            let centeredX = btnFrame.midX - width / 2
+            let clampedX = min(max(visible.minX + 6, centeredX), visible.maxX - width - 6)
+            let topY = btnFrame.minY
+            origin = NSPoint(x: clampedX, y: max(visible.minY + 6, topY - height))
+        }
+        panel.setFrame(NSRect(origin: origin, size: NSSize(width: width, height: height)), display: true)
     }
 
     func togglePopover() {
-        let p = ensurePopover()
-        if p.isShown {
-            p.performClose(nil)
+        let panel = ensureStatusPanel()
+        if panel.isVisible {
+            closeStatusPanel()
         } else {
             showPopover()
         }
     }
 
     func showPopover() {
-        guard let button = statusItem?.button else { return }
-        let p = ensurePopover()
+        let panel = ensureStatusPanel()
         prefs.refreshAvailability()
-        p.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
-        NSApp.activate(ignoringOtherApps: true)
+        prefs.refreshWeights()
+        positionStatusPanel()
+        activateApp()
+        panel.makeKeyAndOrderFront(nil)
+        panel.orderFrontRegardless()
+        installDismissMonitors()
+    }
+
+    func closeStatusPanel() {
+        statusPanel?.orderOut(nil)
+        removeDismissMonitors()
+    }
+
+    private func isPointInStatusUI(_ point: NSPoint) -> Bool {
+        if let panel = statusPanel, panel.isVisible, panel.frame.contains(point) { return true }
+        if let btnFrame = statusItem?.button?.window?.frame, btnFrame.contains(point) { return true }
+        return false
+    }
+
+    private func installDismissMonitors() {
+        removeDismissMonitors()
+        globalClickMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] _ in
+            guard let self, !self.isPointInStatusUI(NSEvent.mouseLocation) else { return }
+            self.closeStatusPanel()
+        }
+        localClickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { [weak self] event in
+            guard let self, let panel = self.statusPanel, panel.isVisible else { return event }
+            let win = event.window
+            if win === panel || win === self.statusItem?.button?.window || self.isPointInStatusUI(NSEvent.mouseLocation) {
+                return event
+            }
+            self.closeStatusPanel()
+            return event
+        }
+    }
+
+    private func removeDismissMonitors() {
+        if let m = globalClickMonitor { NSEvent.removeMonitor(m); globalClickMonitor = nil }
+        if let m = localClickMonitor { NSEvent.removeMonitor(m); localClickMonitor = nil }
     }
 
     func menu() -> NSMenu {
@@ -317,24 +430,29 @@ final class Delegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func openStartupChooser(step: SetupStep = .provider) {
-        popover?.performClose(nil)
+        closeStatusPanel()
         setupNav.step = step
         prefs.refreshAvailability()
         prefs.refreshWeights()
         if startupWindow == nil {
-            let controller = NSHostingController(rootView: StartupChooserView(prefs: prefs, setupNav: setupNav, actions: actions))
-            let win = NSWindow(contentViewController: controller)
+            let win = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 600, height: 660),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                backing: .buffered,
+                defer: false
+            )
+            win.contentView = FirstMouseHost(rootView: StartupChooserView(prefs: prefs, setupNav: setupNav, actions: actions))
             win.title = "Silent Dive · Setup"
             win.titlebarAppearsTransparent = true
-            win.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             win.minSize = NSSize(width: 580, height: 580)
             win.setContentSize(NSSize(width: 600, height: 660))
             win.isReleasedWhenClosed = false
             win.center()
             startupWindow = win
         }
-        NSApp.activate(ignoringOtherApps: true)
+        activateApp()
         startupWindow?.makeKeyAndOrderFront(nil)
+        startupWindow?.orderFrontRegardless()
     }
 
     // MARK: - Lip-Reader Weights (Upload / Download Base / Record & Tune)
@@ -542,27 +660,32 @@ final class Delegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     }
 
     func openSettings(tab: SettingsTab) {
-        popover?.performClose(nil)
+        closeStatusPanel()
         nav.tab = tab
         prefs.refreshAvailability()
         prefs.refreshProfiles()
         prefs.refreshPermissions()
         if settingsWindow == nil {
-            let controller = NSHostingController(
+            let win = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 720, height: 600),
+                styleMask: [.titled, .closable, .miniaturizable, .resizable],
+                backing: .buffered,
+                defer: false
+            )
+            win.contentView = FirstMouseHost(
                 rootView: SettingsWindowView(prefs: prefs, appState: appState, nav: nav, actions: actions)
             )
-            let win = NSWindow(contentViewController: controller)
             win.title = "Silent Dive Settings"
             win.titlebarAppearsTransparent = true
-            win.styleMask = [.titled, .closable, .miniaturizable, .resizable]
             win.minSize = NSSize(width: 660, height: 540)
             win.setContentSize(NSSize(width: 720, height: 600))
             win.isReleasedWhenClosed = false
             win.center()
             settingsWindow = win
         }
-        NSApp.activate(ignoringOtherApps: true)
+        activateApp()
         settingsWindow?.makeKeyAndOrderFront(nil)
+        settingsWindow?.orderFrontRegardless()
     }
 
     func showDialog(doodle: Doodle, title: String, detail: String, accent: Color, primary: String, secondary: String? = nil) -> Bool {
@@ -598,11 +721,12 @@ final class Delegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
                 panel.close()
             }
         )
-        let host = NSHostingController(rootView: view)
-        panel.contentViewController = host
-        let fit = host.view.fittingSize
+        let host = FirstMouseHost(rootView: view)
+        panel.contentView = host
+        let fit = host.fittingSize
         panel.setContentSize(NSSize(width: 440, height: max(170, min(fit.height, 420))))
         panel.center()
+        activateApp()
         NSApp.runModal(for: panel)
         return accepted
         #endif
@@ -651,7 +775,7 @@ final class Delegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
             )
             return
         }
-        popover?.performClose(nil)
+        closeStatusPanel()
         start()
     }
 

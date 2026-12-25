@@ -6,6 +6,7 @@
 from __future__ import annotations
 
 import os
+import plistlib
 import shutil
 import signal
 import subprocess
@@ -17,7 +18,8 @@ from . import ROOT, VENDOR
 MACOS_DIR = ROOT / "macos"
 UI_DIR = Path(__file__).with_name("ui")
 APP_SOURCES = (MACOS_DIR / "main.swift", MACOS_DIR / "AppCore.swift", MACOS_DIR / "AppViews.swift")
-BINARY = VENDOR / "silent-dive-app"
+APP_BUNDLE = VENDOR / "SilentDive.app"
+BINARY = APP_BUNDLE / "Contents/MacOS/SilentDive"
 
 
 def sources() -> list[Path]:
@@ -25,7 +27,7 @@ def sources() -> list[Path]:
 
 
 def build(force: bool = False) -> Path:
-    """Compile the macOS status bar app binary into vendor/silent-dive-app (cached by mtime)."""
+    """Compile the macOS status bar app into a proper signed .app bundle in vendor/SilentDive.app (cached by mtime)."""
     if bundled := os.environ.get("SILENT_DIVE_APP_BIN"):
         return Path(bundled)
     files = sources()
@@ -33,11 +35,26 @@ def build(force: bool = False) -> Path:
     if missing:
         raise RuntimeError(f"Missing macOS app sources: {', '.join(str(p) for p in missing)}")
     newest = max(p.stat().st_mtime for p in files)
-    if force or not BINARY.exists() or BINARY.stat().st_mtime < newest:
+    plist_path = APP_BUNDLE / "Contents/Info.plist"
+    if force or not BINARY.exists() or not plist_path.exists() or BINARY.stat().st_mtime < newest:
         if not shutil.which("swiftc"):
             raise RuntimeError("The Silent Dive Mac app needs Apple's Swift compiler: xcode-select --install")
         print("Building the Silent Dive menu bar app (once)...", flush=True)
         BINARY.parent.mkdir(parents=True, exist_ok=True)
+        plist_path.write_bytes(
+            plistlib.dumps({
+                "CFBundleIdentifier": "com.johntomlinsonn.SilentDive.dev",
+                "CFBundleName": "Silent Dive",
+                "CFBundleExecutable": "SilentDive",
+                "CFBundlePackageType": "APPL",
+                "CFBundleShortVersionString": "0.2.0",
+                "CFBundleVersion": "0.2.0",
+                "LSMinimumSystemVersion": "15.0",
+                "LSUIElement": True,
+                "NSCameraUsageDescription": "Read your lips while you hold right Option. Deactivate to turn off the camera.",
+                "NSAppleEventsUsageDescription": "Carry out your commands in other Mac apps.",
+            })
+        )
         fresh = BINARY.with_suffix(".new")
         done = subprocess.run(
             ["swiftc", "-target", "arm64-apple-macos15", "-O", "-swift-version", "5", *map(str, files), "-o", str(fresh)],
@@ -48,6 +65,7 @@ def build(force: bool = False) -> Path:
             fresh.unlink(missing_ok=True)
             raise RuntimeError(f"Silent Dive menu bar app did not build:\n{done.stderr[-2000:]}")
         fresh.replace(BINARY)
+        subprocess.run(["codesign", "--force", "--sign", "-", str(APP_BUNDLE)], capture_output=True)
     return BINARY
 
 

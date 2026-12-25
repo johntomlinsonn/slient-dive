@@ -460,6 +460,8 @@ final class Preferences: ObservableObject {
     @Published var recorderStatus = ""
 
     private var loading = false
+    private var keychainCache: [String: String] = [:]
+    private let keychainLock = NSLock()
     let home: URL
     let defaults: UserDefaults
 
@@ -498,8 +500,18 @@ final class Preferences: ObservableObject {
     func apiKey(for id: String) -> String {
         if let mem = sessionKeys[id], !mem.isEmpty { return mem }
         if saveKeysInKeychain {
-            let kc = KeychainStore.get("api-key-\(id)")
-            if !kc.isEmpty { return kc }
+            keychainLock.lock()
+            let cached = keychainCache[id]
+            keychainLock.unlock()
+            if let cached {
+                if !cached.isEmpty { return cached }
+            } else if defaults.bool(forKey: "hasKey-\(id)") {
+                let kc = KeychainStore.get("api-key-\(id)")
+                keychainLock.lock()
+                keychainCache[id] = kc
+                keychainLock.unlock()
+                if !kc.isEmpty { return kc }
+            }
         }
         let spec = providerSpec(id)
         let env = ProcessInfo.processInfo.environment
@@ -512,11 +524,26 @@ final class Preferences: ObservableObject {
     func setAPIKey(_ value: String, for id: String) {
         let trimmed = value.trimmingCharacters(in: .whitespacesAndNewlines)
         sessionKeys[id] = trimmed
+        keychainLock.lock()
+        keychainCache[id] = trimmed
+        keychainLock.unlock()
         if saveKeysInKeychain {
             KeychainStore.set(trimmed, for: "api-key-\(id)")
+            defaults.set(!trimmed.isEmpty, forKey: "hasKey-\(id)")
+        } else {
+            defaults.set(false, forKey: "hasKey-\(id)")
         }
         connectionCheck = nil
         objectWillChange.send()
+    }
+
+    private func hasFastKeyHint(for spec: ProviderSpec, env: [String: String]) -> Bool {
+        if let mem = sessionKeys[spec.id], !mem.isEmpty { return true }
+        if saveKeysInKeychain && defaults.bool(forKey: "hasKey-\(spec.id)") { return true }
+        for envName in ([spec.envKey] + spec.altEnvKeys).filter({ !$0.isEmpty }) {
+            if let v = env[envName], !v.isEmpty { return true }
+        }
+        return false
     }
 
     func effectiveModel(for id: String? = nil) -> String {
@@ -973,6 +1000,8 @@ final class Preferences: ObservableObject {
     }
 
     func refreshAvailability() {
+        let env = ProcessInfo.processInfo.environment
+        let keyHints = Dictionary(uniqueKeysWithValues: allProviders.map { ($0.id, hasFastKeyHint(for: $0, env: env)) })
         DispatchQueue.global(qos: .userInitiated).async {
             let ollamaRunning = Self.probeHTTP("http://127.0.0.1:11434/api/tags")
             let lmStudioRunning = Self.probeHTTP("http://127.0.0.1:1234/v1/models")
@@ -997,7 +1026,7 @@ final class Preferences: ObservableObject {
                     map[spec.id] = ProviderAvailability(available: installed, badge: installed ? "Installed" : "Not installed")
                 } else if spec.isLocal {
                     map[spec.id] = ProviderAvailability(available: true, badge: "Local URL")
-                } else if !self.apiKey(for: spec.id).isEmpty {
+                } else if keyHints[spec.id] == true {
                     map[spec.id] = ProviderAvailability(available: true, badge: "Key saved")
                 } else {
                     map[spec.id] = ProviderAvailability(available: false, badge: spec.needsKey ? "API key" : "Custom")

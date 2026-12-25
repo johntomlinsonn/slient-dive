@@ -571,6 +571,8 @@ struct StatusPopoverView: View {
     @ObservedObject var prefs: Preferences
     @ObservedObject var appState: AppState
     let actions: AppActions
+    var floatingCard: Bool = false
+    var onLayoutChange: (() -> Void)? = nil
     @StateObject private var ui = PopoverUIState()
 
     private var quickProviders: [ProviderSpec] {
@@ -681,6 +683,7 @@ struct StatusPopoverView: View {
                     Button {
                         ui.showingQuickSwitch.toggle()
                         if ui.showingQuickSwitch { prefs.refreshAvailability() }
+                        DispatchQueue.main.async { onLayoutChange?() }
                     } label: {
                         HStack(spacing: 3) {
                             Text(verbatim: ui.showingQuickSwitch ? "Done" : "Change")
@@ -722,6 +725,7 @@ struct StatusPopoverView: View {
                                 prefs.provider = spec.id
                                 prefs.needsRestartToApply = true
                                 ui.showingQuickSwitch = false
+                                DispatchQueue.main.async { onLayoutChange?() }
                                 if spec.needsKey && prefs.apiKey(for: spec.id).isEmpty {
                                     actions.openSettings(.provider)
                                 }
@@ -804,7 +808,23 @@ struct StatusPopoverView: View {
         }
         .padding(16)
         .frame(width: 348)
-        .background(Paper.surface)
+        .fixedSize(horizontal: false, vertical: true)
+        .modifier(FloatingPaperModifier(floating: floatingCard))
+    }
+}
+
+private struct FloatingPaperModifier: ViewModifier {
+    let floating: Bool
+    func body(content: Content) -> some View {
+        if floating {
+            content
+                .paper(RoundedRectangle(cornerRadius: 14, style: .continuous))
+                .padding(.horizontal, 18)
+                .padding(.top, 8)
+                .padding(.bottom, 22)
+        } else {
+            content.background(Paper.surface)
+        }
     }
 }
 

@@ -26,10 +26,13 @@ func testApp(_ delegate: Delegate) {
     prefs.blockedApps = []
     precondition(prefs.arguments == ["--participant", "default", "--ask", "balanced", "--no-planner"])
 
-    // Menu & popover checks
+    // Menu & Quiet Ink floating status panel checks
     precondition(delegate.menu().item(withTitle: "Activate")?.target === delegate)
-    let popover = delegate.ensurePopover()
-    precondition(popover.contentViewController != nil)
+    let statusPanel = delegate.ensureStatusPanel()
+    precondition(statusPanel.canBecomeKey, "Status panel must be able to become key")
+    precondition(statusPanel.contentView?.acceptsFirstMouse(for: nil) == true, "Status panel must accept first mouse clicks")
+    delegate.positionStatusPanel()
+    precondition(statusPanel.frame.width >= 348 && statusPanel.frame.height >= 240)
 
     // Startup Setup window (both Step 1 Provider and Step 2 Weights)
     delegate.openStartupChooser(step: .provider)
