@@ -19,7 +19,7 @@ final class StatusPanel: NSPanel {
     init(contentView: NSView) {
         super.init(
             contentRect: NSRect(x: 0, y: 0, width: 384, height: 390),
-            styleMask: [.borderless],
+            styleMask: [.borderless, .nonactivatingPanel],
             backing: .buffered,
             defer: false
         )
@@ -49,6 +49,51 @@ final class StatusPanel: NSPanel {
             return
         }
         super.keyDown(with: event)
+    }
+}
+
+/// Non-blocking Quiet Ink confirmation/notice panel (matches OverlayPanel in panel.swift: accepts first click and Return/Esc without freezing the app).
+final class DialogPanel: NSPanel {
+    var onConfirm: (() -> Void)?
+    var onCancel: (() -> Void)?
+
+    init(contentView: NSView) {
+        super.init(
+            contentRect: NSRect(x: 0, y: 0, width: 476, height: 240),
+            styleMask: [.borderless, .nonactivatingPanel],
+            backing: .buffered,
+            defer: false
+        )
+        level = .floating
+        isOpaque = false
+        backgroundColor = .clear
+        hasShadow = false
+        hidesOnDeactivate = false
+        isFloatingPanel = true
+        becomesKeyOnlyIfNeeded = false
+        ignoresMouseEvents = false
+        isReleasedWhenClosed = false
+        collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        self.contentView = contentView
+    }
+
+    override var canBecomeKey: Bool { true }
+    override var canBecomeMain: Bool { false }
+
+    override func cancelOperation(_ sender: Any?) {
+        onCancel?()
+    }
+
+    override func keyDown(with event: NSEvent) {
+        guard !event.isARepeat, event.modifierFlags.intersection([.command, .control]).isEmpty else {
+            super.keyDown(with: event)
+            return
+        }
+        switch event.keyCode {
+        case 36, 76: onConfirm?()
+        case 53: onCancel?()
+        default: super.keyDown(with: event)
+        }
     }
 }
 
@@ -110,6 +155,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
 
     var statusItem: NSStatusItem?
     var statusPanel: StatusPanel?
+    var dialogPanel: DialogPanel?
     var settingsWindow: NSWindow?
     var startupWindow: NSWindow?
     var window: NSWindow? { settingsWindow }  // compatibility alias for native tests
@@ -137,41 +183,45 @@ final class Delegate: NSObject, NSApplicationDelegate {
     }
 
     private func wireActions() {
-        actions.toggle = { [weak self] in self?.toggle() }
-        actions.restart = { [weak self] in self?.restart() }
-        actions.openSettings = { [weak self] tab in self?.openSettings(tab: tab) }
-        actions.openChooser = { [weak self] step in self?.openStartupChooser(step: step) }
+        actions.toggle = { [weak self] in DispatchQueue.main.async { self?.toggle() } }
+        actions.restart = { [weak self] in DispatchQueue.main.async { self?.restart() } }
+        actions.openSettings = { [weak self] tab in DispatchQueue.main.async { self?.openSettings(tab: tab) } }
+        actions.openChooser = { [weak self] step in DispatchQueue.main.async { self?.openStartupChooser(step: step) } }
         actions.closeChooser = { [weak self] in
-            self?.startupWindow?.close()
-            self?.showPopover()
+            DispatchQueue.main.async {
+                self?.startupWindow?.close()
+                self?.showPopover()
+            }
         }
         actions.saveAndActivate = { [weak self] in
-            guard let self else { return }
-            if let err = self.prefs.validationError() {
-                _ = self.showDialog(doodle: .unsure, title: "Check Provider Settings", detail: err, accent: Paper.rose, primary: "OK")
-                return
-            }
-            self.prefs.refreshWeights()
-            guard self.prefs.weightStatus.hasBaseWeights else {
-                self.openStartupChooser(step: .weights)
-                return
-            }
-            self.startupWindow?.close()
-            if self.worker == nil {
-                self.toggle()
-            } else {
-                self.restart()
+            DispatchQueue.main.async {
+                guard let self else { return }
+                if let err = self.prefs.validationError() {
+                    self.showDialog(doodle: .unsure, title: "Check Provider Settings", detail: err, accent: Paper.rose, primary: "OK")
+                    return
+                }
+                self.prefs.refreshWeights()
+                guard self.prefs.weightStatus.hasBaseWeights else {
+                    self.openStartupChooser(step: .weights)
+                    return
+                }
+                self.startupWindow?.close()
+                if self.worker == nil {
+                    self.toggle()
+                } else {
+                    self.restart()
+                }
             }
         }
-        actions.importWeights = { [weak self] in self?.pickAndImportWeights() }
-        actions.downloadBaseWeights = { [weak self] in self?.downloadBaseWeights() }
-        actions.cancelWeightDownload = { [weak self] in self?.cancelWeightDownload() }
-        actions.startRecorder = { [weak self] profile in self?.startRecorder(profile: profile) }
-        actions.stopRecorder = { [weak self] in self?.stopRecorder() }
+        actions.importWeights = { [weak self] in DispatchQueue.main.async { self?.pickAndImportWeights() } }
+        actions.downloadBaseWeights = { [weak self] in DispatchQueue.main.async { self?.downloadBaseWeights() } }
+        actions.cancelWeightDownload = { [weak self] in DispatchQueue.main.async { self?.cancelWeightDownload() } }
+        actions.startRecorder = { [weak self] profile in DispatchQueue.main.async { self?.startRecorder(profile: profile) } }
+        actions.stopRecorder = { [weak self] in DispatchQueue.main.async { self?.stopRecorder() } }
         actions.openRecorderBrowser = {
             if let url = URL(string: "http://localhost:8767") { NSWorkspace.shared.open(url) }
         }
-        actions.quit = { NSApp.terminate(nil) }
+        actions.quit = { DispatchQueue.main.async { NSApp.terminate(nil) } }
         actions.revealDataFolder = { [weak self] in
             guard let self else { return }
             try? FileManager.default.createDirectory(at: self.prefs.home, withIntermediateDirectories: true)
@@ -688,21 +738,34 @@ final class Delegate: NSObject, NSApplicationDelegate {
         settingsWindow?.orderFrontRegardless()
     }
 
-    func showDialog(doodle: Doodle, title: String, detail: String, accent: Color, primary: String, secondary: String? = nil) -> Bool {
-        #if APP_TEST || DOCK_TEST
-        return true
-        #else
-        NSApp.activate(ignoringOtherApps: true)
-        var accepted = false
-        let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 440, height: 220),
-            styleMask: [.titled, .closable],
-            backing: .buffered,
-            defer: false
-        )
-        panel.title = "Silent Dive"
-        panel.titlebarAppearsTransparent = true
-        panel.isReleasedWhenClosed = false
+    func closeDialog() {
+        dialogPanel?.orderOut(nil)
+        dialogPanel = nil
+    }
+
+    /// Shows a non-blocking Quiet Ink confirmation or notice dialog (never freezes the status bar or app).
+    func showDialog(
+        doodle: Doodle,
+        title: String,
+        detail: String,
+        accent: Color,
+        primary: String,
+        secondary: String? = nil,
+        onPrimary: @escaping () -> Void = {},
+        onCancel: @escaping () -> Void = {}
+    ) {
+        closeStatusPanel()
+        closeDialog()
+
+        let finishPrimary = { [weak self] in
+            self?.closeDialog()
+            DispatchQueue.main.async { onPrimary() }
+        }
+        let finishCancel = { [weak self] in
+            self?.closeDialog()
+            DispatchQueue.main.async { onCancel() }
+        }
+
         let view = QuietDialogView(
             doodle: doodle,
             title: title,
@@ -710,25 +773,23 @@ final class Delegate: NSObject, NSApplicationDelegate {
             accent: accent,
             primaryTitle: primary,
             secondaryTitle: secondary,
-            onPrimary: {
-                accepted = true
-                NSApp.stopModal(withCode: .OK)
-                panel.close()
-            },
-            onSecondary: secondary == nil ? nil : {
-                accepted = false
-                NSApp.stopModal(withCode: .cancel)
-                panel.close()
-            }
+            floatingCard: true,
+            onPrimary: finishPrimary,
+            onSecondary: secondary == nil ? nil : finishCancel
         )
         let host = FirstMouseHost(rootView: view)
-        panel.contentView = host
+        let panel = DialogPanel(contentView: host)
+        panel.onConfirm = finishPrimary
+        panel.onCancel = secondary == nil ? finishPrimary : finishCancel
+        host.layoutSubtreeIfNeeded()
         let fit = host.fittingSize
-        panel.setContentSize(NSSize(width: 440, height: max(170, min(fit.height, 420))))
+        panel.setContentSize(NSSize(width: max(476, fit.width), height: max(190, min(fit.height, 440))))
         panel.center()
+        dialogPanel = panel
+        #if !(APP_TEST || DOCK_TEST)
         activateApp()
-        NSApp.runModal(for: panel)
-        return accepted
+        panel.makeKeyAndOrderFront(nil)
+        panel.orderFrontRegardless()
         #endif
     }
 
@@ -737,10 +798,18 @@ final class Delegate: NSObject, NSApplicationDelegate {
     }
 
     func toggle(skipConfirm: Bool = false) {
+        closeStatusPanel()
         if worker != nil { stop(); return }
         if let err = prefs.validationError() {
-            _ = showDialog(doodle: .unsure, title: "Check Settings", detail: err, accent: Paper.rose, primary: "Open Settings")
-            openSettings(tab: .provider)
+            showDialog(
+                doodle: .unsure,
+                title: "Check Settings",
+                detail: err,
+                accent: Paper.rose,
+                primary: "Open Settings",
+                secondary: "Cancel",
+                onPrimary: { [weak self] in self?.openSettings(tab: .provider) }
+            )
             return
         }
         prefs.refreshWeights()
@@ -755,23 +824,31 @@ final class Delegate: NSObject, NSApplicationDelegate {
                 ? "Using your local repo environment (\(prefs.home.path)). The camera stays on until you deactivate."
                 : "The camera stays on until you deactivate. Grant Accessibility to Silent Dive for right Option."
             let detail = "\(setupHint)\n\nProvider: \(prefs.providerSummary())\nWeights: \(weightSummary)\n\(prefs.currentSpec.hint)"
-            guard showDialog(
+            showDialog(
                 doodle: .confirm,
                 title: mode,
                 detail: detail,
                 accent: Paper.ochre,
                 primary: "Activate",
-                secondary: "Cancel"
-            ) else { return }
+                secondary: "Cancel",
+                onPrimary: { [weak self] in self?.finishActivate() }
+            )
+            return
         }
+        finishActivate()
+    }
+
+    private func finishActivate() {
         let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         guard AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary) else {
-            _ = showDialog(
+            showDialog(
                 doodle: .unsure,
                 title: "Enable Accessibility",
                 detail: "Allow Silent Dive (or Terminal when running from Terminal) in System Settings → Privacy & Security → Accessibility. Then reopen Silent Dive.",
                 accent: Paper.ochre,
-                primary: "OK"
+                primary: "Open Settings",
+                secondary: "Close",
+                onPrimary: { [weak self] in self?.actions.openPrivacyPane("Privacy_Accessibility") }
             )
             return
         }
@@ -794,7 +871,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         } else {
             guard let startScript = Bundle.main.resourceURL?.appending(path: "start.sh").path,
                   FileManager.default.fileExists(atPath: startScript) else {
-                _ = showDialog(
+                showDialog(
                     doodle: .unsure,
                     title: "Couldn’t start",
                     detail: "Missing start.sh inside the app bundle (and SILENT_DIVE_DEV_ROOT is not set).",
@@ -826,7 +903,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
             try task.run()
         } catch {
             appState.lastError = error.localizedDescription
-            _ = showDialog(doodle: .unsure, title: "Couldn’t start", detail: error.localizedDescription, accent: Paper.rose, primary: "OK")
+            showDialog(doodle: .unsure, title: "Couldn’t start", detail: error.localizedDescription, accent: Paper.rose, primary: "OK")
             return
         }
         worker = task
@@ -897,7 +974,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         } else if unexpected {
             let trimmed = recent.trimmingCharacters(in: .whitespacesAndNewlines)
             appState.lastError = trimmed.isEmpty ? "Worker exited unexpectedly." : trimmed
-            _ = showDialog(doodle: .unsure, title: "Silent Dive stopped", detail: appState.lastError, accent: Paper.rose, primary: "OK")
+            showDialog(doodle: .unsure, title: "Silent Dive stopped", detail: appState.lastError, accent: Paper.rose, primary: "OK")
         }
         recent = ""
     }

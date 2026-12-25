@@ -1629,6 +1629,7 @@ struct QuietDialogView: View {
     let accent: Color
     let primaryTitle: String
     let secondaryTitle: String?
+    var floatingCard: Bool = false
     let onPrimary: () -> Void
     let onSecondary: (() -> Void)?
 
@@ -1641,14 +1642,12 @@ struct QuietDialogView: View {
                     .font(.system(size: 15, weight: .semibold))
                     .foregroundStyle(Paper.ink)
                     .fixedSize(horizontal: false, vertical: true)
-                ScrollView {
-                    Text(verbatim: detail)
-                        .font(.system(size: 12.5))
-                        .foregroundStyle(Paper.secondary)
-                        .lineSpacing(2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                .frame(maxHeight: 200)
+                Text(verbatim: detail)
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(Paper.secondary)
+                    .lineSpacing(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 InkRule()
                 HStack(spacing: 8) {
                     Spacer()
@@ -1668,6 +1667,7 @@ struct QuietDialogView: View {
             Capsule().fill(accent).frame(width: 2.5).padding(.vertical, 14).padding(.leading, 6)
         }
         .frame(width: 440)
-        .background(Paper.surface)
+        .fixedSize(horizontal: false, vertical: true)
+        .modifier(FloatingPaperModifier(floating: floatingCard))
     }
 }

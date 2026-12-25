@@ -30,9 +30,27 @@ func testApp(_ delegate: Delegate) {
     precondition(delegate.menu().item(withTitle: "Activate")?.target === delegate)
     let statusPanel = delegate.ensureStatusPanel()
     precondition(statusPanel.canBecomeKey, "Status panel must be able to become key")
+    precondition(statusPanel.styleMask.contains(.nonactivatingPanel), "Status panel must be a non-activating panel for instant first-click")
     precondition(statusPanel.contentView?.acceptsFirstMouse(for: nil) == true, "Status panel must accept first mouse clicks")
     delegate.positionStatusPanel()
     precondition(statusPanel.frame.width >= 348 && statusPanel.frame.height >= 240)
+
+    // Non-blocking Quiet Ink dialog panel check (never freezes the app with runModal)
+    var confirmed = false
+    delegate.showDialog(
+        doodle: .confirm,
+        title: "Test dialog?",
+        detail: "Verify non-blocking Quiet Ink panel",
+        accent: Paper.ochre,
+        primary: "Confirm",
+        secondary: "Cancel",
+        onPrimary: { confirmed = true }
+    )
+    precondition(delegate.dialogPanel != nil && delegate.dialogPanel?.canBecomeKey == true)
+    precondition(delegate.dialogPanel?.styleMask.contains(.nonactivatingPanel) == true)
+    delegate.dialogPanel?.onConfirm?()
+    RunLoop.main.run(until: Date().addingTimeInterval(0.05))
+    precondition(confirmed && delegate.dialogPanel == nil)
 
     // Startup Setup window (both Step 1 Provider and Step 2 Weights)
     delegate.openStartupChooser(step: .provider)
