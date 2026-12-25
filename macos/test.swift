@@ -1,43 +1,133 @@
 import AppKit
 
-// Compile into a temporary test executable with its own defaults domain.
-func testDock(_ delegate: Delegate) {
-    let prefs = delegate.prefs
+// Native automated checks for the Silent Dive status bar app (compiled into a temporary executable).
+func testApp(_ delegate: Delegate) {
+    KeychainStore.useMemoryOnly = true
+    precondition(NSApp.activationPolicy() == .accessory, "Silent Dive must run as a status bar (.accessory) app, not in the Dock")
+
+    delegate.installStatusItem()
+    precondition(delegate.statusItem != nil, "Status item must be created")
+    precondition(delegate.statusItem?.button?.image?.isTemplate == true, "Status bar icon must be a template image")
+
+    let tmpHome = URL(fileURLWithPath: NSTemporaryDirectory()).appending(path: "sd-app-test-\(UUID().uuidString)")
+    try! FileManager.default.createDirectory(at: tmpHome, withIntermediateDirectories: true)
+    defer { try? FileManager.default.removeItem(at: tmpHome) }
+
+    let domain = "com.johntomlinsonn.SilentDive.test.\(UUID().uuidString)"
+    let ud = UserDefaults(suiteName: domain)!
+    defer { ud.removePersistentDomain(forName: domain) }
+
+    let prefs = Preferences(home: tmpHome, defaults: ud)
     prefs.provider = "off"
     prefs.participant = "default"
     prefs.extra = false
     prefs.free = false
-    precondition(prefs.arguments == ["--participant", "default", "--no-planner"])
+    prefs.askLevel = "balanced"
+    prefs.blockedApps = []
+    precondition(prefs.arguments == ["--participant", "default", "--ask", "balanced", "--no-planner"])
+
+    // Menu & popover checks
     precondition(delegate.menu().item(withTitle: "Activate")?.target === delegate)
-    delegate.settings()
-    delegate.window?.layoutIfNeeded()
-    NSLog("Settings bounds %@", NSStringFromRect(delegate.window!.contentView!.bounds))
-    precondition(delegate.window?.contentView?.bounds.width == 470)
+    let popover = delegate.ensurePopover()
+    precondition(popover.contentViewController != nil)
+
+    // Startup Setup window (both Step 1 Provider and Step 2 Weights)
+    delegate.openStartupChooser(step: .provider)
+    delegate.startupWindow?.layoutIfNeeded()
+    precondition((delegate.startupWindow?.contentView?.bounds.width ?? 0) >= 580)
+    delegate.openStartupChooser(step: .weights)
+    delegate.startupWindow?.layoutIfNeeded()
+    precondition(delegate.setupNav.step == .weights)
+    delegate.startupWindow?.close()
+
+    // Lip-reader weights: starts empty (never auto-downloaded), then supports importing user weights
+    precondition(!prefs.weightStatus.hasBaseWeights)
+    let srcDir = tmpHome.appending(path: "ImportSource")
+    try! FileManager.default.createDirectory(at: srcDir, withIntermediateDirectories: true)
+    for name in ["chaplin.pth", "chaplin.json", "lm.pth", "lm.json", "tuned-alice.pth", "tuned-alice.json"] {
+        try! Data("stub".utf8).write(to: srcDir.appending(path: name))
+    }
+    let imported = prefs.importWeights(from: [srcDir])
+    precondition(imported.ok, "Expected weight import to succeed: \(imported.message)")
+    precondition(prefs.weightStatus.hasBaseWeights)
+    precondition(prefs.weightStatus.isProfileTuned("alice"))
+    precondition(prefs.participant == "alice")
+    prefs.participant = "default"
+
+    // Settings window across all 4 tabs
+    for tab in SettingsTab.allCases {
+        delegate.openSettings(tab: tab)
+        delegate.settingsWindow?.layoutIfNeeded()
+        precondition((delegate.settingsWindow?.contentView?.bounds.width ?? 0) >= 640)
+    }
+    delegate.settingsWindow?.close()
+
+    // Ask levels, blocked apps, speed, extra flags, instructions persistence
     prefs.extra = true
     prefs.free = true
-    precondition(prefs.arguments.suffix(2) == ["--free-text", "--more-commands"])
-    prefs.key = "test-only"
-    for provider in providers.dropFirst() {
-        prefs.provider = provider
+    prefs.saveTakes = true
+    prefs.askLevel = "relaxed"
+    prefs.addBlockedApp("1Password")
+    prefs.addBlockedApp("Terminal")
+    prefs.instructions = "Use Apple Mail for email."
+    let args = prefs.arguments
+    precondition(args.contains("--no-planner"))
+    precondition(args.contains("--free-text"))
+    precondition(args.contains("--more-commands"))
+    precondition(args.contains("--save-takes"))
+    precondition(args.contains("--no-trust-checks"))
+    precondition(args.contains("--ask") && args.contains("relaxed"))
+    precondition(args.contains("--block-app") && args.contains("1Password") && args.contains("Terminal"))
+
+    // Reload from runs/config.json + runs/instructions.txt
+    let freshUD = UserDefaults(suiteName: domain + ".reload")!
+    defer { freshUD.removePersistentDomain(forName: domain + ".reload") }
+    let reloaded = Preferences(home: tmpHome, defaults: freshUD)
+    precondition(reloaded.askLevel == "relaxed")
+    precondition(reloaded.blockedApps == ["1Password", "Terminal"])
+    precondition(reloaded.instructions == "Use Apple Mail for email.")
+
+    // Universal provider environment & key isolation checks
+    prefs.setAPIKey("sk-openrouter-test", for: "openrouter")
+    prefs.setAPIKey("sk-openai-test", for: "openai")
+    prefs.setAPIKey("sk-anthropic-test", for: "anthropic")
+    prefs.setAPIKey("sk-gemini-test", for: "gemini")
+    prefs.baseURLs["openai-compatible"] = "https://gateway.example.com/v1"
+    prefs.models["openai"] = "gpt-4.1-mini"
+
+    for spec in allProviders where spec.id != "off" {
+        prefs.provider = spec.id
         let env = prefs.environment()
-        precondition(env["SILENT_DIVE_BRAIN"] == provider)
-        precondition((env["OPENROUTER_API_KEY"] != nil) == (provider == "openrouter"))
-        precondition(prefs.arguments == ["--participant", "default", "--more-commands"])
-        precondition(Preferences().provider == provider)
+        precondition(env["SILENT_DIVE_BRAIN"] == spec.id)
+        precondition(env["SILENT_DIVE_APP"] == "1")
+        precondition((env["OPENROUTER_API_KEY"] != nil) == (spec.id == "openrouter"))
+        precondition((env["OPENAI_API_KEY"] != nil) == (spec.id == "openai"))
+        precondition((env["ANTHROPIC_API_KEY"] != nil) == (spec.id == "anthropic"))
+        precondition((env["GEMINI_API_KEY"] != nil) == (spec.id == "gemini"))
+        if spec.id == "openai" {
+            precondition(env["SILENT_DIVE_MODEL"] == "gpt-4.1-mini")
+        }
+        if spec.id == "openai-compatible" {
+            precondition(env["SILENT_DIVE_BASE_URL"] == "https://gateway.example.com/v1")
+        }
     }
-    delegate.window?.close()
+
+    // Worker lifecycle checks
     let task = Process()
     task.executableURL = URL(fileURLWithPath: "/bin/sleep")
     task.arguments = ["15"]
     try! task.run()
     delegate.worker = task
+    delegate.appState.starting = true
     precondition(delegate.menu().item(withTitle: "Deactivate") != nil)
     delegate.update("Hold right Option, mouth a request", false)
     precondition(delegate.status == "Active · Dry run")
+    precondition(delegate.appState.running && !delegate.appState.starting)
     delegate.stop()
     task.waitUntilExit()
     precondition(task.terminationReason == .uncaughtSignal)
     delegate.finished()
-    precondition(delegate.status == "Inactive" && delegate.worker == nil)
-    print("Dock checks passed")
+    precondition(delegate.status == "Inactive" && delegate.worker == nil && !delegate.appState.running)
+
+    print("Status bar app checks passed")
 }

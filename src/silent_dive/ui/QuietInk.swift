@@ -3,14 +3,16 @@ import AppKit
 import SwiftUI
 
 /// One colour for the system's light mode and one for its dark mode, changing with it.
-private func tone(_ light: UInt32, _ dark: UInt32) -> Color {
+func tone(_ light: UInt32, _ dark: UInt32) -> Color {
     Color(nsColor: NSColor(name: nil) { look in
         NSColor(hexColor(look.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light))
     })
 }
 
-private enum Paper {
+enum Paper {
     static let surface = tone(0xFAFAF8, 0x1E1E1C)
+    static let elevated = tone(0xFFFFFF, 0x252522)
+    static let well = tone(0xF1F0EB, 0x292926)
     static let ink = tone(0x18181A, 0xF3F3EF)
     static let secondary = tone(0x52525B, 0xBDBDB6)
     static let hint = tone(0x64646B, 0xA3A39C)
@@ -23,7 +25,7 @@ private enum Paper {
 
 private let rail: CGFloat = 46
 
-private extension View {
+extension View {
     func paper<S: InsettableShape>(_ shape: S) -> some View {
         background(shape.fill(Paper.surface))
             .overlay(shape.strokeBorder(Paper.edge, lineWidth: 0.75))
@@ -73,8 +75,11 @@ private struct Trace: View {
     }
 }
 
-private struct InkButton: View {
-    let title: String, key: String, solid: Bool
+struct InkButton: View {
+    let title: String
+    var key: String = ""
+    let solid: Bool
+    var disabled: Bool = false
     let action: () -> Void
     @StateObject private var hovering = Flag()
 
@@ -83,16 +88,20 @@ private struct InkButton: View {
         Button(action: action) {
             HStack(spacing: 8) {
                 Text(verbatim: title).font(.system(size: 13, weight: .semibold))
-                Text(verbatim: key).font(.system(size: 11, weight: .medium)).opacity(0.75)
+                if !key.isEmpty {
+                    Text(verbatim: key).font(.system(size: 11, weight: .medium)).opacity(0.75)
+                }
             }
             .foregroundStyle(solid ? Paper.surface : Paper.ink)
             .padding(.horizontal, 14)
             .frame(height: 30)
-            .background(shape.fill(solid ? Paper.ink.opacity(hovering.on ? 0.84 : 1) : Paper.ink.opacity(hovering.on ? 0.08 : 0)))
+            .background(shape.fill(solid ? Paper.ink.opacity(hovering.on && !disabled ? 0.84 : 1) : Paper.ink.opacity(hovering.on && !disabled ? 0.08 : 0)))
             .overlay(shape.strokeBorder(solid ? .clear : Paper.edge, lineWidth: 0.75))
             .contentShape(shape)
+            .opacity(disabled ? 0.45 : 1)
         }
         .buttonStyle(.plain)
+        .disabled(disabled)
         .onHover { hovering.on = $0 }
         .accessibilityLabel(title)
     }

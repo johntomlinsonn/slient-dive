@@ -4,16 +4,24 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-swiftc -D DOCK_TEST macos/main.swift macos/test.swift -o "$out/DockTest"
-"$out/DockTest"
+swiftc -target arm64-apple-macos15 -swift-version 5 -D APP_TEST macos/main.swift macos/AppCore.swift macos/AppViews.swift macos/test.swift src/silent_dive/ui/*.swift -o "$out/AppTest"
+"$out/AppTest"
 ditto -xk dist/Silent-Dive-arm64.zip "$out"
 app="$out/Silent Dive.app"
 codesign --verify --deep --strict "$app"
 plutil -lint "$app/Contents/Info.plist"
+test "$(/usr/libexec/PlistBuddy -c 'Print :LSUIElement' "$app/Contents/Info.plist")" = "true"
 mkdir -p "dist/First Run"
 cd "dist/First Run"
 start="$app/Contents/Resources/start.sh"
-/bin/bash "$start" --check
+# Verify that start.sh refuses to auto-download weights in a fresh folder when not explicitly requested.
+empty_run="$out/EmptyRun"
+mkdir -p "$empty_run"
+if (cd "$empty_run" && /bin/bash "$start" --participant default --no-planner >/dev/null 2>&1); then
+    echo "Expected start.sh to require explicit weight choice when weights are missing" >&2
+    exit 1
+fi
+SILENT_DIVE_AUTO_DOWNLOAD_WEIGHTS=1 /bin/bash "$start" --check
 # An artificial, empty scene must never trigger an action.
 .venv/bin/python - <<'PY'
 import av

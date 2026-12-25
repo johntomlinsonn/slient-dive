@@ -1,226 +1,724 @@
+// Silent Dive macOS status bar app: lives in the menu bar, styled in Quiet Ink, shared by the deployed .app and Terminal startup.
 import AppKit
-import SwiftUI
 import ApplicationServices
+import SwiftUI
 
-let providers = ["off", "local", "claude", "codex", "openrouter"]
-let labels = ["Known commands only", "Local · oMLX", "Claude Code", "Codex", "OpenRouter"]
-let hints = [
-    "Runs locally without a planning model. Unrecognized requests are declined.",
-    "Requires oMLX and a local model. Your requests stay on this Mac.",
-    "Requires the signed-in Claude CLI. Requests, recent history and window content may go to Anthropic.",
-    "Requires the signed-in Codex CLI. Requests, recent history and window content may go to OpenAI.",
-    "Requests, recent history and window content may go to OpenRouter and its model host. Usage may cost money."
-]
+func say(_ text: String) {}  // Satisfies DesignSystem.swift's shared overlay helper
 
-final class Preferences: ObservableObject {
-    @Published var provider = UserDefaults.standard.string(forKey: "provider") ?? "off" {
-        didSet { UserDefaults.standard.set(provider, forKey: "provider") }
-    }
-    @Published var speed = UserDefaults.standard.string(forKey: "speed") ?? "balanced" {
-        didSet { UserDefaults.standard.set(speed, forKey: "speed") }
-    }
-    @Published var extra = UserDefaults.standard.bool(forKey: "extra") {
-        didSet { UserDefaults.standard.set(extra, forKey: "extra") }
-    }
-    @Published var free = UserDefaults.standard.bool(forKey: "free") {
-        didSet { UserDefaults.standard.set(free, forKey: "free") }
-    }
-    @Published var participant = UserDefaults.standard.string(forKey: "participant") ?? "default" {
-        didSet { UserDefaults.standard.set(participant, forKey: "participant") }
-    }
-    @Published var key = ""
-    @Published var act = false
+/// Crisp monochrome Pebble silhouette for the macOS status bar (template image adapts to light/dark menu bars).
+func statusBarIcon(active: Bool, starting: Bool) -> NSImage {
+    let size = NSSize(width: 20, height: 18)
+    let image = NSImage(size: size, flipped: false) { rect in
+        let color = NSColor.labelColor
+        color.setStroke()
+        color.setFill()
 
-    var arguments: [String] {
-        var args = ["--participant", participant]
-        if provider == "off" {
-            args.append("--no-planner")
-            if free { args.append("--free-text") }
+        // Hand-crafted pebble oval slightly off-true, matching PebbleBrush.pebble()
+        let pebble = NSBezierPath()
+        let cx: CGFloat = active || starting ? 8.5 : 10.0
+        let cy: CGFloat = 9.0
+        let rx: CGFloat = 6.6
+        let ry: CGFloat = 5.4
+        pebble.move(to: NSPoint(x: cx - rx, y: cy - 0.5))
+        pebble.curve(to: NSPoint(x: cx, y: cy + ry),
+                     controlPoint1: NSPoint(x: cx - rx, y: cy + ry * 0.78),
+                     controlPoint2: NSPoint(x: cx - rx * 0.55, y: cy + ry))
+        pebble.curve(to: NSPoint(x: cx + rx, y: cy + 0.3),
+                     controlPoint1: NSPoint(x: cx + rx * 0.62, y: cy + ry),
+                     controlPoint2: NSPoint(x: cx + rx, y: cy + ry * 0.72))
+        pebble.curve(to: NSPoint(x: cx, y: cy - ry),
+                     controlPoint1: NSPoint(x: cx + rx, y: cy - ry * 0.78),
+                     controlPoint2: NSPoint(x: cx + rx * 0.52, y: cy - ry))
+        pebble.curve(to: NSPoint(x: cx - rx, y: cy - 0.5),
+                     controlPoint1: NSPoint(x: cx - rx * 0.62, y: cy - ry),
+                     controlPoint2: NSPoint(x: cx - rx, y: cy - ry * 0.68))
+        pebble.close()
+        pebble.lineWidth = 1.65
+        pebble.stroke()
+
+        // Two Pebble eyes
+        NSBezierPath(ovalIn: NSRect(x: cx - 3.3, y: cy + 0.2, width: 2.1, height: 2.3)).fill()
+        NSBezierPath(ovalIn: NSRect(x: cx + 1.1, y: cy + 0.6, width: 2.0, height: 2.2)).fill()
+
+        // Small state indicator dot at top-right when active or starting
+        if active {
+            NSBezierPath(ovalIn: NSRect(x: 15.2, y: 12.2, width: 4.2, height: 4.2)).fill()
+        } else if starting {
+            let ring = NSBezierPath(ovalIn: NSRect(x: 15.4, y: 12.4, width: 3.8, height: 3.8))
+            ring.lineWidth = 1.2
+            ring.stroke()
         }
-        if extra { args.append("--more-commands") }
-        if act { args.append("--act") }
-        return args
+        return true
     }
-
-    func environment() -> [String: String] {
-        var env = ProcessInfo.processInfo.environment
-        let home = NSHomeDirectory()
-        env["PATH"] = "/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin:\(home)/.local/bin:\(home)/.cargo/bin:/Applications/Codex.app/Contents/Resources"
-        env["SILENT_DIVE_BRAIN"] = provider
-        env["SILENT_DIVE_MODEL"] = UserDefaults.standard.string(forKey: "model-\(provider)")
-        env["SILENT_DIVE_SPEED"] = speed
-        env["OPENROUTER_API_KEY"] = provider == "openrouter" ? key : nil
-        return env
-    }
+    image.isTemplate = true
+    return image
 }
 
-struct ModelField: View {
-    @AppStorage var model: String
-    init(_ provider: String) {
-        _model = AppStorage(wrappedValue: "", "model-\(provider)")
-    }
-    var body: some View { TextField("Model", text: $model, prompt: Text("Provider default")) }
-}
-
-struct Settings: View {
-    @ObservedObject var prefs: Preferences
-    var body: some View {
-        Form {
-            Section("Planning") {
-                Picker("Provider", selection: $prefs.provider) {
-                    ForEach(providers.indices, id: \.self) { i in Text(labels[i]).tag(providers[i]) }
-                }
-                if prefs.provider != "off" { ModelField(prefs.provider).id(prefs.provider) }
-                if prefs.provider == "openrouter" {
-                    SecureField("API key", text: $prefs.key, prompt: Text("Until you quit"))
-                }
-                Text(hints[providers.firstIndex(of: prefs.provider) ?? 0]).foregroundStyle(.secondary)
-            }
-            Section("Commands") {
-                Toggle("Allow real actions until I quit", isOn: $prefs.act)
-                Text(prefs.act ? "Misread commands can click or type immediately." : "Dry run shows what would happen without acting.").foregroundStyle(.secondary)
-                Picker("Action speed", selection: $prefs.speed) {
-                    ForEach(["deliberate", "balanced", "fast"], id: \.self) { Text($0.capitalized) }
-                }
-                Toggle("Extra commands (more misreads)", isOn: $prefs.extra)
-                if prefs.provider == "off" { Toggle("Confirm free text with Return", isOn: $prefs.free) }
-                TextField("Reader profile", text: $prefs.participant)
-            }
-            Section {
-                Text("Changes apply on the next activation. Hold right ⌥ to mouth a command or tap it to type. Deactivate to turn the camera off.")
-                Link("Setup and permissions", destination: URL(string: "https://github.com/johntomlinsonn/slient-dive#mac-app")!)
-            }
-        }.formStyle(.grouped).frame(width: 470, height: 615)
-    }
-}
-
-final class Delegate: NSObject, NSApplicationDelegate {
+final class Delegate: NSObject, NSApplicationDelegate, NSPopoverDelegate {
     let prefs = Preferences()
-    var window: NSWindow?
+    let appState = AppState()
+    let nav = SettingsNavState()
+    let setupNav = SetupNavState()
+    let actions = AppActions()
+
+    var statusItem: NSStatusItem?
+    var popover: NSPopover?
+    var settingsWindow: NSWindow?
+    var startupWindow: NSWindow?
+    var window: NSWindow? { settingsWindow }  // compatibility alias for native tests
+
     var worker: Process?
+    var weightDownloadTask: Process?
+    var recorderTask: Process?
     var stopping = false
     var quitting = false
-    var showing = false
-    var status = "Inactive"
+    var restarting = false
+    var status = "Inactive" {
+        didSet {
+            appState.statusText = status
+            updateStatusItem()
+        }
+    }
     var recent = ""
-    let home = URL.applicationSupportDirectory.appending(path: "Silent Dive")
+    private var signalSources: [DispatchSourceSignal] = []
+
+    override init() {
+        super.init()
+        wireActions()
+    }
+
+    private func wireActions() {
+        actions.toggle = { [weak self] in self?.toggle() }
+        actions.restart = { [weak self] in self?.restart() }
+        actions.openSettings = { [weak self] tab in self?.openSettings(tab: tab) }
+        actions.openChooser = { [weak self] step in self?.openStartupChooser(step: step) }
+        actions.closeChooser = { [weak self] in
+            self?.startupWindow?.close()
+            self?.showPopover()
+        }
+        actions.saveAndActivate = { [weak self] in
+            guard let self else { return }
+            if let err = self.prefs.validationError() {
+                _ = self.showDialog(doodle: .unsure, title: "Check Provider Settings", detail: err, accent: Paper.rose, primary: "OK")
+                return
+            }
+            self.prefs.refreshWeights()
+            guard self.prefs.weightStatus.hasBaseWeights else {
+                self.openStartupChooser(step: .weights)
+                return
+            }
+            self.startupWindow?.close()
+            if self.worker == nil {
+                self.toggle()
+            } else {
+                self.restart()
+            }
+        }
+        actions.importWeights = { [weak self] in self?.pickAndImportWeights() }
+        actions.downloadBaseWeights = { [weak self] in self?.downloadBaseWeights() }
+        actions.cancelWeightDownload = { [weak self] in self?.cancelWeightDownload() }
+        actions.startRecorder = { [weak self] profile in self?.startRecorder(profile: profile) }
+        actions.stopRecorder = { [weak self] in self?.stopRecorder() }
+        actions.openRecorderBrowser = {
+            if let url = URL(string: "http://localhost:8767") { NSWorkspace.shared.open(url) }
+        }
+        actions.quit = { NSApp.terminate(nil) }
+        actions.revealDataFolder = { [weak self] in
+            guard let self else { return }
+            try? FileManager.default.createDirectory(at: self.prefs.home, withIntermediateDirectories: true)
+            NSWorkspace.shared.activateFileViewerSelecting([self.prefs.home])
+        }
+        actions.openPrivacyPane = { pane in
+            if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(pane)") {
+                NSWorkspace.shared.open(url)
+            }
+        }
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        installMainMenu()
+        installStatusItem()
+        installSignalHandlers()
+
+        let launch = prefs.applyLaunchArguments(CommandLine.arguments)
+        prefs.refreshAvailability()
+        prefs.refreshProfiles()
+        prefs.refreshPermissions()
+
+        DispatchQueue.main.async {
+            if launch.forceSetup || !self.prefs.hasCompletedSetup || self.prefs.showChooserOnStartup {
+                self.openStartupChooser(step: .provider)
+            } else if !self.prefs.weightStatus.hasBaseWeights {
+                self.openStartupChooser(step: .weights)
+            } else if launch.autoActivate {
+                self.toggle(skipConfirm: true)
+            } else {
+                self.showPopover()
+            }
+        }
+    }
+
+    private func installMainMenu() {
         let bar = NSMenu()
-        let app = NSMenu()
-        bar.addItem(withTitle: "Silent Dive", action: nil, keyEquivalent: "").submenu = app
-        app.addItem(withTitle: "Settings…", action: #selector(settings), keyEquivalent: ",").target = self
-        app.addItem(withTitle: "Quit Silent Dive", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+        let appMenu = NSMenu()
+        bar.addItem(withTitle: "Silent Dive", action: nil, keyEquivalent: "").submenu = appMenu
+        let settingsItem = appMenu.addItem(withTitle: "Settings…", action: #selector(settings), keyEquivalent: ",")
+        settingsItem.target = self
+        let chooserItem = appMenu.addItem(withTitle: "Choose Provider…", action: #selector(chooseProviderAction), keyEquivalent: "p")
+        chooserItem.keyEquivalentModifierMask = [.command, .shift]
+        chooserItem.target = self
+        appMenu.addItem(.separator())
+        appMenu.addItem(withTitle: "Quit Silent Dive", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+
         let edit = NSMenu(title: "Edit")
         bar.addItem(withTitle: "Edit", action: nil, keyEquivalent: "").submenu = edit
-        for (name, key) in [("Cut","x"), ("Copy","c"), ("Paste","v"), ("SelectAll","a")] {
-            edit.addItem(withTitle: name == "SelectAll" ? "Select All" : name,
-                         action: NSSelectorFromString(name.prefix(1).lowercased() + name.dropFirst() + ":"), keyEquivalent: key)
+        for (title, sel, key, mods) in [
+            ("Undo", "undo:", "z", NSEvent.ModifierFlags.command),
+            ("Redo", "redo:", "Z", [.command, .shift]),
+            ("Cut", "cut:", "x", .command),
+            ("Copy", "copy:", "c", .command),
+            ("Paste", "paste:", "v", .command),
+            ("Select All", "selectAll:", "a", .command),
+        ] {
+            let item = edit.addItem(withTitle: title, action: NSSelectorFromString(sel), keyEquivalent: key)
+            item.keyEquivalentModifierMask = mods
         }
         NSApp.mainMenu = bar
-        DispatchQueue.main.async { self.popup() }
     }
 
-    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        popup()
-        return false
+    func installStatusItem() {
+        guard statusItem == nil else { return }
+        let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
+        if let button = item.button {
+            button.image = statusBarIcon(active: false, starting: false)
+            button.imagePosition = .imageLeading
+            button.toolTip = "Silent Dive"
+            button.target = self
+            button.action = #selector(statusItemClicked(_:))
+            button.sendAction(on: [.leftMouseUp, .rightMouseUp])
+        }
+        statusItem = item
+        updateStatusItem()
     }
 
-    func applicationDockMenu(_ sender: NSApplication) -> NSMenu? { menu() }
+    func updateStatusItem() {
+        guard let button = statusItem?.button else { return }
+        button.image = statusBarIcon(active: appState.running, starting: appState.starting)
+        if appState.starting {
+            button.title = " …"
+        } else if appState.running {
+            button.title = appState.acting ? " ON" : " Dry"
+        } else {
+            button.title = ""
+        }
+        button.toolTip = "Silent Dive — \(status)"
+    }
+
+    private func installSignalHandlers() {
+        // When launched from Terminal, Ctrl-C (SIGINT) or SIGTERM exits cleanly.
+        for sig in [SIGINT, SIGTERM] {
+            signal(sig, SIG_IGN)
+            let src = DispatchSource.makeSignalSource(signal: sig, queue: .main)
+            src.setEventHandler { NSApp.terminate(nil) }
+            src.resume()
+            signalSources.append(src)
+        }
+    }
+
+    @objc func statusItemClicked(_ sender: Any?) {
+        if let event = NSApp.currentEvent,
+           event.type == .rightMouseUp || event.modifierFlags.contains(.control) {
+            popover?.performClose(nil)
+            if let button = statusItem?.button {
+                let m = menu()
+                m.popUp(positioning: nil, at: NSPoint(x: 0, y: button.bounds.height + 4), in: button)
+            }
+            return
+        }
+        togglePopover()
+    }
+
+    func ensurePopover() -> NSPopover {
+        if let popover { return popover }
+        let p = NSPopover()
+        p.behavior = .transient
+        p.animates = true
+        p.delegate = self
+        let controller = NSHostingController(
+            rootView: StatusPopoverView(prefs: prefs, appState: appState, actions: actions)
+        )
+        p.contentViewController = controller
+        self.popover = p
+        return p
+    }
+
+    func togglePopover() {
+        let p = ensurePopover()
+        if p.isShown {
+            p.performClose(nil)
+        } else {
+            showPopover()
+        }
+    }
+
+    func showPopover() {
+        guard let button = statusItem?.button else { return }
+        let p = ensurePopover()
+        prefs.refreshAvailability()
+        p.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
+        NSApp.activate(ignoringOtherApps: true)
+    }
 
     func menu() -> NSMenu {
         let menu = NSMenu()
-        menu.addItem(withTitle: status, action: nil, keyEquivalent: "")
+        let statusItem = menu.addItem(withTitle: status, action: nil, keyEquivalent: "")
+        statusItem.isEnabled = false
         menu.addItem(.separator())
-        let toggle = menu.addItem(withTitle: worker == nil ? "Activate" : "Deactivate",
-                                  action: stopping ? nil : #selector(toggle), keyEquivalent: "")
-        toggle.target = self
-        menu.addItem(withTitle: "Settings…", action: #selector(settings), keyEquivalent: ",").target = self
+        let toggleItem = menu.addItem(
+            withTitle: worker == nil ? "Activate" : "Deactivate",
+            action: stopping ? nil : #selector(toggleAction),
+            keyEquivalent: ""
+        )
+        toggleItem.target = self
+
+        let providerItem = menu.addItem(withTitle: "Provider: \(prefs.currentSpec.name)", action: nil, keyEquivalent: "")
+        let sub = NSMenu()
+        for spec in allProviders where spec.featured || spec.id == prefs.provider {
+            let entry = sub.addItem(withTitle: spec.name, action: #selector(pickProviderFromMenu(_:)), keyEquivalent: "")
+            entry.target = self
+            entry.representedObject = spec.id
+            entry.state = spec.id == prefs.provider ? .on : .off
+        }
+        sub.addItem(.separator())
+        let allItem = sub.addItem(withTitle: "Choose Provider…", action: #selector(chooseProviderAction), keyEquivalent: "")
+        allItem.target = self
+        providerItem.submenu = sub
+
+        menu.addItem(.separator())
+        let settingsItem = menu.addItem(withTitle: "Settings…", action: #selector(settings), keyEquivalent: ",")
+        settingsItem.target = self
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Silent Dive", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         return menu
     }
 
-    func popup() {
-        guard !showing else { return }
-        showing = true
-        menu().popUp(positioning: nil, at: NSEvent.mouseLocation, in: nil)
-        showing = false
-        if window?.isVisible != true { NSApp.hide(nil) }
+    @objc func pickProviderFromMenu(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String else { return }
+        prefs.provider = id
+        prefs.needsRestartToApply = true
+        let spec = providerSpec(id)
+        if spec.needsKey && prefs.apiKey(for: id).isEmpty {
+            openSettings(tab: .provider)
+        }
+    }
+
+    @objc func chooseProviderAction() {
+        openStartupChooser(step: .provider)
+    }
+
+    func openStartupChooser(step: SetupStep = .provider) {
+        popover?.performClose(nil)
+        setupNav.step = step
+        prefs.refreshAvailability()
+        prefs.refreshWeights()
+        if startupWindow == nil {
+            let controller = NSHostingController(rootView: StartupChooserView(prefs: prefs, setupNav: setupNav, actions: actions))
+            let win = NSWindow(contentViewController: controller)
+            win.title = "Silent Dive · Setup"
+            win.titlebarAppearsTransparent = true
+            win.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            win.minSize = NSSize(width: 580, height: 580)
+            win.setContentSize(NSSize(width: 600, height: 660))
+            win.isReleasedWhenClosed = false
+            win.center()
+            startupWindow = win
+        }
+        NSApp.activate(ignoringOtherApps: true)
+        startupWindow?.makeKeyAndOrderFront(nil)
+    }
+
+    // MARK: - Lip-Reader Weights (Upload / Download Base / Record & Tune)
+
+    func pickAndImportWeights() {
+        NSApp.activate(ignoringOtherApps: true)
+        let panel = NSOpenPanel()
+        panel.title = "Choose Lip-Reader Weight Files or Folder"
+        panel.message = "Select tuned-*.pth / tuned-*.json files, base chaplin/lm weights, or a folder containing them."
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = true
+        panel.allowsMultipleSelection = true
+        guard panel.runModal() == .OK, !panel.urls.isEmpty else { return }
+        _ = prefs.importWeights(from: panel.urls)
+    }
+
+    func downloadBaseWeights() {
+        guard weightDownloadTask == nil else { return }
+        let task = Process()
+        if let devRoot = RuntimePaths.devRoot {
+            // Dev/terminal mode: download missing verified base weights straight into home/weights.
+            let shaFile = devRoot.appending(path: "macos/weights.sha256").path
+            let script = """
+            set -euo pipefail
+            mkdir -p weights
+            while read -r digest file; do
+                [[ -f "$file" ]] && continue
+                echo "Downloading $file..."
+                case "$file" in
+                    weights/chaplin.*) model=LRS3_V_WER19.1 ;;
+                    weights/lm.*) model=lm_en_subword ;;
+                esac
+                /usr/bin/curl --fail --silent --show-error --location --retry 3 --connect-timeout 30 "https://huggingface.co/Amanvir/$model/resolve/main/model.${file##*.}" -o "$file.part"
+                echo "$digest  $file.part" | /usr/bin/shasum -a 256 -c -
+                mv "$file.part" "$file"
+            done < "$1"
+            echo "Weights ready"
+            """
+            task.executableURL = URL(fileURLWithPath: "/bin/bash")
+            task.arguments = ["-c", script, "download_weights", shaFile]
+            task.currentDirectoryURL = prefs.home
+        } else if let startScript = Bundle.main.resourceURL?.appending(path: "start.sh").path,
+                  FileManager.default.fileExists(atPath: startScript) {
+            task.executableURL = URL(fileURLWithPath: "/bin/bash")
+            task.arguments = [startScript, "--download-weights"]
+            task.currentDirectoryURL = prefs.home
+        } else {
+            prefs.weightActionOK = false
+            prefs.weightActionMessage = "Could not locate start.sh or weights.sha256 to download base weights."
+            return
+        }
+        task.environment = prefs.environment()
+        let pipe = Pipe()
+        task.standardOutput = pipe
+        task.standardError = pipe
+        task.standardInput = FileHandle.nullDevice
+        try? FileManager.default.createDirectory(at: prefs.home, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        do {
+            try task.run()
+        } catch {
+            prefs.weightActionOK = false
+            prefs.weightActionMessage = "Download failed to start: \(error.localizedDescription)"
+            return
+        }
+        weightDownloadTask = task
+        prefs.downloadingWeights = true
+        prefs.downloadStatus = "Preparing base weights download…"
+        prefs.weightActionMessage = ""
+
+        DispatchQueue.global().async {
+            let reader = pipe.fileHandleForReading
+            var tail = ""
+            while true {
+                let data = reader.availableData
+                if data.isEmpty { break }
+                let chunk = String(decoding: data, as: UTF8.self)
+                tail = String((tail + chunk).suffix(800))
+                if let last = chunk.split(separator: "\n").last {
+                    let line = String(last).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if !line.isEmpty {
+                        DispatchQueue.main.async { self.prefs.downloadStatus = line }
+                    }
+                }
+            }
+            task.waitUntilExit()
+            let ok = task.terminationStatus == 0
+            DispatchQueue.main.async {
+                self.weightDownloadTask = nil
+                self.prefs.downloadingWeights = false
+                self.prefs.downloadStatus = ""
+                self.prefs.refreshWeights()
+                if ok && self.prefs.weightStatus.hasBaseWeights {
+                    self.prefs.weightActionOK = true
+                    self.prefs.weightActionMessage = "Untuned base weights installed. You can activate now or tune to your lips anytime."
+                } else {
+                    self.prefs.weightActionOK = false
+                    self.prefs.weightActionMessage = tail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                        ? "Base weight download was cancelled or failed."
+                        : tail.trimmingCharacters(in: .whitespacesAndNewlines)
+                }
+            }
+        }
+    }
+
+    func cancelWeightDownload() {
+        guard let task = weightDownloadTask else { return }
+        if task.isRunning { task.terminate() }
+        weightDownloadTask = nil
+        prefs.downloadingWeights = false
+        prefs.downloadStatus = ""
+    }
+
+    func startRecorder(profile: String) {
+        guard recorderTask == nil else {
+            if let url = URL(string: "http://localhost:8767") { NSWorkspace.shared.open(url) }
+            return
+        }
+        let clean = profile.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard clean.range(of: "^[A-Za-z0-9_][A-Za-z0-9_-]*$", options: .regularExpression) != nil else {
+            prefs.weightActionOK = false
+            prefs.weightActionMessage = "Profile name must use letters, numbers, hyphens, or underscores."
+            return
+        }
+        let task = Process()
+        if let devRoot = RuntimePaths.devRoot, let py = RuntimePaths.pythonExecutable {
+            task.executableURL = py
+            task.arguments = ["-u", "-m", "silent_dive.record", "--participant", clean]
+            task.currentDirectoryURL = devRoot
+        } else if let startScript = Bundle.main.resourceURL?.appending(path: "start.sh").path,
+                  FileManager.default.fileExists(atPath: startScript) {
+            task.executableURL = URL(fileURLWithPath: "/bin/bash")
+            task.arguments = [startScript, "--record", clean]
+            task.currentDirectoryURL = prefs.home
+        } else {
+            prefs.weightActionOK = false
+            prefs.weightActionMessage = "Could not start the recorder: missing Python runtime."
+            return
+        }
+        task.environment = prefs.environment()
+        let pipe = Pipe()
+        task.standardOutput = pipe
+        task.standardError = pipe
+        task.standardInput = FileHandle.nullDevice
+        try? FileManager.default.createDirectory(at: prefs.home, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        do {
+            try task.run()
+        } catch {
+            prefs.weightActionOK = false
+            prefs.weightActionMessage = "Recorder failed to start: \(error.localizedDescription)"
+            return
+        }
+        recorderTask = task
+        prefs.participant = clean
+        prefs.recordingProfile = clean
+        prefs.recorderStatus = "Starting recorder for “\(clean)”…"
+        prefs.weightActionMessage = ""
+
+        DispatchQueue.global().async {
+            let reader = pipe.fileHandleForReading
+            var opened = false
+            while true {
+                let data = reader.availableData
+                if data.isEmpty { break }
+                if RuntimePaths.isDevMode { FileHandle.standardOutput.write(data) }
+                let chunk = String(decoding: data, as: UTF8.self)
+                if !opened && chunk.contains("8767") {
+                    opened = true
+                    DispatchQueue.main.async {
+                        self.prefs.recorderStatus = "Recorder ready at http://localhost:8767 — record phrases, then click Start tuning."
+                        if let url = URL(string: "http://localhost:8767") { NSWorkspace.shared.open(url) }
+                    }
+                } else if let last = chunk.split(separator: "\n").last {
+                    let line = String(last).trimmingCharacters(in: .whitespacesAndNewlines)
+                    if ["Installing ", "Downloading ", "Starting "].contains(where: { line.hasPrefix($0) }) {
+                        DispatchQueue.main.async { self.prefs.recorderStatus = line }
+                    }
+                }
+            }
+            task.waitUntilExit()
+            DispatchQueue.main.async {
+                self.recorderTask = nil
+                self.prefs.recordingProfile = ""
+                self.prefs.recorderStatus = ""
+                self.prefs.refreshProfiles()
+                self.prefs.refreshWeights()
+            }
+        }
+    }
+
+    func stopRecorder() {
+        guard let task = recorderTask else { return }
+        if task.isRunning { task.interrupt() }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
+            if task.isRunning { task.terminate() }
+        }
+        recorderTask = nil
+        prefs.recordingProfile = ""
+        prefs.recorderStatus = ""
+        prefs.refreshProfiles()
+        prefs.refreshWeights()
     }
 
     @objc func settings() {
-        if window == nil {
-            window = NSWindow(contentViewController: NSHostingController(rootView: Settings(prefs: prefs)))
-            window?.title = "Silent Dive Settings"
-            window?.styleMask = [.titled, .closable, .miniaturizable]
-            window?.isReleasedWhenClosed = false
-            window?.setContentSize(NSSize(width: 470, height: 615))
-            window?.center()
+        openSettings(tab: .provider)
+    }
+
+    func openSettings(tab: SettingsTab) {
+        popover?.performClose(nil)
+        nav.tab = tab
+        prefs.refreshAvailability()
+        prefs.refreshProfiles()
+        prefs.refreshPermissions()
+        if settingsWindow == nil {
+            let controller = NSHostingController(
+                rootView: SettingsWindowView(prefs: prefs, appState: appState, nav: nav, actions: actions)
+            )
+            let win = NSWindow(contentViewController: controller)
+            win.title = "Silent Dive Settings"
+            win.titlebarAppearsTransparent = true
+            win.styleMask = [.titled, .closable, .miniaturizable, .resizable]
+            win.minSize = NSSize(width: 660, height: 540)
+            win.setContentSize(NSSize(width: 720, height: 600))
+            win.isReleasedWhenClosed = false
+            win.center()
+            settingsWindow = win
         }
         NSApp.activate(ignoringOtherApps: true)
-        window?.makeKeyAndOrderFront(nil)
+        settingsWindow?.makeKeyAndOrderFront(nil)
     }
 
-    func alert(_ title: String, _ detail: String, confirm: Bool = false) -> Bool {
+    func showDialog(doodle: Doodle, title: String, detail: String, accent: Color, primary: String, secondary: String? = nil) -> Bool {
+        #if APP_TEST || DOCK_TEST
+        return true
+        #else
         NSApp.activate(ignoringOtherApps: true)
-        let box = NSAlert()
-        box.messageText = title
-        box.informativeText = detail
-        box.addButton(withTitle: confirm ? "Activate" : "OK")
-        if confirm { box.addButton(withTitle: "Cancel") }
-        return box.runModal() == .alertFirstButtonReturn
+        var accepted = false
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 440, height: 220),
+            styleMask: [.titled, .closable],
+            backing: .buffered,
+            defer: false
+        )
+        panel.title = "Silent Dive"
+        panel.titlebarAppearsTransparent = true
+        panel.isReleasedWhenClosed = false
+        let view = QuietDialogView(
+            doodle: doodle,
+            title: title,
+            detail: detail,
+            accent: accent,
+            primaryTitle: primary,
+            secondaryTitle: secondary,
+            onPrimary: {
+                accepted = true
+                NSApp.stopModal(withCode: .OK)
+                panel.close()
+            },
+            onSecondary: secondary == nil ? nil : {
+                accepted = false
+                NSApp.stopModal(withCode: .cancel)
+                panel.close()
+            }
+        )
+        let host = NSHostingController(rootView: view)
+        panel.contentViewController = host
+        let fit = host.view.fittingSize
+        panel.setContentSize(NSSize(width: 440, height: max(170, min(fit.height, 420))))
+        panel.center()
+        NSApp.runModal(for: panel)
+        return accepted
+        #endif
     }
 
-    @objc func toggle() {
+    @objc func toggleAction() {
+        toggle()
+    }
+
+    func toggle(skipConfirm: Bool = false) {
         if worker != nil { stop(); return }
-        guard prefs.participant.range(of: "^[A-Za-z0-9_][A-Za-z0-9_-]*$", options: .regularExpression) != nil,
-              prefs.provider != "openrouter" || !prefs.key.isEmpty else {
-            _ = alert("Check Settings", "Enter a profile name using letters, numbers or underscores and supply a key for OpenRouter.")
-            settings()
+        if let err = prefs.validationError() {
+            _ = showDialog(doodle: .unsure, title: "Check Settings", detail: err, accent: Paper.rose, primary: "Open Settings")
+            openSettings(tab: .provider)
             return
         }
-        let mode = prefs.act ? "Allow real clicks and typing even if misread?" : "Start a dry run?"
-        let info = hints[providers.firstIndex(of: prefs.provider) ?? 0]
-        guard alert(mode, "First use downloads the reader and runtime. Allow about 6 GB. The camera stays on until you deactivate. Grant Accessibility to Silent Dive for right Option.\n\n" + info, confirm: true) else { return }
+        prefs.refreshWeights()
+        guard prefs.weightStatus.hasBaseWeights else {
+            openStartupChooser(step: .weights)
+            return
+        }
+        if !skipConfirm {
+            let mode = prefs.act ? "Allow real clicks and typing even if misread?" : "Start Silent Dive in dry run?"
+            let weightSummary = prefs.weightStatus.summary(for: prefs.participant).label
+            let setupHint = RuntimePaths.isDevMode
+                ? "Using your local repo environment (\(prefs.home.path)). The camera stays on until you deactivate."
+                : "The camera stays on until you deactivate. Grant Accessibility to Silent Dive for right Option."
+            let detail = "\(setupHint)\n\nProvider: \(prefs.providerSummary())\nWeights: \(weightSummary)\n\(prefs.currentSpec.hint)"
+            guard showDialog(
+                doodle: .confirm,
+                title: mode,
+                detail: detail,
+                accent: Paper.ochre,
+                primary: "Activate",
+                secondary: "Cancel"
+            ) else { return }
+        }
         let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
         guard AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary) else {
-            _ = alert("Enable Accessibility", "Allow Silent Dive in System Settings → Privacy & Security → Accessibility. Then quit and reopen Silent Dive.")
+            _ = showDialog(
+                doodle: .unsure,
+                title: "Enable Accessibility",
+                detail: "Allow Silent Dive (or Terminal when running from Terminal) in System Settings → Privacy & Security → Accessibility. Then reopen Silent Dive.",
+                accent: Paper.ochre,
+                primary: "OK"
+            )
             return
         }
-        window?.close()
-        NSApp.hide(nil)
+        popover?.performClose(nil)
         start()
+    }
+
+    func restart() {
+        guard worker != nil else { toggle(skipConfirm: true); return }
+        restarting = true
+        stop()
     }
 
     func start() {
         let task = Process()
-        task.executableURL = URL(fileURLWithPath: "/bin/bash")
-        task.arguments = [Bundle.main.resourceURL!.appending(path: "start.sh").path] + prefs.arguments
-        task.currentDirectoryURL = home
+        if let devRoot = RuntimePaths.devRoot, let py = RuntimePaths.pythonExecutable {
+            task.executableURL = py
+            task.arguments = ["-u", "-m", "silent_dive.live"] + prefs.arguments
+            task.currentDirectoryURL = devRoot
+        } else {
+            guard let startScript = Bundle.main.resourceURL?.appending(path: "start.sh").path,
+                  FileManager.default.fileExists(atPath: startScript) else {
+                _ = showDialog(
+                    doodle: .unsure,
+                    title: "Couldn’t start",
+                    detail: "Missing start.sh inside the app bundle (and SILENT_DIVE_DEV_ROOT is not set).",
+                    accent: Paper.rose,
+                    primary: "OK"
+                )
+                return
+            }
+            task.executableURL = URL(fileURLWithPath: "/bin/bash")
+            task.arguments = [startScript] + prefs.arguments
+            task.currentDirectoryURL = prefs.home
+        }
         task.environment = prefs.environment()
         let output = Pipe()
         task.standardOutput = output
         task.standardError = output
         task.standardInput = FileHandle.nullDevice
         let acting = prefs.act
+        let mirrorToTerminal = RuntimePaths.isDevMode
         recent = ""
+        appState.lastError = ""
+        prefs.needsRestartToApply = false
         do {
-            try FileManager.default.createDirectory(at: home, withIntermediateDirectories: true,
-                                                    attributes: [.posixPermissions: 0o700])
+            try FileManager.default.createDirectory(
+                at: prefs.home,
+                withIntermediateDirectories: true,
+                attributes: [.posixPermissions: 0o700]
+            )
             try task.run()
         } catch {
-            _ = alert("Couldn’t start", error.localizedDescription)
+            appState.lastError = error.localizedDescription
+            _ = showDialog(doodle: .unsure, title: "Couldn’t start", detail: error.localizedDescription, accent: Paper.rose, primary: "OK")
             return
         }
         worker = task
+        appState.starting = true
+        appState.running = false
+        appState.stopping = false
+        appState.acting = acting
         status = "Starting…"
-        NSApp.dockTile.badgeLabel = "…"
         DispatchQueue.global().async {
             let reader = output.fileHandleForReading
             while true {
                 let data = reader.availableData
                 if data.isEmpty { break }
+                if mirrorToTerminal {
+                    FileHandle.standardOutput.write(data)
+                }
                 let chunk = String(decoding: data, as: UTF8.self)
                 DispatchQueue.main.async { self.update(chunk, acting) }
             }
@@ -233,10 +731,12 @@ final class Delegate: NSObject, NSApplicationDelegate {
         guard !stopping else { return }
         recent = String((recent + chunk).suffix(1800))
         if recent.contains("Hold right Option, mouth") {
+            appState.starting = false
+            appState.running = true
+            appState.acting = acting
             status = acting ? "Active · Real actions" : "Active · Dry run"
-            NSApp.dockTile.badgeLabel = acting ? "ON" : "Dry"
         } else if let line = chunk.split(separator: "\n").last,
-                  ["Downloading ", "Installing ", "Loading "].contains(where: { line.hasPrefix($0) }) {
+                  ["Downloading ", "Installing ", "Loading ", "Building "].contains(where: { line.hasPrefix($0) }) {
             status = String(line)
         }
     }
@@ -244,6 +744,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
     func stop() {
         guard let task = worker, !stopping else { return }
         stopping = true
+        appState.stopping = true
         status = "Stopping…"
         if task.isRunning { task.interrupt() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
@@ -255,16 +756,34 @@ final class Delegate: NSObject, NSApplicationDelegate {
 
     func finished() {
         worker = nil
-        NSApp.dockTile.badgeLabel = nil
-        status = "Inactive"
         let unexpected = !stopping
+        let shouldRestart = restarting
         stopping = false
-        if quitting { NSApp.reply(toApplicationShouldTerminate: true) }
-        else if unexpected { _ = alert("Silent Dive stopped", recent) }
+        restarting = false
+        appState.running = false
+        appState.starting = false
+        appState.stopping = false
+        appState.acting = false
+        status = "Inactive"
+        if quitting {
+            NSApp.reply(toApplicationShouldTerminate: true)
+        } else if shouldRestart {
+            recent = ""
+            start()
+        } else if unexpected {
+            let trimmed = recent.trimmingCharacters(in: .whitespacesAndNewlines)
+            appState.lastError = trimmed.isEmpty ? "Worker exited unexpectedly." : trimmed
+            _ = showDialog(doodle: .unsure, title: "Silent Dive stopped", detail: appState.lastError, accent: Paper.rose, primary: "OK")
+        }
         recent = ""
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        cancelWeightDownload()
+        stopRecorder()
+        if prefs.resetActOnQuit {
+            prefs.act = false
+        }
         guard worker != nil else { return .terminateNow }
         quitting = true
         stop()
@@ -275,9 +794,9 @@ final class Delegate: NSObject, NSApplicationDelegate {
 let app = NSApplication.shared
 let delegate = Delegate()
 app.delegate = delegate
-app.setActivationPolicy(.regular)
-#if DOCK_TEST
-testDock(delegate)
+app.setActivationPolicy(.accessory)
+#if APP_TEST || DOCK_TEST
+testApp(delegate)
 #else
 app.run()
 #endif
