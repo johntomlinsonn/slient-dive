@@ -123,3 +123,11 @@ def test_tune_personal_fast_writes_compatible_outputs(tmp_path, monkeypatch):
     meta = json.loads((out_dir / "tuned-p9.json").read_text())
     assert meta["mode"] == "fast"
     assert meta["threshold"] == fast_tune.DEFAULT_THRESHOLD
+
+    # Tagged output coexists cleanly and respects max_fast_clips submodular cap
+    tagged = fast_tune.tune_personal_fast("p9", tmp_path, out_dir=out_dir, tag="fast", max_fast_clips=2)
+    assert tagged["clips"] == 2
+    assert tagged["tag"] == "fast"
+    assert (out_dir / "tuned-p9-fast.pth").exists()
+    assert (out_dir / "tuned-p9-fast-helper.pth").exists()
+    assert (out_dir / "tuned-p9-fast.json").exists()

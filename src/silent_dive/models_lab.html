@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silent Dive — Best Weights Tester (p1 &amp; p2)</title>
+<style>/*CSS*/
+body { background: var(--bg); }
+header { max-width: 1240px; margin: 0 auto; padding: 18px 16px 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+main { max-width: 1240px; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 22px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.dot { width: 11px; height: 11px; border-radius: 50%; background: var(--go); box-shadow: 0 0 12px var(--go); }
+.nav-link { font-size: 13px; font-weight: 600; color: var(--go); text-decoration: none; border: 1px solid var(--line); background: var(--card); padding: 8px 13px; border-radius: 10px; }
+.nav-link:hover { border-color: var(--go); }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); pointer-events: none; }
+#face { left: auto; right: 12px; background: #000c; } #face.lost { background: var(--rec); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.card + .card { margin-top: 14px; }
+.speaker-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 12px; }
+.spk { padding: 10px 12px; border-radius: 11px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); font-weight: 650; text-align: left; }
+.spk span { display: block; font-size: 12px; font-weight: 400; color: var(--soft); margin-top: 2px; }
+.spk.active { border-color: var(--go); background: color-mix(in srgb, var(--go) 14%, var(--bg)); }
+.pill { display: inline-block; font-size: 12px; font-weight: 650; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--go) 18%, transparent); color: var(--go); }
+.pill.warn { background: color-mix(in srgb, var(--rec) 18%, transparent); color: var(--rec); }
+select, input[type=text] { width: 100%; font: inherit; font-size: 14px; padding: 9px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); margin: 4px 0 10px; }
+label.chk { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 6px 0; cursor: pointer; }
+.out-grid { display: grid; grid-template-columns: 1fr; gap: 12px; margin-top: 12px; }
+.out-grid.two { grid-template-columns: 1fr 1fr; }
+@media (max-width: 720px) { .out-grid.two { grid-template-columns: 1fr; } }
+.readout { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+.readout.primary { border-color: color-mix(in srgb, var(--go) 60%, var(--line)); }
+.big-text { font-size: 25px; font-weight: 650; line-height: 1.25; margin: 6px 0; min-height: 32px; overflow-wrap: anywhere; }
+.meta-line { font-size: 13px; color: var(--soft); }
+.nbest { list-style: none; padding: 0; margin: 8px 0 0; font-size: 13px; color: var(--soft); }
+.nbest li { padding: 2px 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.chip { font-size: 12.5px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); cursor: pointer; }
+.chip.active { border-color: var(--go); color: var(--go); background: color-mix(in srgb, var(--go) 12%, var(--bg)); }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 8px; }
+.stat { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; text-align: center; }
+.stat b { display: block; font-size: 19px; color: var(--go); }
+.stat span { font-size: 12px; color: var(--soft); }
+.hist { list-style: none; padding: 0; margin: 8px 0 0; max-height: 250px; overflow: auto; font-size: 13.5px; }
+.hist li { padding: 8px 0; border-top: 1px solid var(--line); }
+.btn-sm { padding: 8px 13px; font-size: 14px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; max-height: 160px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 8px 0 0; }
+</style>
+
+<header>
+  <div class="brand">
+    <span class="dot"></span>
+    <div>
+      <h1 style="font-size:20px">Website 2 · Best Tuned Weights Tester (p1 &amp; p2)</h1>
+      <p class="soft" style="margin:0">Live side-by-side testing of your new Frontier &amp; Fast weights vs old baselines · nothing is saved</p>
+    </div>
+  </div>
+  <a class="nav-link" id="link-onboard" href="/onboard">← Open Website 1: 1.5-Min Onboarding Studio</a>
+</header>
+
+<main>
+  <!-- LEFT: Camera + Side-by-Side Live Readout -->
+  <section>
+    <div class="stage" id="stage" style="margin-top:0">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="dots"></canvas>
+      <span class="badge" id="badge">Camera off</span>
+      <span class="badge" id="face" hidden></span>
+    </div>
+
+    <div class="row">
+      <button id="camera">Turn camera on</button>
+      <button id="hold" disabled>Hold to mouth silently (Space)</button>
+    </div>
+
+    <p id="test-msg" class="soft" style="margin-top:10px">Pick p1 or p2 on the right, turn camera on, then hold Space and mouth any phrase silently.</p>
+
+    <div class="out-grid two" id="out-grid">
+      <div class="readout primary">
+        <div class="row" style="justify-content:space-between">
+          <span class="pill" id="m1-badge">NEW Best Model</span>
+          <span class="meta-line" id="m1-time"></span>
+        </div>
+        <div class="big-text" id="m1-text">What the new model reads appears here</div>
+        <div class="meta-line" id="m1-sub"></div>
+        <ul class="nbest" id="m1-nbest"></ul>
+      </div>
+      <div class="readout" id="m2-box">
+        <div class="row" style="justify-content:space-between">
+          <span class="pill warn" id="m2-badge">Old Baseline</span>
+          <span class="meta-line" id="m2-time"></span>
+        </div>
+        <div class="big-text" id="m2-text">—</div>
+        <div class="meta-line" id="m2-sub"></div>
+        <ul class="nbest" id="m2-nbest"></ul>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:14px">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">Session comparison history</h2>
+        <button id="btn-clear" class="plain btn-sm">Clear</button>
+      </div>
+      <ul class="hist" id="hist"><li class="soft">None yet — mouth a command or unseen sentence to compare NEW vs OLD live!</li></ul>
+    </div>
+  </section>
+
+  <!-- RIGHT: Speaker Switcher (p1 / p2), Model Selector, Prompt Chips & Scoreboard -->
+  <aside>
+    <div class="card">
+      <h2 style="margin-top:0">1. Choose speaker preset</h2>
+      <div class="speaker-tabs">
+        <button class="spk active" id="spk-p1">
+          p1 (Best Frontier)
+          <span id="p1-meta">300 clips w/ trainreq · ~77% pure VSR</span>
+        </button>
+        <button class="spk" id="spk-p2">
+          p2 (Best Frontier)
+          <span id="p2-meta">200 clips 2-seed soup · ~81.7% pure VSR</span>
+        </button>
+      </div>
+
+      <label class="soft" for="sel-active">Active model (NEW)</label>
+      <select id="sel-active"></select>
+
+      <label class="chk"><input type="checkbox" id="chk-compare" checked> Compare side-by-side against baseline</label>
+      <div id="cmp-wrap">
+        <label class="soft" for="sel-compare">Comparison model (OLD / untuned)</label>
+        <select id="sel-compare"></select>
+      </div>
+
+      <hr style="border:0;border-top:1px solid var(--line);margin:12px 0">
+      <h2 style="margin-top:0">2. Decoding upgrades</h2>
+      <label class="chk"><input type="checkbox" id="chk-gnmt" checked> 4ms CPU GNMT Pool-15 rescoring <span class="pill">+1.5–2.4 pp</span></label>
+      <label class="chk"><input type="checkbox" id="chk-llm"> Local Gemma-4-E4B reranker <span class="soft" id="lms-status"></span></label>
+      <label class="soft" for="sel-beam">Beam width</label>
+      <select id="sel-beam">
+        <option value="8">Fast live (beam 8, ~0.3s)</option>
+        <option value="15" selected>Balanced (beam 15, ~0.5s)</option>
+        <option value="40">Max accuracy (beam 40, ~0.9s)</option>
+      </select>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">3. Optional target phrase (auto-scores word accuracy %)</h2>
+      <input type="text" id="ref-input" placeholder="Leave blank for free mouthing, or click a phrase below">
+      <div class="chips" id="prompt-chips"></div>
+      <div class="stats">
+        <div class="stat"><b id="avg-new">—</b><span>NEW Best Acc</span></div>
+        <div class="stat"><b style="color:var(--soft)" id="avg-old">—</b><span>Baseline Acc</span></div>
+        <div class="stat"><b id="avg-diff">—</b><span>Diff</span></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">4. Re-tune p1 or p2 weights (optional)</h2>
+      <p class="soft" style="margin-top:0">Writes to <code>runs/lab/</code> without overwriting <code>runs/tuned-p*</code>.</p>
+      <div class="row">
+        <button id="btn-tune-fast" class="btn-sm">Fast 30-clip (~25s)</button>
+        <button id="btn-tune-frontier" class="plain btn-sm">Frontier Full</button>
+      </div>
+      <p id="tune-status" class="soft" style="margin-top:8px"></p>
+      <pre id="tune-log" hidden></pre>
+    </div>
+  </aside>
+</main>
+
+<script>
+const $ = id => document.getElementById(id), initData = /*DATA*/null;
+const QUALITY = { videoBitsPerSecond: 8e6 };
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+
+$("link-onboard").href = initData.onboard_url || "/onboard";
+
+let speaker = "p1";
+let state = null, stream = null, recorder = null, busy = false, seenFace = false;
+let scored = [];
+
+function pickBestForSpeaker(models, who) {
+  const frontier = models.find(m => m.id === `lab:${who}-frontier`);
+  const fast = models.find(m => m.id === `lab:${who}-fast`);
+  const anyNew = models.find(m => m.is_lab && m.name.startsWith(who));
+  const best = frontier || fast || anyNew || models[0];
+  // Baseline preference: runs:<who>-req or runs:<who>, else untuned
+  const base = models.find(m => m.id === `runs:${who}-req`)
+    || models.find(m => m.id === `runs:${who}`)
+    || models.find(m => m.id === "untuned");
+  return { best: best?.id || "untuned", base: base?.id || "untuned" };
+}
+
+function setSpeaker(who, forceSelect = true) {
+  speaker = who;
+  $("spk-p1").classList.toggle("active", speaker === "p1");
+  $("spk-p2").classList.toggle("active", speaker === "p2");
+  if (state && forceSelect) {
+    const { best, base } = pickBestForSpeaker(state.models, speaker);
+    $("sel-active").value = best;
+    $("sel-compare").value = base;
+    syncBadges();
+  }
+}
+$("spk-p1").onclick = () => setSpeaker("p1", true);
+$("spk-p2").onclick = () => setSpeaker("p2", true);
+
+function syncBadges() {
+  if (!state) return;
+  const a = state.models.find(m => m.id === $("sel-active").value);
+  const b = state.models.find(m => m.id === $("sel-compare").value);
+  if (a) $("m1-badge").textContent = a.label;
+  if (b) $("m2-badge").textContent = b.label;
+  const cmpOn = $("chk-compare").checked;
+  $("cmp-wrap").hidden = !cmpOn;
+  $("m2-box").hidden = !cmpOn;
+  $("out-grid").classList.toggle("two", cmpOn);
+}
+
+function updateButtons() {
+  const tuning = !!state?.tuning;
+  $("camera").disabled = busy;
+  $("hold").disabled = !(stream && !busy && !tuning);
+  $("btn-tune-fast").disabled = busy || tuning;
+  $("btn-tune-frontier").disabled = busy || tuning;
+}
+
+function render(next) {
+  const firstLoad = !state;
+  const wasTuning = state?.tuning;
+  state = next;
+
+  const sc = state.speaker_counts || {};
+  if (sc.p1) $("p1-meta").textContent = `${sc.p1.total} clips (${sc.p1.trainreq} trainreq) · ~77% pure VSR`;
+  if (sc.p2) $("p2-meta").textContent = `${sc.p2.total} clips (2-seed soup) · ~81.7% pure VSR`;
+
+  $("lms-status").textContent = state.lms_ready ? "(Gemma-4 ready)" : "(load Gemma-4 in LM Studio to enable)";
+  if (!state.lms_ready) $("chk-llm").checked = false;
+
+  const prevA = $("sel-active").value, prevB = $("sel-compare").value;
+  for (const el of [$("sel-active"), $("sel-compare")]) {
+    el.replaceChildren(...state.models.map(m => {
+      const o = document.createElement("option");
+      o.value = m.id; o.textContent = m.label;
+      return o;
+    }));
+  }
+  if (firstLoad || wasTuning) {
+    const { best, base } = pickBestForSpeaker(state.models, speaker);
+    $("sel-active").value = best;
+    $("sel-compare").value = base;
+  } else {
+    if (state.models.some(m => m.id === prevA)) $("sel-active").value = prevA;
+    if (state.models.some(m => m.id === prevB)) $("sel-compare").value = prevB;
+  }
+  syncBadges();
+
+  if (firstLoad && state.models_test_prompts?.length) {
+    $("prompt-chips").replaceChildren(...state.models_test_prompts.map(item => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "chip";
+      b.textContent = item.phrase;
+      b.onclick = () => {
+        $("ref-input").value = ($("ref-input").value === item.phrase) ? "" : item.phrase;
+        for (const c of $("prompt-chips").children) c.classList.toggle("active", c.textContent === $("ref-input").value);
+      };
+      return b;
+    }));
+  }
+
+  if (state.tuning) {
+    $("tune-status").textContent = `Tuning ${state.tune_target} on MPS... ${state.tune_elapsed.toFixed(0)}s elapsed`;
+    setTimeout(() => fetchState(), 1500);
+  } else if (wasTuning) {
+    $("tune-status").textContent = state.tune_ok ? `Finished tuning ${state.tune_target}!` : "Tuning error — check log.";
+  }
+  if (state.tune_log) {
+    $("tune-log").hidden = false;
+    $("tune-log").textContent = state.tune_log;
+    $("tune-log").scrollTop = 1e9;
+  }
+  updateButtons();
+}
+
+async function fetchState() {
+  try { render(await (await fetch("/state")).json()); }
+  catch { $("test-msg").textContent = "Local server disconnected."; }
+}
+
+function recordBlob(fromStream, onDone) {
+  const parts = [], r = new MediaRecorder(fromStream, QUALITY);
+  r.ondataavailable = e => parts.push(e.data);
+  r.onstop = () => r.cancelled || onDone(new Blob(parts));
+  r.start();
+  return r;
+}
+
+function cameraOff() {
+  stopRec("Camera turned off.");
+  stream?.getTracks().forEach(t => t.stop());
+  stream = $("video").srcObject = null;
+  $("badge").textContent = "Camera off";
+  $("camera").textContent = "Turn camera on";
+  $("camera").classList.remove("plain");
+  $("dots").width = 0; $("face").hidden = true;
+  updateButtons();
+}
+
+$("camera").onclick = async () => {
+  $("camera").blur();
+  if (stream) return cameraOff();
+  busy = true; updateButtons();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+    });
+    $("video").srcObject = stream;
+    stream.getTracks().forEach(t => t.onended = cameraOff);
+    $("badge").textContent = "Camera on";
+    $("camera").textContent = "Turn camera off";
+    $("camera").classList.add("plain");
+    followLips();
+    $("test-msg").textContent = "Ready — hold Space, mouth any phrase silently, then release.";
+  } catch (e) {
+    cameraOff();
+    $("test-msg").textContent = `Camera error: ${e.message}`;
+  }
+  busy = false; updateButtons();
+};
+
+async function followLips() {
+  const mine = stream, small = document.createElement("canvas"), video = $("video"), dots = $("dots"), pen = dots.getContext("2d");
+  seenFace = false;
+  while (stream === mine) {
+    await sleep(110);
+    if (!video.videoWidth) continue;
+    small.width = 480; small.height = Math.round(480 * video.videoHeight / video.videoWidth);
+    small.getContext("2d").drawImage(video, 0, 0, small.width, small.height);
+    const pic = await new Promise(done => small.toBlob(done, "image/jpeg", .8));
+    let lips;
+    try { ({ lips } = await (await fetch("/track", { method: "POST", body: pic })).json()); } catch {}
+    if (stream !== mine) break;
+    dots.width = video.videoWidth; dots.height = video.videoHeight; pen.fillStyle = "#2dd4bf";
+    for (const [x, y] of lips ?? []) pen.fillRect(x * dots.width - 2, y * dots.height - 2, 4, 4);
+    seenFace ||= !!lips?.length;
+    $("face").hidden = !lips;
+    $("face").className = `badge ${lips?.length ? "" : "lost"}`;
+    $("face").textContent = lips?.length ? "Lips tracked" : seenFace ? "Lost" : "No face";
+  }
+}
+
+function startRec() {
+  if ($("hold").disabled || recorder || !stream) return;
+  const r = recorder = recordBlob(new MediaStream(stream.getVideoTracks()), blob => sendRead(blob));
+  r.onstart = () => { if (recorder === r) { $("stage").classList.add("rec"); $("badge").textContent = "Mouthing"; $("test-msg").textContent = "Mouth your phrase silently..."; } };
+  updateButtons();
+}
+
+function stopRec(why) {
+  if (!recorder) return;
+  if (why) { recorder.cancelled = true; $("test-msg").textContent = why; }
+  else busy = true;
+  if (recorder.state !== "inactive") recorder.stop();
+  recorder = null;
+  $("stage").classList.remove("rec");
+  $("badge").textContent = stream ? "Camera on" : "Camera off";
+  updateButtons();
+}
+
+function fillReadout(prefix, res) {
+  $(`${prefix}-text`).textContent = res.text || "(nothing detected)";
+  const accStr = res.score?.word_accuracy != null ? `${res.score.word_accuracy}% acc · ` : "";
+  $(`${prefix}-time`).textContent = `${accStr}${res.seconds}s`;
+  const parts = [`Chaplin: "${res.chaplin}"`, `Auto-AVSR: "${res.auto_avsr}"`];
+  if (res.gnmt_text && res.gnmt_text !== res.raw_text) parts.push(`GNMT fixed "${res.raw_text}"`);
+  if (res.llm_text) parts.push(`Gemma-4 picked "${res.llm_text}"`);
+  if (res.top_commands?.length) parts.push(`Closest cmd: "${res.top_commands[0]}"`);
+  $(`${prefix}-sub`).textContent = parts.join(" · ");
+  $(`${prefix}-nbest`).replaceChildren(...(res.nbest || []).map((h, i) => {
+    const li = document.createElement("li");
+    li.textContent = `#${i + 1}: ${h}`;
+    return li;
+  }));
+}
+
+function updateScores() {
+  const nArr = scored.filter(s => s.nAcc != null).map(s => s.nAcc);
+  const oArr = scored.filter(s => s.oAcc != null).map(s => s.oAcc);
+  const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+  const n = nArr.length ? avg(nArr) : null;
+  const o = oArr.length ? avg(oArr) : null;
+  $("avg-new").textContent = n != null ? `${n.toFixed(1)}%` : "—";
+  $("avg-old").textContent = o != null ? `${o.toFixed(1)}%` : "—";
+  $("avg-diff").textContent = (n != null && o != null) ? `${n - o >= 0 ? "+" : ""}${(n - o).toFixed(1)} pp` : "—";
+}
+
+async function sendRead(videoBlob) {
+  busy = true; updateButtons();
+  $("test-msg").textContent = "Reading lips...";
+  const ref = $("ref-input").value.trim();
+  const params = new URLSearchParams({
+    model: $("sel-active").value,
+    compare_model: $("sel-compare").value,
+    gnmt: $("chk-gnmt").checked ? "1" : "0",
+    llm: $("chk-llm").checked ? "1" : "0",
+    cmp: $("chk-compare").checked ? "1" : "0",
+    beam: $("sel-beam").value,
+    ref,
+  });
+  try {
+    const out = await (await fetch(`/read?${params}`, { method: "POST", body: videoBlob })).json();
+    if (out.error) { $("test-msg").textContent = out.error; return; }
+    fillReadout("m1", out.primary);
+    $("m1-badge").textContent = out.primary.model_label;
+    if (out.compare) {
+      $("m2-box").hidden = false;
+      $("out-grid").classList.add("two");
+      fillReadout("m2", out.compare);
+      $("m2-badge").textContent = out.compare.model_label;
+    } else {
+      $("m2-box").hidden = true;
+      $("out-grid").classList.remove("two");
+    }
+    $("test-msg").textContent = `Done (${out.frames} frames · track ${out.primary.track_seconds}s + read ${out.primary.seconds}s)`;
+
+    if (scored.length === 0) $("hist").replaceChildren();
+    scored.push({ nAcc: out.primary.score?.word_accuracy ?? null, oAcc: out.compare?.score?.word_accuracy ?? null });
+    updateScores();
+
+    const li = document.createElement("li");
+    const refTag = ref ? `[Target: "${ref}"] ` : "";
+    const nAcc = out.primary.score?.word_accuracy != null ? ` (${out.primary.score.word_accuracy}%)` : "";
+    const oAcc = out.compare?.score?.word_accuracy != null ? ` (${out.compare.score.word_accuracy}%)` : "";
+    li.textContent = out.compare
+      ? `${refTag}NEW: "${out.primary.text}"${nAcc}  |  OLD: "${out.compare.text}"${oAcc}`
+      : `${refTag}"${out.primary.text}"${nAcc} (${out.primary.seconds}s)`;
+    $("hist").prepend(li);
+  } catch { $("test-msg").textContent = "Server error while reading."; }
+  finally { busy = false; updateButtons(); }
+}
+
+$("hold").onpointerdown = e => { e.target.setPointerCapture(e.pointerId); startRec(); };
+$("hold").onpointerup = () => stopRec();
+$("hold").onpointercancel = () => stopRec("Interrupted.");
+$("chk-compare").onchange = syncBadges;
+$("sel-active").onchange = syncBadges;
+$("sel-compare").onchange = syncBadges;
+$("btn-clear").onclick = () => {
+  scored = [];
+  $("hist").innerHTML = '<li class="soft">Cleared.</li>';
+  updateScores();
+};
+$("btn-tune-fast").onclick = async () => {
+  const r = await fetch("/tune", { method: "POST", body: JSON.stringify({ preset: "fast_existing", participant: speaker }) });
+  render(await r.json());
+};
+$("btn-tune-frontier").onclick = async () => {
+  const payload = speaker === "p1"
+    ? { preset: "frontier_full", participant: "p1", include_trainreq: true, soup_seeds: 1 }
+    : { preset: "frontier_full", participant: "p2", include_trainreq: false, soup_seeds: 2 };
+  const r = await fetch("/tune", { method: "POST", body: JSON.stringify(payload) });
+  render(await r.json());
+};
+
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+  if (e.code === "Space" && stream) { e.preventDefault(); if (!e.repeat) startRec(); }
+});
+addEventListener("keyup", e => { if (e.code === "Space" && stream) { e.preventDefault(); stopRec(); } });
+addEventListener("blur", () => stopRec("Window lost focus."));
+fetchState();
+</script>
+</html>

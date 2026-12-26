@@ -54,6 +54,7 @@ from .frontier_train import (
 )
 from .kernels import make_non_pad_mask, patch_model_kernels, subsequent_mask
 from .models import DEVICE, Chaplin, load_autoavsr_in_chaplin
+from .onboard import submodular_select_phrases
 from .train_opt import TrainConfig, bucket_batches, build_scheduler, freeze_batchnorm
 from .tune import TRAINED_KINDS, _min_ctc_frames, usable
 
@@ -516,6 +517,8 @@ def tune_personal_fast(
     *,
     out_dir: Path = RUNS,
     mode: str = "auto",
+    tag: str = "",
+    max_fast_clips: int = 30,
     pre_adapter: Path | None = None,
     pre_adapter_helper: Path | None = None,
     soup_seeds: int = 1,
@@ -539,18 +542,31 @@ def tune_personal_fast(
     else:
         chosen_mode = mode
 
-    if chosen_mode == "fast" and mouthed_only and all(c.meta.get("kind") in ("onboard", "command", "live") for c in mouthed_only):
-        # Fast onboarding uses 100% mouthed takes when enough are present
+    if chosen_mode == "fast":
+        # Fast onboarding uses mouthed takes when enough are present, and caps at max_fast_clips
+        # via submodular viseme-bigram selection so fast mode stays ~20-25s even on large libraries.
         if len(mouthed_only) >= 15:
             clips = mouthed_only
+        if max_fast_clips > 0 and len(clips) > max_fast_clips:
+            by_phrase: dict[str, Clip] = {}
+            for c in clips:
+                by_phrase.setdefault(c.meta["phrase"], c)
+            chosen_phrases = submodular_select_phrases(list(by_phrase.keys()), max_fast_clips)
+            picked = [by_phrase[p] for p in chosen_phrases]
+            if len(picked) < max_fast_clips:
+                seen_ids = {c.id for c in picked}
+                picked.extend([c for c in clips if c.id not in seen_ids][: max_fast_clips - len(picked)])
+            clips = picked
 
     for c in clips:
         c.mouth()
 
     out_dir.mkdir(parents=True, exist_ok=True)
-    main_pth = out_dir / f"tuned-{participant}.pth"
-    helper_pth = out_dir / f"tuned-{participant}-helper.pth"
-    meta_json = out_dir / f"tuned-{participant}.json"
+    clean_tag = "".join(ch for ch in tag.strip().lower() if ch.isalnum() or ch == "-").strip("-")
+    stem = f"tuned-{participant}-{clean_tag}" if clean_tag else f"tuned-{participant}"
+    main_pth = out_dir / f"{stem}.pth"
+    helper_pth = out_dir / f"{stem}-helper.pth"
+    meta_json = out_dir / f"{stem}.json"
 
     init_c = torch.load(pre_adapter, map_location="cpu", weights_only=True) if pre_adapter and pre_adapter.exists() else None
     init_a = torch.load(pre_adapter_helper, map_location="cpu", weights_only=True) if pre_adapter_helper and pre_adapter_helper.exists() else None
@@ -596,6 +612,7 @@ def tune_personal_fast(
         "variant": "+".join(used_modes),
         "threshold": float(threshold),
         "mode": chosen_mode,
+        "tag": clean_tag,
         "clips": len(clips),
         "chaplin_s": round(t_chap, 2),
         "auto_avsr_s": round(t_auto, 2),
@@ -612,6 +629,8 @@ def main(argv=None) -> None:
     ap.add_argument("--root", type=Path, default=RECORDINGS)
     ap.add_argument("--out-dir", type=Path, default=RUNS)
     ap.add_argument("--mode", choices=("auto", "fast", "full"), default="auto")
+    ap.add_argument("--tag", default="", help="optional suffix so multiple lab models coexist (e.g. fast, frontier)")
+    ap.add_argument("--max-fast-clips", type=int, default=30, help="submodular cap in fast mode (0 disables)")
     ap.add_argument("--pre-adapter", type=Path, default=None, help="optional cross-speaker silent pre-adapter for Chaplin")
     ap.add_argument("--pre-adapter-helper", type=Path, default=None, help="optional cross-speaker silent pre-adapter for Auto-AVSR")
     ap.add_argument("--soup-seeds", type=int, default=1)
@@ -623,6 +642,8 @@ def main(argv=None) -> None:
         a.root,
         out_dir=a.out_dir,
         mode=a.mode,
+        tag=a.tag,
+        max_fast_clips=a.max_fast_clips,
         pre_adapter=a.pre_adapter,
         pre_adapter_helper=a.pre_adapter_helper,
         soup_seeds=a.soup_seeds,

@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Silent Dive — 1.5-Min Onboarding &amp; Quality Lab</title>
+<style>/*CSS*/
+body { background: var(--bg); }
+header { max-width: 1220px; margin: 0 auto; padding: 18px 16px 0; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+main { max-width: 1220px; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 22px; }
+.brand { display: flex; align-items: center; gap: 10px; }
+.dot { width: 11px; height: 11px; border-radius: 50%; background: var(--go); box-shadow: 0 0 12px var(--go); }
+.nav-link { font-size: 13px; font-weight: 600; color: var(--go); text-decoration: none; border: 1px solid var(--line); background: var(--card); padding: 8px 13px; border-radius: 10px; }
+.nav-link:hover { border-color: var(--go); }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); pointer-events: none; }
+#face { left: auto; right: 12px; background: #000c; } #face.lost { background: var(--rec); }
+.row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; }
+.card + .card { margin-top: 14px; }
+.steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 14px; }
+.step-pill { text-align: center; padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); font-size: 13px; font-weight: 600; color: var(--soft); cursor: pointer; }
+.step-pill.active { border-color: var(--go); color: var(--go); background: color-mix(in srgb, var(--go) 12%, var(--card)); }
+.step-pill.done { color: var(--ink); }
+.prompt-box { text-align: center; padding: 18px; }
+#phrase, #eval-phrase { font-size: 27px; line-height: 1.25; font-weight: 650; margin: 8px 0; overflow-wrap: anywhere; }
+.pill { display: inline-block; font-size: 12px; font-weight: 650; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--go) 18%, transparent); color: var(--go); }
+.pill.warn { background: color-mix(in srgb, var(--rec) 18%, transparent); color: var(--rec); }
+progress { width: 100%; height: 10px; accent-color: var(--go); margin: 6px 0; }
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+.stat { background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; text-align: center; }
+.stat b { display: block; font-size: 18px; }
+.stat span { font-size: 12px; color: var(--soft); }
+input[type=text], select { font: inherit; font-size: 14px; padding: 8px 10px; border-radius: 9px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); }
+.out-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+@media (max-width: 720px) { .out-grid { grid-template-columns: 1fr; } }
+.readout { background: var(--bg); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; }
+.readout.primary { border-color: color-mix(in srgb, var(--go) 60%, var(--line)); }
+.big-text { font-size: 21px; font-weight: 650; line-height: 1.25; margin: 6px 0; min-height: 28px; overflow-wrap: anywhere; }
+.acc-big { font-size: 28px; font-weight: 700; color: var(--go); }
+.btn-sm { padding: 8px 13px; font-size: 14px; }
+pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; max-height: 180px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px; margin: 10px 0 0; }
+.hist { list-style: none; padding: 0; margin: 8px 0 0; max-height: 240px; overflow: auto; font-size: 13px; }
+.hist li { padding: 7px 0; border-top: 1px solid var(--line); }
+label.chk { display: flex; align-items: center; gap: 8px; font-size: 14px; margin: 6px 0; cursor: pointer; }
+</style>
+
+<header>
+  <div class="brand">
+    <span class="dot"></span>
+    <div>
+      <h1 style="font-size:20px">Website 1 · Fast 1.5-Min Onboarding &amp; Accuracy Check</h1>
+      <p class="soft" style="margin:0">Record 20 viseme-optimal sentences → 21s tune → measure your live accuracy gain vs untuned</p>
+    </div>
+  </div>
+  <a class="nav-link" id="link-models" href="/models">Open Website 2: Best Weights Tester (p1 &amp; p2) →</a>
+</header>
+
+<main>
+  <!-- LEFT: Camera + Active Step -->
+  <section>
+    <div class="steps">
+      <button class="step-pill active" id="step-record">1. Record 20 Clips (~1.5m)</button>
+      <button class="step-pill" id="step-tune">2. Fast Tune (~21s)</button>
+      <button class="step-pill" id="step-eval">3. Test Onboarding Quality</button>
+    </div>
+
+    <div class="stage" id="stage" style="margin-top:0">
+      <video id="video" autoplay playsinline muted></video>
+      <canvas id="dots"></canvas>
+      <span class="badge" id="badge">Camera off</span>
+      <span class="badge" id="face" hidden></span>
+    </div>
+
+    <div class="row">
+      <button id="camera">Turn camera on</button>
+      <button id="hold" disabled>Hold to record (Space)</button>
+      <button id="redo" class="plain btn-sm" disabled>Redo (R)</button>
+      <button id="skip" class="plain btn-sm" disabled>Skip (S)</button>
+    </div>
+
+    <!-- STEP 1: RECORDING PROMPT -->
+    <div id="pane-record" class="card prompt-box" style="margin-top:12px" aria-live="polite">
+      <span class="pill" id="onb-step">Phrase 1 of 20 · Mouth silently</span>
+      <div id="phrase">Loading onboarding script...</div>
+      <p id="onb-msg" class="soft">Turn camera on — room noise calibrates for 1.2s, then hold Space and mouth each sentence silently.</p>
+    </div>
+
+    <!-- STEP 3: LIVE ONBOARDING ACCURACY BENCHMARK -->
+    <div id="pane-eval" hidden style="margin-top:12px">
+      <div class="card prompt-box" aria-live="polite">
+        <div class="row" style="justify-content:space-between">
+          <span class="pill" id="eval-step">Unseen Test 1 of 10 · Mouth silently</span>
+          <div class="row">
+            <button id="btn-prev-eval" class="plain btn-sm">← Prev</button>
+            <button id="btn-next-eval" class="plain btn-sm">Next →</button>
+          </div>
+        </div>
+        <div id="eval-phrase">open mail app</div>
+        <div class="row" style="justify-content:center;margin-top:6px">
+          <input type="text" id="custom-ref" placeholder="Or type any phrase (or leave blank for free mouthing)" style="width:min(100%, 420px)">
+        </div>
+        <p id="eval-msg" class="soft" style="margin-top:8px">Hold Space and mouth the phrase silently (nothing is saved). We score your onboarded model vs untuned live!</p>
+      </div>
+
+      <div class="out-grid">
+        <div class="readout primary">
+          <div class="row" style="justify-content:space-between">
+            <span class="pill" id="m1-badge">Your Onboarded Model</span>
+            <span class="soft" id="m1-acc"></span>
+          </div>
+          <div class="big-text" id="m1-text">—</div>
+          <div class="soft" style="font-size:12px" id="m1-sub"></div>
+        </div>
+        <div class="readout">
+          <div class="row" style="justify-content:space-between">
+            <span class="pill warn">Untuned Baseline</span>
+            <span class="soft" id="m2-acc"></span>
+          </div>
+          <div class="big-text" id="m2-text">—</div>
+          <div class="soft" style="font-size:12px" id="m2-sub"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:12px">
+        <div class="row" style="justify-content:space-between">
+          <h2 style="margin:0">Unseen evaluation history</h2>
+          <button id="btn-clear-eval" class="plain btn-sm">Clear scores</button>
+        </div>
+        <ul class="hist" id="eval-hist"><li class="soft">No test takes yet — mouth the prompt above to see your accuracy!</li></ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT: Progress, Coverage, Fast Tune & Live Scoreboard -->
+  <aside>
+    <div class="card">
+      <h2 style="margin-top:0">Onboarding profile</h2>
+      <div class="row">
+        <input type="text" id="profile-name" style="flex:1;min-width:140px" placeholder="e.g. p1-onboard or guest1">
+        <button id="btn-profile" class="plain btn-sm">Switch</button>
+      </div>
+      <p class="soft" style="margin:6px 0 0">Clips save locally under <code>recordings/&lt;profile&gt;</code>; weights save to <code>runs/lab/</code>.</p>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between">
+        <h2 style="margin:0">Coverage progress</h2>
+        <span class="soft" id="onb-count">0 / 20</span>
+      </div>
+      <progress id="onb-bar" max="20" value="0"></progress>
+      <div class="stats">
+        <div class="stat"><b id="cov-vis">0/14</b><span>Visemes</span></div>
+        <div class="stat"><b id="cov-phn">0/39</b><span>Phonemes</span></div>
+        <div class="stat"><b id="cov-bi">0%</b><span>Command Bigrams</span></div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <button id="btn-tune-onb" class="btn-sm">Tune personal model (~21s)</button>
+        <button id="btn-reset-onb" class="plain btn-sm">Reset clips</button>
+      </div>
+      <p id="tune-status" class="soft" style="margin-top:8px"></p>
+      <pre id="tune-log" hidden></pre>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0">Onboarding quality scoreboard</h2>
+      <p class="soft" style="margin-top:0">Live mean word accuracy across your unseen test phrases:</p>
+      <div class="stats" style="grid-template-columns: repeat(3, 1fr)">
+        <div class="stat"><div class="acc-big" id="avg-onb">—</div><span>Onboarded</span></div>
+        <div class="stat"><div class="acc-big" style="color:var(--soft)" id="avg-unt">—</div><span>Untuned</span></div>
+        <div class="stat"><div class="acc-big" id="avg-gain">—</div><span>Gain</span></div>
+      </div>
+      <div style="margin-top:12px">
+        <label class="soft" for="sel-eval-model">Model being evaluated</label>
+        <select id="sel-eval-model" style="width:100%;margin-top:4px"></select>
+        <label class="chk"><input type="checkbox" id="chk-gnmt" checked> 4ms CPU GNMT Pool-15 rescoring</label>
+        <label class="chk"><input type="checkbox" id="chk-cmp-untuned" checked> Score side-by-side vs Untuned baseline</label>
+      </div>
+    </div>
+  </aside>
+</main>
+
+<script>
+const $ = id => document.getElementById(id), initData = /*DATA*/null;
+const QUALITY = { videoBitsPerSecond: 8e6, audioBitsPerSecond: 128e3 };
+const sleep = ms => new Promise(done => setTimeout(done, ms));
+
+$("link-models").href = initData.models_url || "/models";
+
+let view = "record"; // "record" | "eval"
+let state = null, stream = null, recorder = null, busy = false, seenFace = false, noiseReady = false;
+let evalIdx = 0;
+let evalScores = []; // {ref, onbAcc, untAcc, onbText, untText}
+
+function setView(next) {
+  view = next;
+  $("step-record").classList.toggle("active", view === "record");
+  $("step-eval").classList.toggle("active", view === "eval");
+  $("pane-record").hidden = view !== "record";
+  $("pane-eval").hidden = view !== "eval";
+  $("redo").hidden = $("skip").hidden = view !== "record";
+  $("hold").textContent = view === "record" ? "Hold to record (Space)" : "Hold to test silently (Space)";
+  updateButtons();
+  if (view === "record" && stream && !noiseReady && !busy) calibrateNoise();
+}
+$("step-record").onclick = () => setView("record");
+$("step-tune").onclick = () => { if (!$("btn-tune-onb").disabled) $("btn-tune-onb").click(); };
+$("step-eval").onclick = () => setView("eval");
+
+function currentEvalPrompt() {
+  const custom = $("custom-ref").value.trim();
+  if (custom) return custom;
+  const list = state?.onboard_eval_prompts || [];
+  return list[evalIdx % Math.max(1, list.length)] || "";
+}
+
+function renderEvalPrompt() {
+  const list = state?.onboard_eval_prompts || [];
+  if (!list.length) return;
+  evalIdx = ((evalIdx % list.length) + list.length) % list.length;
+  $("eval-step").textContent = `Unseen Test ${evalIdx + 1} of ${list.length} · Mouth silently`;
+  $("eval-phrase").textContent = list[evalIdx];
+}
+
+function updateButtons() {
+  const rec = state?.recorder;
+  const tuning = !!state?.tuning;
+  const more = rec && rec.at < rec.total;
+  $("camera").disabled = busy;
+  if (view === "record") {
+    $("hold").disabled = !(stream && rec?.ready && more && !busy && !tuning);
+    $("skip").disabled = !(rec && !busy && !recorder && !tuning && more);
+    $("redo").disabled = !(rec && !busy && !recorder && !tuning && rec.redo);
+  } else {
+    $("hold").disabled = !(stream && !busy && !tuning);
+  }
+  $("btn-tune-onb").disabled = busy || tuning || (state?.onboard_saved ?? 0) < 5;
+  $("btn-reset-onb").disabled = busy || tuning;
+  $("btn-profile").disabled = busy || tuning;
+}
+
+function render(next) {
+  const wasTuning = state?.tuning;
+  state = next;
+  const rec = state.recorder;
+  noiseReady = !!rec.ready;
+
+  if (document.activeElement !== $("profile-name")) $("profile-name").value = state.onboard_participant;
+  const more = rec.at < rec.total;
+  $("onb-step").textContent = more ? `Phrase ${rec.at + 1} of ${rec.total} · Mouth silently` : "All 20 sentences recorded!";
+  $("phrase").textContent = more ? rec.phrase : (rec.left ? `${rec.left} skipped.` : "Ready! Click 'Tune personal model (~21s)' on the right.");
+  if (rec.message) $("onb-msg").textContent = rec.message;
+  $("onb-bar").max = state.onboard_total || 20;
+  $("onb-bar").value = state.onboard_saved;
+  $("onb-count").textContent = `${state.onboard_saved} / ${state.onboard_total} saved (~${state.coverage.estimated_seconds.toFixed(0)}s)`;
+  $("cov-vis").textContent = `${state.coverage.visemes_covered}/${state.coverage.visemes_total}`;
+  $("cov-phn").textContent = `${state.coverage.phonemes_covered}/${state.coverage.phonemes_total}`;
+  $("cov-bi").textContent = `${Math.round(100 * state.coverage.bigram_fraction)}%`;
+
+  $("step-record").classList.toggle("done", state.onboard_saved >= 20);
+  $("step-tune").classList.toggle("done", !!state.onboard_model_id);
+  $("step-tune").classList.toggle("active", !!state.tuning);
+
+  // Populate eval model dropdown (prioritize the newly onboarded model for this profile)
+  const prev = $("sel-eval-model").value;
+  $("sel-eval-model").replaceChildren(...state.models.map(m => {
+    const o = document.createElement("option");
+    o.value = m.id; o.textContent = m.label;
+    return o;
+  }));
+  if (state.onboard_model_id && (!prev || wasTuning)) $("sel-eval-model").value = state.onboard_model_id;
+  else if (state.models.some(m => m.id === prev)) $("sel-eval-model").value = prev;
+  else if (state.onboard_model_id) $("sel-eval-model").value = state.onboard_model_id;
+
+  const chosen = state.models.find(m => m.id === $("sel-eval-model").value);
+  if (chosen) $("m1-badge").textContent = chosen.label;
+
+  renderEvalPrompt();
+
+  if (state.tuning) {
+    $("tune-status").textContent = `Fast Conv-LoRA tuning on MPS... ${state.tune_elapsed.toFixed(0)}s elapsed`;
+    setTimeout(() => fetchState(), 1200);
+  } else if (wasTuning) {
+    if (state.tune_ok) {
+      $("tune-status").textContent = "Done! Switched to Step 3 — mouth the unseen test phrases to see how good your model is!";
+      setView("eval");
+    } else {
+      $("tune-status").textContent = "Tuning failed — check log below.";
+    }
+  }
+  if (state.tune_log) {
+    $("tune-log").hidden = false;
+    $("tune-log").textContent = state.tune_log;
+    $("tune-log").scrollTop = 1e9;
+  }
+  updateButtons();
+}
+
+async function fetchState() {
+  try { render(await (await fetch("/state")).json()); }
+  catch { $("onb-msg").textContent = "Local server disconnected."; }
+}
+
+async function sendAction(path, body, isJson = false) {
+  busy = true; updateButtons();
+  try {
+    const r = await fetch(path, { method: "POST", body: isJson ? JSON.stringify(body) : body });
+    render(await r.json());
+  } catch { $("onb-msg").textContent = "Server not answering."; }
+  finally { busy = false; updateButtons(); }
+}
+
+function recordBlob(fromStream, onDone) {
+  const parts = [], r = new MediaRecorder(fromStream, QUALITY);
+  r.ondataavailable = e => parts.push(e.data);
+  r.onstop = () => r.cancelled || onDone(new Blob(parts));
+  r.start();
+  return r;
+}
+
+async function calibrateNoise() {
+  if (!stream || !stream.getAudioTracks().length) return;
+  busy = true; updateButtons();
+  $("onb-msg").textContent = "Stay quiet for 1.2s to measure room noise floor...";
+  await sleep(600);
+  const quiet = await new Promise(done => {
+    const r = recordBlob(new MediaStream(stream.getAudioTracks()), done);
+    setTimeout(() => r.stop(), 1200);
+  });
+  await sendAction(`/noise?${state.recorder.at}`, quiet);
+}
+
+function cameraOff() {
+  stopRec("Camera turned off.");
+  stream?.getTracks().forEach(t => t.stop());
+  stream = $("video").srcObject = null;
+  $("badge").textContent = "Camera off";
+  $("camera").textContent = "Turn camera on";
+  $("camera").classList.remove("plain");
+  $("dots").width = 0; $("face").hidden = true;
+  updateButtons();
+}
+
+$("camera").onclick = async () => {
+  $("camera").blur();
+  if (stream) return cameraOff();
+  busy = true; updateButtons();
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      video: { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 30 } },
+    });
+    $("video").srcObject = stream;
+    stream.getTracks().forEach(t => t.onended = cameraOff);
+    $("badge").textContent = "Camera on";
+    $("camera").textContent = "Turn camera off";
+    $("camera").classList.add("plain");
+    followLips();
+    if (view === "record" && !noiseReady) {
+      busy = false;
+      await calibrateNoise();
+      return;
+    }
+  } catch (e) {
+    cameraOff();
+    $("onb-msg").textContent = $("eval-msg").textContent = `Camera/mic error: ${e.message}`;
+  }
+  busy = false; updateButtons();
+};
+
+async function followLips() {
+  const mine = stream, small = document.createElement("canvas"), video = $("video"), dots = $("dots"), pen = dots.getContext("2d");
+  seenFace = false;
+  while (stream === mine) {
+    await sleep(110);
+    if (!video.videoWidth) continue;
+    small.width = 480; small.height = Math.round(480 * video.videoHeight / video.videoWidth);
+    small.getContext("2d").drawImage(video, 0, 0, small.width, small.height);
+    const pic = await new Promise(done => small.toBlob(done, "image/jpeg", .8));
+    let lips;
+    try { ({ lips } = await (await fetch("/track", { method: "POST", body: pic })).json()); } catch {}
+    if (stream !== mine) break;
+    dots.width = video.videoWidth; dots.height = video.videoHeight; pen.fillStyle = "#2dd4bf";
+    for (const [x, y] of lips ?? []) pen.fillRect(x * dots.width - 2, y * dots.height - 2, 4, 4);
+    seenFace ||= !!lips?.length;
+    $("face").hidden = !lips;
+    $("face").className = `badge ${lips?.length ? "" : "lost"}`;
+    $("face").textContent = lips?.length ? "Lips tracked" : seenFace ? "Lost" : "No face";
+  }
+}
+
+function startRec() {
+  if ($("hold").disabled || recorder || !stream) return;
+  if (view === "record") {
+    const at = state.recorder.at;
+    const r = recorder = recordBlob(stream, blob => { $("onb-msg").textContent = "Checking silence & saving..."; sendAction(`/take?${at}`, blob); });
+    r.onstart = () => { if (recorder === r) { $("stage").classList.add("rec"); $("badge").textContent = "Recording"; } };
+  } else {
+    const vOnly = new MediaStream(stream.getVideoTracks());
+    const r = recorder = recordBlob(vOnly, blob => runEvalTake(blob));
+    r.onstart = () => { if (recorder === r) { $("stage").classList.add("rec"); $("badge").textContent = "Testing"; $("eval-msg").textContent = "Mouth silently..."; } };
+  }
+  updateButtons();
+}
+
+function stopRec(why) {
+  if (!recorder) return;
+  if (why) { recorder.cancelled = true; $("eval-msg").textContent = why; }
+  else busy = true;
+  if (recorder.state !== "inactive") recorder.stop();
+  recorder = null;
+  $("stage").classList.remove("rec");
+  $("badge").textContent = stream ? "Camera on" : "Camera off";
+  updateButtons();
+}
+
+function updateScoreboard() {
+  const withOnb = evalScores.filter(s => s.onbAcc != null);
+  const withUnt = evalScores.filter(s => s.untAcc != null);
+  const avg = arr => arr.reduce((a, b) => a + b, 0) / arr.length;
+  const oAvg = withOnb.length ? avg(withOnb.map(s => s.onbAcc)) : null;
+  const uAvg = withUnt.length ? avg(withUnt.map(s => s.untAcc)) : null;
+  $("avg-onb").textContent = oAvg != null ? `${oAvg.toFixed(1)}%` : "—";
+  $("avg-unt").textContent = uAvg != null ? `${uAvg.toFixed(1)}%` : "—";
+  if (oAvg != null && uAvg != null) {
+    const d = oAvg - uAvg;
+    $("avg-gain").textContent = `${d >= 0 ? "+" : ""}${d.toFixed(1)} pp`;
+  } else {
+    $("avg-gain").textContent = "—";
+  }
+}
+
+async function runEvalTake(videoBlob) {
+  busy = true; updateButtons();
+  $("eval-msg").textContent = "Decoding with your onboarded model" + ($("chk-cmp-untuned").checked ? " + untuned baseline..." : "...");
+  const ref = currentEvalPrompt();
+  const params = new URLSearchParams({
+    model: $("sel-eval-model").value,
+    compare_model: "untuned",
+    gnmt: $("chk-gnmt").checked ? "1" : "0",
+    cmp: $("chk-cmp-untuned").checked ? "1" : "0",
+    beam: "15",
+    ref,
+  });
+  try {
+    const out = await (await fetch(`/read?${params}`, { method: "POST", body: videoBlob })).json();
+    if (out.error) { $("eval-msg").textContent = out.error; return; }
+    const p = out.primary, c = out.compare;
+    $("m1-badge").textContent = p.model_label;
+    $("m1-text").textContent = p.text || "(empty)";
+    $("m1-acc").textContent = p.score?.word_accuracy != null ? `${p.score.word_accuracy}% word acc · ${p.seconds}s` : `${p.seconds}s`;
+    $("m1-sub").textContent = `Chaplin: "${p.chaplin}" · Auto-AVSR: "${p.auto_avsr}"`;
+
+    if (c) {
+      $("m2-text").textContent = c.text || "(empty)";
+      $("m2-acc").textContent = c.score?.word_accuracy != null ? `${c.score.word_accuracy}% word acc · ${c.seconds}s` : `${c.seconds}s`;
+      $("m2-sub").textContent = `Chaplin: "${c.chaplin}" · Auto-AVSR: "${c.auto_avsr}"`;
+    } else {
+      $("m2-text").textContent = "(comparison off)";
+      $("m2-acc").textContent = ""; $("m2-sub").textContent = "";
+    }
+
+    if (evalScores.length === 0) $("eval-hist").replaceChildren();
+    evalScores.push({
+      ref,
+      onbAcc: p.score?.word_accuracy ?? null,
+      untAcc: c?.score?.word_accuracy ?? null,
+      onbText: p.text,
+      untText: c?.text ?? "",
+    });
+    updateScoreboard();
+    const li = document.createElement("li");
+    li.textContent = ref
+      ? `Target: "${ref}" → Onboarded: "${p.text}" (${p.score?.word_accuracy ?? "-"}%)` + (c ? ` | Untuned: "${c.text}" (${c.score?.word_accuracy ?? "-"}%)` : "")
+      : `Free: "${p.text}"` + (c ? ` | Untuned: "${c.text}"` : "");
+    $("eval-hist").prepend(li);
+
+    $("eval-msg").textContent = `Scored! (${out.frames} frames). Advance to the next unseen phrase or try again.`;
+    if (!$("custom-ref").value.trim()) {
+      evalIdx += 1;
+      renderEvalPrompt();
+    }
+  } catch { $("eval-msg").textContent = "Server error while reading."; }
+  finally { busy = false; updateButtons(); }
+}
+
+$("hold").onpointerdown = e => { e.target.setPointerCapture(e.pointerId); startRec(); };
+$("hold").onpointerup = () => stopRec();
+$("hold").onpointercancel = () => stopRec("Interrupted.");
+$("redo").onclick = () => sendAction(`/redo?${state.recorder.at}`, new Blob());
+$("skip").onclick = () => sendAction(`/skip?${state.recorder.at}`, new Blob());
+$("btn-reset-onb").onclick = () => sendAction("/reset", {}, true);
+$("btn-tune-onb").onclick = () => sendAction("/tune", { preset: "onboard_new" }, true);
+$("btn-profile").onclick = () => sendAction("/profile", { name: $("profile-name").value }, true);
+$("btn-prev-eval").onclick = () => { evalIdx -= 1; renderEvalPrompt(); };
+$("btn-next-eval").onclick = () => { evalIdx += 1; renderEvalPrompt(); };
+$("btn-clear-eval").onclick = () => {
+  evalScores = [];
+  $("eval-hist").innerHTML = '<li class="soft">Cleared — mouth any unseen prompt to start scoring.</li>';
+  updateScoreboard();
+};
+$("sel-eval-model").onchange = () => {
+  const chosen = state?.models.find(m => m.id === $("sel-eval-model").value);
+  if (chosen) $("m1-badge").textContent = chosen.label;
+};
+
+addEventListener("keydown", e => {
+  if (e.metaKey || e.ctrlKey || e.altKey || ["INPUT", "SELECT", "TEXTAREA"].includes(document.activeElement?.tagName)) return;
+  if (e.code === "Space" && stream) { e.preventDefault(); if (!e.repeat) startRec(); }
+  else if (view === "record" && !e.repeat && e.key === "r" && !$("redo").disabled) sendAction(`/redo?${state.recorder.at}`, new Blob());
+  else if (view === "record" && !e.repeat && e.key === "s" && !$("skip").disabled) sendAction(`/skip?${state.recorder.at}`, new Blob());
+});
+addEventListener("keyup", e => { if (e.code === "Space" && stream) { e.preventDefault(); stopRec(); } });
+addEventListener("blur", () => stopRec("Window lost focus."));
+fetchState();
+</script>
+</html>
