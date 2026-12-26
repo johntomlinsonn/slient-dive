@@ -16,6 +16,8 @@ import tempfile
 import threading
 from pathlib import Path
 
+from .usage import Used, anthropic
+
 DEFAULT = "haiku"
 TIMEOUT = 45
 SPARES = 4  # one waiting process per system prompt: the planner with and without a picture, the helper
@@ -32,7 +34,10 @@ def _env() -> dict[str, str]:
     env = {k: v for k, v in os.environ.items()
            if k == "CLAUDE_CONFIG_DIR" or not k.startswith(("CLAUDE", "ANTHROPIC_"))}
     return env | {"MAX_THINKING_TOKENS": "0", "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",
-                  "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1"}
+                  "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC": "1",
+                  # Our question is new each time, yet Claude Code pays to have it kept: for five minutes that is 1.25 times
+                  # the price of reading it, for the hour it takes by itself twice the price.
+                  "FORCE_PROMPT_CACHING_5M": "1"}
 
 
 def _kill(proc: subprocess.Popen) -> None:
@@ -65,6 +70,7 @@ class ClaudeCode:
         self._spares: dict[str, subprocess.Popen] = {}
         self._live: set[subprocess.Popen] = set()
         self._closed = False
+        self.used = Used()
         self._cwd = tempfile.mkdtemp(prefix="sd-claude-")
 
     def _start(self, system: str) -> subprocess.Popen:
@@ -155,6 +161,7 @@ class ClaudeCode:
             elif kind == "rate_limit_event":
                 limited = (event.get("rate_limit_info") or {}).get("status") == "rejected"
             elif kind == "result":
+                self.used.add(**anthropic(event.get("usage")), dollars=event.get("total_cost_usd"))
                 text = str(event.get("result") or "; ".join(event.get("errors") or []) or event.get("subtype"))
                 if event.get("is_error") or event.get("subtype") != "success":
                     raise _error(text, event.get("api_error_status"), limited)

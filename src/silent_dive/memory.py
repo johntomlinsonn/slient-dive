@@ -36,6 +36,10 @@ CONTINUE = re.compile(r"(please )?(keep going|continue( working)?|carry on|go on
 REFER = re.compile(
     r"\b(?:that|them|those|again|earlier|previous|last|same|before|above|prior)\b"
     r"|\b(?:what|how|when|where|who) (?:was|is|were) it\b", re.I)
+# Words that can mean an older request without naming it, "that thing with the pups": only then are the older ones listed by name.
+POINTS_BACK = re.compile(
+    r"\b(?:it|its|that|this|those|these|them|they|same|again|back|other|another|ones?|things?|stuff|too|also|as well|earlier|before|"
+    r"previous|last|yesterday|old|still|more|continue|keep|go on|resume|finish|made|did|was|were|had|we|my|what's|undo)\b", re.I)
 FORGET_ALL = re.compile(
     r"(please )?(forget (everything|it all)( i (said|asked|told you))?|(clear|erase|wipe) (your |the )?memory)( please)?")
 FORGET_LAST = re.compile(
@@ -435,21 +439,22 @@ class Memory:
             (" OR ".join(f'"{w}"' for w in content), n + len(skip)))
         return [r for r in found if r["id"] not in skip][:n]
 
-    def _describe(self, r: sqlite3.Row) -> str:
+    def _describe(self, r: sqlite3.Row, room: int = 240) -> str:
         done = json.loads(r["done"])
         did = "; ".join(done)
-        if len(did) > 240:
-            did = "…" + did[-240:]  # where it got to matters most
+        if len(did) > room:
+            did = "…" + did[-room:]  # where it got to matters most
         parts = [f'"{_line(r["request"])}"' + (f' in {r["place"]}' if r["place"] else "")]
         unfinished = r["status"] == "failed" or r["status"] in ("cancelled", "") and done
         if did:
             parts.append(("UNFINISHED, got as far as: " if unfinished else "did: ") + did)
         if r["id"] in self._answers:
             parts.append("answered: " + _line(self._answers[r["id"]], 200))
-        elif r["said"]:
+        elif r["said"] and not (done and r["said"].endswith(", then ".join(done))):  # else it only says the steps again
             parts.append("said: " + _line(r["said"], 120))
-        ended = r["status"] or "not ended"
-        parts.append(ended + (", not what they wanted" if r["why"] in ("repeat", "correction") else ""))
+        wrong = r["why"] in ("repeat", "correction")
+        if wrong or r["status"] != "done":  # that it was done goes without saying
+            parts.append((r["status"] or "not ended") + (", not what they wanted" if wrong else ""))
         if made := json.loads(r["made"]):
             parts.append("made: " + _line(", ".join(made), 200))
         return "- " + " | ".join(parts)
@@ -474,12 +479,12 @@ class Memory:
                 "SELECT * FROM tasks WHERE id!=? AND status IN ('failed','cancelled') AND done!='[]' ORDER BY id DESC LIMIT 1",
                 (task.id or 0,)).fetchall()
         older = [self._describe(r) for r in sorted(older, key=lambda r: r["id"])]
-        recent = [self._describe(r) for r in session]
+        recent = [self._describe(r, 240 if n >= len(session) - 2 or r["status"] != "done" else 100) for n, r in enumerate(session)]
         shown = {r["words"] for r in self._db.execute(
             f"SELECT words FROM tasks WHERE id IN ({','.join('?' * len(skip))})", tuple(skip))}
         titles = [_line(r["request"], 60) for r in self._db.execute(
             "SELECT request, words, max(id) FROM tasks WHERE status='done' AND trust>=0 AND done!='[]' "
-            "GROUP BY words ORDER BY max(id) DESC LIMIT ?", (TITLES + len(shown),)) if r["words"] not in shown][:TITLES]
+            "GROUP BY words ORDER BY max(id) DESC LIMIT ?", (TITLES + len(shown),)) if r["words"] not in shown][:TITLES] if POINTS_BACK.search(task.request) else []
         if not (lead or older or recent or titles):
             return ""
         while True:

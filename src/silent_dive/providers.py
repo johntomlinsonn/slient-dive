@@ -31,6 +31,7 @@ from pathlib import Path
 from urllib.parse import quote, urlsplit
 
 from . import RUNS
+from .usage import Used, anthropic, openai
 
 TIMEOUT = 45
 LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
@@ -457,6 +458,7 @@ class _HTTPBrain:
         self._timeout = timeout
         self._conn = _open_conn(self._scheme, self._netloc, timeout)
         self._lock = threading.Lock()
+        self.used = Used()
 
     def _headers(self) -> dict[str, str]:
         return {"Content-Type": "application/json"}
@@ -613,6 +615,7 @@ class OpenAICompatible(_HTTPBrain):
                     self._no_temperature = True
                 else:
                     raise
+        self.used.add(**openai(reply.get("usage")))
         try:
             content = reply["choices"][0]["message"].get("content")
             if isinstance(content, list):
@@ -637,6 +640,7 @@ class AnthropicAPI(_HTTPBrain):
     ):
         cleaned_key = _validate_key(key, env_key, True, name)
         super().__init__(name, base_url, cleaned_key)
+        self._official = urlsplit(base_url).hostname == "api.anthropic.com"
         self.model = (model or "claude-3-5-haiku-latest").strip()
         self.provider = f"{provider_id}:{self.model}"
 
@@ -650,6 +654,11 @@ class AnthropicAPI(_HTTPBrain):
     def list_models(self) -> list[str]:
         data = self._json_call("GET", "/v1/models")
         return [str(m["id"]) for m in (data.get("data") or []) if isinstance(m, dict) and m.get("id")]
+
+    def _kept(self, system: str) -> str | list[dict]:
+        """The system prompt is the same each time, so Anthropic is asked to keep it: read again it costs a tenth or less. Others
+        that speak this protocol may not know that."""
+        return [{"type": "text", "text": system, "cache_control": {"type": "ephemeral"}}] if self._official else system
 
     def chat(self, system: str, user: str, max_tokens: int = 700, picture: bytes | None = None) -> str:
         if max_tokens == 1:
@@ -665,11 +674,12 @@ class AnthropicAPI(_HTTPBrain):
             "model": self.model,
             "max_tokens": max_tokens,
             "temperature": 0,
-            "system": system,
+            "system": self._kept(system),
             "messages": [{"role": "user", "content": content}],
         }
         path = "/messages" if self._base_path.endswith("/v1") else "/v1/messages"
         reply = self._json_call("POST", path, payload)
+        self.used.add(**anthropic(reply.get("usage")))
         blocks = reply.get("content") or []
         text = "".join(b.get("text", "") for b in blocks if isinstance(b, dict) and b.get("type") == "text")
         if not text and not blocks:
@@ -721,6 +731,9 @@ class GeminiAPI(_HTTPBrain):
             "generationConfig": {"temperature": 0, "maxOutputTokens": max_tokens},
         }
         reply = self._json_call("POST", f"/v1beta/models/{quote(self.model, safe='')}:generateContent", payload)
+        spent = reply.get("usageMetadata") or {}
+        kept = spent.get("cachedContentTokenCount") or 0
+        self.used.add(fresh=(spent.get("promptTokenCount") or 0) - kept, cached=kept, out=spent.get("candidatesTokenCount"))
         try:
             cand = reply["candidates"][0]
             out_parts = cand["content"]["parts"]

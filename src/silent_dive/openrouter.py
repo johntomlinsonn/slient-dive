@@ -12,6 +12,8 @@ import threading
 import time
 from urllib.parse import urlsplit
 
+from .usage import Used, openai
+
 URL = "https://openrouter.ai/api/v1"
 DEFAULT = "anthropic/claude-haiku-5.5"
 TIMEOUT = 30
@@ -40,6 +42,7 @@ class OpenRouter:
         self._path = url.path
         self._lock = threading.Lock()
         self._think = self._no_temperature = False
+        self.used = Used()
         try:
             self._call("GET", "/key")
         except BaseException:
@@ -124,6 +127,7 @@ class OpenRouter:
                     self._no_temperature = True
                 else:
                     raise
+        self.used.add(**openai(reply.get("usage")))
         try:
             return (reply["choices"][0]["message"].get("content") or "").strip()
         except (LookupError, TypeError, AttributeError):
