@@ -29,6 +29,7 @@ import json
 import random
 import sys
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import torch
@@ -141,13 +142,15 @@ def train_fast_onboard(
     lora_rank: int = 12,
     lora_alpha: float = 24.0,
     lora_b_mult: float = 12.0,
-    n_views: int = 6,
+    n_views: int = 4,
     cutmix_prob: float = 0.45,
+    cutmix_max_frames: int = 115,
     distill_alpha: float | None = None,
     lines_alphas: tuple[float, float, float, float, float] | None = None,
     batch_size: int = 8,
     seed: int = 0,
     device: str = DEVICE,
+    progress_cb: Callable[[str], None] | None = None,
 ) -> dict[str, torch.Tensor]:
     """Task 1 champion: ~11-13s MPS few-shot trainer using cached frontend + Conv-LoRA + LoRA+ + CutMix."""
     base_state = start if init_weights is None else (start | init_weights)
@@ -163,6 +166,9 @@ def train_fast_onboard(
         }
 
     uniq_clips = list({c.id: c for c in clips}.values())
+    model_name = "Auto-AVSR" if is_auto else "Chaplin"
+    if progress_cb is not None:
+        progress_cb(f"[{model_name}] Caching {n_views} visual views for {len(uniq_clips)} clips...")
     feat_map = extract_frontend_cache(
         model,
         uniq_clips,
@@ -219,7 +225,9 @@ def train_fast_onboard(
     freeze_batchnorm(model)
     opt.zero_grad(set_to_none=True)
 
-    for _ in range(epochs):
+    for ep in range(epochs):
+        if progress_cb is not None and (ep == 0 or (ep + 1) % 5 == 0 or ep + 1 == epochs):
+            progress_cb(f"[{model_name}] Training Conv-LoRA epoch {ep + 1}/{epochs}...")
         for idxs in bucket_batches(lengths, batch_size, rng, bucket=True):
             b_feats = [items[j][1][rng.randrange(len(items[j][1]))] for j in idxs]
             b_phrases = [items[j][2] for j in idxs]
@@ -228,7 +236,7 @@ def train_fast_onboard(
 
             if cutmix_prob > 0.0 and (not use_teacher or rng.random() < 0.5):
                 b_feats, b_phrases, b_minf = apply_temporal_cutmix(
-                    b_feats, b_phrases, b_minf, rng, prob=cutmix_prob
+                    b_feats, b_phrases, b_minf, rng, prob=cutmix_prob, max_frames=cutmix_max_frames
                 )
                 use_teacher = False
 
@@ -525,8 +533,16 @@ def tune_personal_fast(
     threshold: float = DEFAULT_THRESHOLD,
     include_trainreq: bool = False,
     seed: int = 0,
+    chaplin_pair: tuple[Chaplin, dict[str, torch.Tensor]] | None = None,
+    auto_pair: tuple[Chaplin, dict[str, torch.Tensor]] | None = None,
+    progress_cb: Callable[[str], None] | None = None,
 ) -> dict:
     """End-to-end fast personal tuning for BOTH Chaplin and Auto-AVSR (in-process, zero CV wait)."""
+    def _log(msg: str) -> None:
+        print(msg, flush=True)
+        if progress_cb is not None:
+            progress_cb(msg)
+
     t_total = time.perf_counter()
     kinds = TRAINED_KINDS + (("trainreq",) if include_trainreq else ())
     all_clips = list_clips(root, participant=participant)
@@ -544,7 +560,7 @@ def tune_personal_fast(
 
     if chosen_mode == "fast":
         # Fast onboarding uses mouthed takes when enough are present, and caps at max_fast_clips
-        # via submodular viseme-bigram selection so fast mode stays ~20-25s even on large libraries.
+        # via submodular viseme-bigram selection so fast mode stays ~18-24s even on large libraries.
         if len(mouthed_only) >= 15:
             clips = mouthed_only
         if max_fast_clips > 0 and len(clips) > max_fast_clips:
@@ -558,6 +574,7 @@ def tune_personal_fast(
                 picked.extend([c for c in clips if c.id not in seen_ids][: max_fast_clips - len(picked)])
             clips = picked
 
+    _log(f"[fast_tune:{chosen_mode}] Preparing mouth crops for {len(clips)} clips...")
     for c in clips:
         c.mouth()
 
@@ -571,41 +588,63 @@ def tune_personal_fast(
     init_c = torch.load(pre_adapter, map_location="cpu", weights_only=True) if pre_adapter and pre_adapter.exists() else None
     init_a = torch.load(pre_adapter_helper, map_location="cpu", weights_only=True) if pre_adapter_helper and pre_adapter_helper.exists() else None
 
-    # 1. Tune Chaplin on MPS
+    # 1. Tune Chaplin on MPS (reusing warm in-memory model if provided)
     t0 = time.perf_counter()
-    chap = Chaplin(DEVICE)
-    chap_start = {k: v.detach().cpu().clone() for k, v in chap.model.state_dict().items()}
-    if chosen_mode == "fast":
-        chap_w = train_fast_onboard(chap, chap_start, clips, is_auto=False, init_weights=init_c, seed=seed)
+    owned_chap = chaplin_pair is None
+    if owned_chap:
+        chap = Chaplin(DEVICE)
+        chap_start = {k: v.detach().cpu().clone() for k, v in chap.model.state_dict().items()}
     else:
-        chap_w = train_frontier_full(chap, chap_start, clips, is_auto=False, init_weights=init_c, soup_seeds=soup_seeds, seed=seed)
-    torch.save(chap_w, main_pth)
+        chap, chap_start = chaplin_pair
+    try:
+        if chosen_mode == "fast":
+            chap_w = train_fast_onboard(chap, chap_start, clips, is_auto=False, init_weights=init_c, seed=seed, progress_cb=progress_cb)
+        else:
+            chap_w = train_frontier_full(chap, chap_start, clips, is_auto=False, init_weights=init_c, soup_seeds=soup_seeds, seed=seed)
+        torch.save(chap_w, main_pth)
+    finally:
+        if owned_chap:
+            del chap, chap_start
+        else:
+            chap.to("cpu")
+            chap.model.load_state_dict(chap_start, strict=True)
+            chap.model.eval()
+        if DEVICE == "mps":
+            torch.mps.empty_cache()
     t_chap = time.perf_counter() - t0
-    print(f"[fast_tune:{chosen_mode}] Chaplin tuned on {len(clips)} clips in {t_chap:.1f}s -> {main_pth}", flush=True)
-    del chap, chap_start, chap_w
-    if DEVICE == "mps":
-        torch.mps.empty_cache()
+    _log(f"[fast_tune:{chosen_mode}] Chaplin tuned on {len(clips)} clips in {t_chap:.1f}s -> {main_pth}")
 
     # 2. Tune Auto-AVSR IN-PROCESS (no subprocess spawn overhead!)
     t_auto = 0.0
-    if (WEIGHTS / "auto_avsr.pth").exists():
+    if auto_pair is not None or (WEIGHTS / "auto_avsr.pth").exists():
         t1 = time.perf_counter()
-        auto = load_autoavsr_in_chaplin(None, device=DEVICE)
-        auto_start = {k: v.detach().cpu().clone() for k, v in auto.model.state_dict().items()}
+        owned_auto = auto_pair is None
+        if owned_auto:
+            auto = load_autoavsr_in_chaplin(None, device=DEVICE)
+            auto_start = {k: v.detach().cpu().clone() for k, v in auto.model.state_dict().items()}
+        else:
+            auto, auto_start = auto_pair
         if init_a is not None:
             from .models import map_autoavsr_state_dict
             init_a = map_autoavsr_state_dict(init_a)
-        if chosen_mode == "fast":
-            auto_w = train_fast_onboard(auto, auto_start, clips, is_auto=True, init_weights=init_a, seed=seed)
-        else:
-            auto_w = train_frontier_full(auto, auto_start, clips, is_auto=True, init_weights=init_a, soup_seeds=soup_seeds, seed=seed)
-        # Save in native Auto-AVSR key layout so both AutoAvsr() and load_autoavsr_in_chaplin() load cleanly!
-        torch.save(_extract_autoavsr_key_mapping(auto_w), helper_pth)
+        try:
+            if chosen_mode == "fast":
+                auto_w = train_fast_onboard(auto, auto_start, clips, is_auto=True, init_weights=init_a, seed=seed, progress_cb=progress_cb)
+            else:
+                auto_w = train_frontier_full(auto, auto_start, clips, is_auto=True, init_weights=init_a, soup_seeds=soup_seeds, seed=seed)
+            # Save in native Auto-AVSR key layout so both AutoAvsr() and load_autoavsr_in_chaplin() load cleanly!
+            torch.save(_extract_autoavsr_key_mapping(auto_w), helper_pth)
+        finally:
+            if owned_auto:
+                del auto, auto_start
+            else:
+                auto.to("cpu")
+                auto.model.load_state_dict(auto_start, strict=True)
+                auto.model.eval()
+            if DEVICE == "mps":
+                torch.mps.empty_cache()
         t_auto = time.perf_counter() - t1
-        print(f"[fast_tune:{chosen_mode}] Auto-AVSR tuned on {len(clips)} clips in {t_auto:.1f}s -> {helper_pth}", flush=True)
-        del auto, auto_start, auto_w
-        if DEVICE == "mps":
-            torch.mps.empty_cache()
+        _log(f"[fast_tune:{chosen_mode}] Auto-AVSR tuned on {len(clips)} clips in {t_auto:.1f}s -> {helper_pth}")
 
     used_modes = sorted({c.meta["mode"] for c in clips})
     summary = {
@@ -619,7 +658,7 @@ def tune_personal_fast(
         "total_s": round(time.perf_counter() - t_total, 2),
     }
     meta_json.write_text(json.dumps(summary, indent=2))
-    print(f"[fast_tune:{chosen_mode}] Done in {summary['total_s']:.1f}s total ({meta_json})", flush=True)
+    _log(f"[fast_tune:{chosen_mode}] Done in {summary['total_s']:.1f}s total ({meta_json})")
     return summary
 
 

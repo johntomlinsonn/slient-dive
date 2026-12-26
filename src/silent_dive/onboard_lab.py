@@ -37,6 +37,7 @@ import torch
 from . import RECORDINGS, RUNS, WEIGHTS
 from .clip import NAME, list_clips
 from .fast_decode import fast_beam_search, fast_dual_beam_search
+from .fast_tune import tune_personal_fast
 from .frontier_train import gnmt_pool_rescore
 from .models import Chaplin, load_autoavsr_in_chaplin
 from .onboard import UNIVERSAL_ONBOARDING_20, coverage_report
@@ -389,6 +390,9 @@ class OnboardLabApp:
         self.active_model_id: str = ""
         self.compare_model_id: str = ""
         self.tune_proc: subprocess.Popen | None = None
+        self.tune_thread: threading.Thread | None = None
+        self._tune_log_lock = threading.Lock()
+        self._lms_cache: tuple[float, bool] = (0.0, False)
         self.tune_log = self.lab_dir / "lab-tune.log"
         self.tune_started_at: float = 0.0
         self.tune_target_model: str = ""
@@ -423,7 +427,15 @@ class OnboardLabApp:
 
     @property
     def is_tuning(self) -> bool:
-        return self.tune_proc is not None and self.tune_proc.poll() is None
+        proc_alive = self.tune_proc is not None and self.tune_proc.poll() is None
+        thread_alive = self.tune_thread is not None and self.tune_thread.is_alive()
+        return proc_alive or thread_alive
+
+    def _lms_ready_cached(self) -> bool:
+        now = time.monotonic()
+        if now - self._lms_cache[0] > 5.0:
+            self._lms_cache = (now, _check_lms_model())
+        return self._lms_cache[1]
 
     def _check_tune_finished(self) -> None:
         if self.tune_proc is not None and self.tune_proc.poll() is not None:
@@ -432,6 +444,12 @@ class OnboardLabApp:
             self.tune_proc = None
             if ok and self.tune_target_model:
                 if self.slot is not None and self.slot.loaded_id == self.tune_target_model:
+                    self.slot.loaded_id = None
+                self.active_model_id = self.tune_target_model
+        if self.tune_thread is not None and not self.tune_thread.is_alive():
+            self.tune_thread = None
+            if self.last_tune_ok and self.tune_target_model:
+                if self.slot is not None:
                     self.slot.loaded_id = None
                 self.active_model_id = self.tune_target_model
 
@@ -481,7 +499,7 @@ class OnboardLabApp:
             "tune_target": self.tune_target_model,
             "tune_ok": self.last_tune_ok,
             "tune_log": log_text,
-            "lms_ready": _check_lms_model(),
+            "lms_ready": self._lms_ready_cached(),
             "onboard_eval_prompts": list(ONBOARD_EVAL_PROMPTS),
             "models_test_prompts": list(MODELS_TEST_PROMPTS),
         }
@@ -535,6 +553,42 @@ class OnboardLabApp:
         self.tune_target_model = f"lab:{who}-{tag}"
         self.tune_started_at = time.time()
         self.last_tune_ok = None
+
+        # Fast mode runs IN-PROCESS reusing the already-loaded models (saves ~6s cold start + 2GB SSD reload!)
+        if mode == "fast" and isinstance(self.slot, ModelSlot):
+            self.tune_log.write_text(f"[fast_tune:fast] Starting warm in-process tune on {who}...\n")
+            slot = self.slot
+
+            def _append_log(msg: str) -> None:
+                with self._tune_log_lock:
+                    with self.tune_log.open("a") as fh:
+                        fh.write(msg + "\n")
+
+            def _worker() -> None:
+                try:
+                    slot.loaded_id = None
+                    auto_pair = (slot.auto, slot.auto_base) if (slot.auto is not None and slot.auto_base is not None) else None
+                    tune_personal_fast(
+                        who,
+                        self.root,
+                        out_dir=self.lab_dir,
+                        mode="fast",
+                        tag=tag,
+                        chaplin_pair=(slot.chaplin, slot.chap_base),
+                        auto_pair=auto_pair,
+                        progress_cb=_append_log,
+                    )
+                    slot.loaded_id = None
+                    self.last_tune_ok = True
+                except Exception as exc:
+                    import traceback
+                    _append_log(f"[fast_tune:error] {exc}\n{traceback.format_exc()}")
+                    self.last_tune_ok = False
+
+            self.tune_thread = threading.Thread(target=_worker, daemon=True)
+            self.tune_thread.start()
+            return self.state(f"Started warm fast tuning (~22s) -> {who}-{tag}...")
+
         cmd = [
             sys.executable, "-u", "-m", "silent_dive.fast_tune",
             "--participant", who,
@@ -579,6 +633,8 @@ class OnboardLabApp:
     ) -> dict[str, Any]:
         if self.slot is None:
             raise ValueError("Models are not loaded.")
+        if self.is_tuning:
+            raise ValueError("Fast tuning is in progress (~22s) — wait a few seconds for it to finish.")
         t0 = time.perf_counter()
         frames, times = decode(video)
         crops = mouth(frames, times)

@@ -59,7 +59,7 @@ label.chk { display: flex; align-items: center; gap: 8px; font-size: 14px; margi
   <section>
     <div class="steps">
       <button class="step-pill active" id="step-record">1. Record 20 Clips (~1.5m)</button>
-      <button class="step-pill" id="step-tune">2. Fast Tune (~21s)</button>
+      <button class="step-pill" id="step-tune">2. Fast Tune (~22s)</button>
       <button class="step-pill" id="step-eval">3. Test Onboarding Quality</button>
     </div>
 
@@ -153,7 +153,7 @@ label.chk { display: flex; align-items: center; gap: 8px; font-size: 14px; margi
         <div class="stat"><b id="cov-bi">0%</b><span>Command Bigrams</span></div>
       </div>
       <div class="row" style="margin-top:12px">
-        <button id="btn-tune-onb" class="btn-sm">Tune personal model (~21s)</button>
+        <button id="btn-tune-onb" class="btn-sm">Tune personal model (~22s)</button>
         <button id="btn-reset-onb" class="plain btn-sm">Reset clips</button>
       </div>
       <p id="tune-status" class="soft" style="margin-top:8px"></p>
@@ -277,7 +277,7 @@ function render(next) {
 
   if (state.tuning) {
     $("tune-status").textContent = `Fast Conv-LoRA tuning on MPS... ${state.tune_elapsed.toFixed(0)}s elapsed`;
-    setTimeout(() => fetchState(), 1200);
+    setTimeout(() => fetchState(), 600);
   } else if (wasTuning) {
     if (state.tune_ok) {
       $("tune-status").textContent = "Done! Switched to Step 3 — mouth the unseen test phrases to see how good your model is!";
