@@ -282,7 +282,7 @@ class ModelSlot:
         full_tta: bool = True,
     ) -> dict[str, Any]:
         t0 = time.perf_counter()
-        enc_c = self.chaplin.encode(crops)
+        enc_c = self.chaplin.encoded(crops)
         hyps_c = fast_beam_search(
             self.chaplin, enc_c, beam_size=beam_size, ctc_weight=CTC_WEIGHT,
             lm_weight=self.chaplin.lm_weight, pre_beam_score_key="full", return_nbest=5,
@@ -292,7 +292,7 @@ class ModelSlot:
         a_nbest: list[str] = []
         p_nbest: list[str] = []
         if self.auto is not None:
-            enc_a = self.auto.encode(crops)
+            enc_a = self.auto.encoded(crops)
             hyps_a = fast_beam_search(
                 self.auto, enc_a, beam_size=beam_size, ctc_weight=CTC_WEIGHT,
                 lm_weight=0.0, pre_beam_score_key="full", return_nbest=5,
@@ -322,10 +322,12 @@ class ModelSlot:
         raw_text = p_nbest[0] if p_nbest else ""
         gnmt_text = raw_text
         if use_gnmt and p_nbest:
-            gnmt_text = gnmt_pool_rescore(
+            rescored = gnmt_pool_rescore(
                 {"chaplin": c_nbest, "auto_avsr": a_nbest, "together": p_nbest},
-                lm_scorer=self.chaplin,
+                self.chaplin,
             )
+            if rescored:
+                gnmt_text = rescored[0]
 
         final_text = gnmt_text if use_gnmt else raw_text
         llm_text = ""
@@ -791,6 +793,10 @@ def make_server(
                     return self.reply_json(200, out)
                 except ValueError as e:
                     return self.reply_json(422, {"error": str(e)})
+                except Exception as e:
+                    import traceback
+                    traceback.print_exc()
+                    return self.reply_json(500, {"error": f"Decode error: {e}"})
 
             return self.reply_json(404, {"error": f"Unknown action: {action}"})
 
