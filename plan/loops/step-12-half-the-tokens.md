@@ -73,3 +73,29 @@ What these numbers do not say:
 
 ## Attempts, part 2
 
+All on 2026-12-26 in a Linux container. `uv run python -m silent_dive.parts` replays saved replies of Claude `sonnet` (`tests/sessions/replies.json`, recorded with `--record`) through `dev` and `dev2` on the practice Mac, with apps that need a moment to read and to show a step (`parts.DELAYS`, assumed, not measured on a Mac). Milliseconds per request, over the 182 requests that old and new both got right, median of 5. "Old" is `main`, 95a91df.
+
+| What changed | Practice apps | Real-sized apps | Right of 200 |
+|---|---|---|---|
+| old code | 100% | 100% | 182 |
+| part 1 as committed (75a03c4) | 94% | | 195 |
+| memory writes a request in one transaction (`_safe(writes=True)`), not line by line; the faster disk setting was tried and taken out again | | | |
+| a wait ends as soon as the step shows (`_shown`), keys that go to the same place wait 0.03 s (`QUEUED`), pages and settings are looked at every 0.03 s | | | 191, then 195 after two requests that had become too quick were repaired |
+| shortcuts compared once (`_combo`), pictures decoded once (`_grey`), fewer regular expressions per step | 61% | 54% | 195 |
+| a reply asked for too early is checked against a new reading before it acts (`_more`, `rushed`) | 57% | 49% | 195 |
+
+Last parts measured (04:00 UTC), new against old: screen into words 80% / 55%, checking a reply 84% / 58%, whether to ask 42% / 45%, comparing pictures 28% / 28%, memory 49% / 50%, waits 57% (452 ms against 799).
+
+Then the session stopped at Jack's Claude limit, before its work was pushed. It was rebuilt from that session's log, edit by edit (each edit checks that the text it replaces is there exactly once; all matched, and `git diff --stat` matched the one the log shows halfway). A review of the rebuilt code found no step that sends, deletes or pays without asking, but four places where a wait could end too early. Repaired, with tests:
+
+- For the first step of a plan, the screen it is compared with is the one the model was given, seconds old. A clock or a count that went on meanwhile ended the wait at once. There, only a change in more than digits counts now (`_shown(stale=True)`).
+- A reply asked for too early was checked only for new items or a new title. Now also for a value, a mark, or an item that went (`_more`).
+- After words that pick a person, channel or smiley (`@jo`, `#gen`, a To field), a key other than Return or Tab waited only 0.03 s, so a list could be missing. It gets the usual wait again.
+- A request whose first write was rolled back kept a row number that the next request is given (`memory._begin`).
+
+## Result, part 2: not yet passed, not measured since the repairs
+
+- Practice apps 57%, real-sized apps 49% at the last measure, against at most 50%, and no part slower. So the real-sized apps passed, the practice apps not yet.
+- The repairs above can only add waits, so the times after them will be somewhat higher. They are not measured: `replies.json` was made by the model and is not in the log, so it could not be rebuilt. `tests/test_parts.py` skips the replay without it.
+- Part 1 was to be checked again with the new waits (`sessions dev`, `dev2`, `hostile`, `twins` with `parts._slow()`), but every request failed at the Claude limit. Not run since.
+- To go on, on a Mac or a Linux machine with Claude Code signed in: `uv run python -m silent_dive.parts --record --brain claude --model sonnet` (costs tokens), then the old code's times with `--out` and the new code's with `--against`, then part 1's runs again.

@@ -82,7 +82,7 @@ def test_the_quickest_way_and_only_what_cannot_be_undone_asks(monkeypatch, notes
     monkeypatch.setattr(live.recipe, "open_it", lambda what: done.append("steps"))
     panel = NS(ask=lambda title, text, cancelled: asks.append(title) or yes, front=lambda: Path("/A/Notes.app"),
                press=lambda *_: done.append("key"), read=lambda *_, **k: {},
-               act=lambda *_, **k: done.append("steps"))
+               act=lambda *_, **k: done.append("steps"), settle=lambda *_, **k: None)
     with ThreadPoolExecutor(1) as pool:
         do = live.doer(panel, None, acting, lambda: False, pool, notes)
         status, _ = do(request_, lambda words: None)

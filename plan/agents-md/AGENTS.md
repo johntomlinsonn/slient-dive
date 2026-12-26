@@ -102,3 +102,4 @@ Add one line each, with the source. Fix or remove lines that turn out to be wron
 - Of several Swift files only the one called `main.swift` may run code at the top level, so `panel.compiled` and `macos/build.sh` copy `panel.swift` to that name. (compiler error, 2026-12-24)
 - `@State` does not build with Apple's command line tools and the macOS 27 SDK: use `@StateObject` with `Flag`. (compiler error, 2026-12-24)
 - `screencapture -l` takes no picture of a window that is wholly off the screen; one point on it is enough. (`macos/gallery.swift`, 2026-12-24)
+- A screen the model was given is seconds old by the time its first step runs: a clock or a count that went on meanwhile is no sign that the step showed, so `_shown(stale=True)` counts only changes in more than digits. (review of step 12 part 2, `tests/test_recipe.py`, 2026-12-26)

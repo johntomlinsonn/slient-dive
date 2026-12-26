@@ -121,14 +121,25 @@ def _line(text: str, limit: int = 80) -> str:
     return text if len(text) <= limit else text[: limit - 1] + "…"
 
 
-def _safe(otherwise=None):
-    """The disk must never stop a request: one line, and on without."""
+def _safe(otherwise=None, writes=False):
+    """The disk must never stop a request: one line, and on without. writes: all of it is written at once, which waits for
+    the disk one time instead of once for each line, and a failure leaves nothing half done."""
     def wrap(method):
         @functools.wraps(method)
         def inner(self, *args, **kwargs):
             try:
                 with self._lock:
-                    return method(self, *args, **kwargs)
+                    if not writes or self._db.in_transaction:
+                        return method(self, *args, **kwargs)
+                    self._db.execute("BEGIN IMMEDIATE")
+                    try:
+                        found = method(self, *args, **kwargs)
+                        self._db.execute("COMMIT")
+                        return found
+                    finally:
+                        if self._db.in_transaction:
+                            self._db.execute("ROLLBACK")
+                            args[0].unwritten = args[0].id in self._tainted  # the task
             except (sqlite3.Error, OSError, UnicodeError, ValueError) as error:
                 print(f"memory: {method.__name__.strip('_')} failed ({error})")
                 return otherwise() if callable(otherwise) else otherwise
@@ -144,6 +155,7 @@ class Task:
         self.before: int | None = None  # the task this one repeats or corrects
         self.recalled: str | None = None
         self.tainted: bool = False
+        self.unwritten = False  # tainted, but not on the disk yet
 
     def context(self) -> str:
         return self._memory._context(self)
@@ -172,8 +184,10 @@ class Memory:
         self.session = uuid.uuid4().hex
         self._lock = threading.RLock()
         self._answers: dict[int, str] = {}  # never written
+        self._tainted: set[int] = set()  # the tasks of this session that read a page or message, also when not written yet
         self._sources: dict[int, list[str]] = {}  # web/message sources per task, never written
         self._current: Task | None = None
+        self._told: dict[tuple, object] = {}  # what was read for a task: it stays so until a task begins or ends, or is forgotten
         try:
             try:
                 self._db = self._open(self.path)
@@ -197,7 +211,7 @@ class Memory:
         try:
             db.row_factory = sqlite3.Row
             db.execute("PRAGMA secure_delete=ON")
-            db.executescript(SCHEMA)
+            db.executescript("BEGIN;" + SCHEMA + "COMMIT;")
             cols = {r[1] for r in db.execute("PRAGMA table_info(tasks)")}
             if "tainted" not in cols:  # keep existing rows untouched
                 db.execute("ALTER TABLE tasks ADD COLUMN tainted INTEGER DEFAULT 0")
@@ -219,8 +233,16 @@ class Memory:
         self._begin(task)
         return task
 
-    @_safe()
+    def _once(self, what: str, task: Task, read: Callable):
+        """What read(task) found the first time: a request asks for it in each round."""
+        key = what, id(task), task.id, task.before, task.request, task.relation
+        if key not in self._told:
+            self._told[key] = read(task)
+        return self._told[key]
+
+    @_safe(writes=True)
     def _begin(self, task: Task) -> None:
+        self._told.clear()
         self._current = task
         words, now = _words(task.request), self.now()
         if not words or any(p.fullmatch(words) for p in (FORGET_ALL, FORGET_LAST, FORGET_ABOUT)):
@@ -233,17 +255,20 @@ class Memory:
             elif now - last["at"] < SOON and _same(words, last["words"]) and (
                     last["status"] != "done" or last["done"] != "[]"):
                 task.relation = "repeat"
+        if last and not last["status"]:  # it never ended, so what it did is not in the index yet
+            self._index(last["id"])
         if task.relation:
             task.before = last["id"]
             why = "cancel" if last["why"] == "cancel" else task.relation
             self._wrong(last["id"], why)
         elif last and last["status"] == "done":
             self._db.execute("UPDATE tasks SET trust=1 WHERE id=? AND trust=0", (last["id"],))
-        task.id = self._db.execute(
+        row = self._db.execute(
             "INSERT INTO tasks(at, session, request, words, app, place) VALUES(?,?,?,?,?,?)",
             (now, self.session, task.request, words, task.app.lower(), task.app)).lastrowid
-        self._index(task.id)
-        self._prune(task.id)
+        self._index(row)
+        self._prune(row)
+        task.id = row  # only once it is all written: a rolled back row's number is given out again
 
     def _wrong(self, row: int, why: str) -> None:
         self._db.execute("UPDATE tasks SET trust=-1, why=? WHERE id=?", (why, row))
@@ -257,11 +282,13 @@ class Memory:
         self._db.execute("INSERT OR REPLACE INTO search(rowid, body) VALUES(?,?)", (row, body))
 
     def _delete(self, ids: list[int]) -> None:
+        self._told.clear()
         for row in ids:
             self._db.execute("DELETE FROM tasks WHERE id=?", (row,))
             self._db.execute("DELETE FROM search WHERE rowid=?", (row,))
             self._answers.pop(row, None)
             self._sources.pop(row, None)
+            self._tainted.discard(row)
 
     def _prune(self, keep: int) -> None:
         gone = [r[0] for r in self._db.execute("SELECT id FROM tasks WHERE at<? AND id!=?", (self.now() - OLD, keep))]
@@ -274,16 +301,27 @@ class Memory:
 
     @_safe()
     def _taint(self, task: Task, source: str = "") -> None:
+        """Known at once, and written together with the next thing this task writes: before that it has put no word of a page
+        on the disk."""
         if task.id is None:
             return
-        if source:
-            seen = self._sources.setdefault(task.id, [])
-            for s in (source if isinstance(source, (list, tuple)) else [source]):
-                if s and s not in seen:
-                    seen.append(s)
-            self._db.execute("UPDATE tasks SET tainted=1, sources=? WHERE id=?", (json.dumps(seen), task.id))
-        else:
-            self._db.execute("UPDATE tasks SET tainted=1 WHERE id=?", (task.id,))
+        seen = self._sources.get(task.id, [])
+        new = [s for s in dict.fromkeys(source if isinstance(source, (list, tuple)) else [source]) if s and s not in seen]
+        if task.id in self._tainted and not new:  # it is told so in each round
+            return
+        self._told.clear()  # another task may have read this one
+        self._tainted.add(task.id)
+        task.unwritten = True
+        if new:
+            self._sources[task.id] = seen + new
+
+    def _write_taint(self, task: Task) -> None:
+        if task.unwritten:
+            if task.id in self._sources:
+                self._db.execute("UPDATE tasks SET tainted=1, sources=? WHERE id=?", (json.dumps(self._sources[task.id]), task.id))
+            else:
+                self._db.execute("UPDATE tasks SET tainted=1 WHERE id=?", (task.id,))
+            task.unwritten = False
 
     def _context_rows(self, task: Task) -> list[sqlite3.Row]:
         rows: list[sqlite3.Row] = []
@@ -332,10 +370,16 @@ class Memory:
 
     @_safe(False)
     def _context_tainted(self, task: Task) -> bool:
-        return any(bool(r["tainted"]) or r["id"] in self._answers for r in self._context_rows(task))
+        return self._once("tainted", task, self._read_tainted)
+
+    def _read_tainted(self, task: Task) -> bool:
+        return any(bool(r["tainted"]) or r["id"] in self._tainted or r["id"] in self._answers for r in self._context_rows(task))
 
     @_safe(list)
     def _context_sources(self, task: Task) -> list[str]:
+        return list(self._once("sources", task, self._read_sources))
+
+    def _read_sources(self, task: Task) -> list[str]:
         out: list[str] = []
         for r in self._source_rows(task):
             saved = self._sources.get(r["id"])
@@ -347,22 +391,24 @@ class Memory:
                     out.append(src)
         return out
 
-    @_safe()
+    @_safe(writes=True)
     def _note(self, task: Task, step: str) -> None:
         if task.id is None or step.split()[:1] == ["say"]:
             return
         row = self._db.execute("SELECT done FROM tasks WHERE id=?", (task.id,)).fetchone()
         if not row:
             return
+        self._write_taint(task)
         done = json.loads(row["done"]) + [_line(step)]
         self._db.execute("UPDATE tasks SET done=?, at=? WHERE id=?", (json.dumps(done), self.now(), task.id))
-        self._index(task.id)
 
-    @_safe()
+    @_safe(writes=True)
     def _end(self, task, status, said, app, steps, state, asked, answer, made) -> None:
+        self._told.clear()
         row = task.id and self._db.execute("SELECT * FROM tasks WHERE id=?", (task.id,)).fetchone()
         if not row:
             return
+        self._write_taint(task)
         if answer:
             self._answers[task.id] = _line(said, 300)
             said = ""
@@ -461,6 +507,9 @@ class Memory:
 
     @_safe(str)
     def _context(self, task: Task) -> str:
+        return self._once("context", task, self._read_context)
+
+    def _read_context(self, task: Task) -> str:
         lead, skip = [], {task.id or 0}
         if task.before and (r := self._db.execute("SELECT * FROM tasks WHERE id=?", (task.before,)).fetchone()):
             skip.add(r["id"])
@@ -519,6 +568,8 @@ class Memory:
             return "Forgot the last request."
         if m := FORGET_ABOUT.fullmatch(words):
             content = _content(m[3]) or re.findall(r"\w+", m[3])
+            for r in self._db.execute("SELECT id FROM tasks WHERE status=''").fetchall():  # what they did is not in the index yet
+                self._index(r[0])
             ids = [r[0] for r in self._db.execute(
                 "SELECT rowid FROM search WHERE search MATCH ?", (" AND ".join(f'"{w}"' for w in content),))
             ] if content else []

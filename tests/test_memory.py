@@ -1,3 +1,4 @@
+import sqlite3
 import stat
 import threading
 import time
@@ -277,3 +278,48 @@ def test_older_requests_are_listed_by_name_once_each_and_not_the_wrong_ones():
     [titles] = [line for line in text.splitlines() if line.startswith("Asked before that")]
     assert "make me a page about dogs" in titles and "draw animal 1" not in titles
     assert "draw animal 7" not in titles  # it is told in full
+
+
+def test_a_failed_write_leaves_nothing_half_done_and_the_taint_comes_with_the_next(tmp_path, monkeypatch):
+    memory = Memory(tmp_path / "memory.db")
+    row = lambda: tuple(memory._db.execute("SELECT done, tainted FROM tasks").fetchone())  # noqa: E731
+    task = memory.begin("read the page", "Safari")
+    task.taint("web:example.com")
+    write = memory._write_taint
+    monkeypatch.setattr(memory, "_write_taint", lambda t: (write(t), (_ for _ in ()).throw(sqlite3.OperationalError("full"))))
+    task.note("click “Next”")
+    assert row() == ("[]", 0) and not memory._db.in_transaction
+    monkeypatch.setattr(memory, "_write_taint", write)
+    task.note("say done")  # writes nothing
+    assert row() == ("[]", 0)
+    task.note("click “Next”")  # never its words without the mark
+    assert row()[1] == 1 and "Next" in row()[0]
+
+
+def test_what_an_earlier_task_read_is_known_before_it_is_written(tmp_path):
+    memory = Memory(tmp_path / "memory.db")
+    first = memory.begin("read the page", "Safari")
+    second = memory.begin("go on", "Safari")
+    assert not second.context_tainted()
+    first.taint("web:example.com")
+    assert second.context_tainted() and second.context_sources() == ["web:example.com"]
+
+
+def test_a_task_that_never_ended_is_found_and_forgotten_by_what_it_did(tmp_path):
+    memory = Memory(tmp_path / "memory.db")
+    memory.begin("open that", "Notes").note("click “Holiday in Bergen”")
+    assert memory.command("forget everything about bergen") == "Forgot 1 about bergen."
+    memory.begin("open that", "Notes").note("click “Holiday in Bergen”")
+    memory.begin("next one", "Notes").end("done")
+    later = Memory(tmp_path / "memory.db")
+    assert "Bergen" in later.begin("what about bergen", "Notes").context()
+
+
+def test_a_task_whose_beginning_was_rolled_back_has_no_number(path, clock, monkeypatch):
+    memory = Memory(path, clock)
+    did(memory, "open a new note")
+    monkeypatch.setattr(Memory, "_prune", lambda self, keep: (_ for _ in ()).throw(sqlite3.OperationalError("disk")))
+    task = memory.begin("empty the bin", "Finder")
+    assert task.id is None  # its number is given to the next task, which must not inherit what this one read
+    monkeypatch.undo()
+    assert memory.begin("empty the bin", "Finder").id is not None

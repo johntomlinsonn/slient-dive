@@ -1609,10 +1609,11 @@ def test_a_named_button_that_shows_nothing_is_looked_into(work):
 
 @pytest.mark.parametrize("steps, waits", [
     (["press cmd+n", "type hi"], ["settle"]),  # nobody looks after the last one
-    (["press cmd+a", "type hi"], [0.1]),
-    (["press down", "press down"], [0.05, 0.35]),  # no menu lists them, so the screen is looked at
-    (["type taxes", "press return"], [0.1]),
-    (["set 2 hi", "click 5"], [0.35, 0.35]),  # the click has to show something
+    (["press cmd+a", "type hi"], [0.03]),
+    (["press down", "press down"], [0.05, "settle"]),  # no menu lists them, so the screen is looked at
+    (["type taxes", "press return"], [0.03]),
+    (["set 2 hi", "press cmd+s"], [0.03, "settle"]),  # a field that was set has its text already
+    (["type hi", "press return", "type more"], [0.03, 0.03]),  # in a note Return only begins a line
 ])
 def test_it_waits_only_as_long_as_a_step_needs(work, monkeypatch, steps, waits):
     slept = []
@@ -1636,8 +1637,127 @@ def test_return_waits_for_the_contact_it_is_to_pick(monkeypatch):
     monkeypatch.setattr(recipe, "SETTLE", 0.35)
     monkeypatch.setattr(recipe.time, "sleep", slept.append)
     for app in ("Mail", "Notes"):
-        recipe._pause(None, APPS[app.lower()], ("type", "Sam"), ("press", "return"), None)
-    assert slept == [0.35, 0.1]
+        recipe._pause(Panel(STATE), APPS[app.lower()], ("type", "Sam"), ("press", "return"), lambda: False)
+    assert [round(s, 2) for s in slept] == [0.35, 0.03]
+
+
+def test_return_follows_a_message_once_it_is_in_its_own_field(monkeypatch):
+    clock = Clock(monkeypatch)
+    monkeypatch.setattr(recipe, "SETTLE", 0.35)
+
+    def waited(words, *fields):
+        clock.now, screens = 0.0, [screen({**f, "focused": True}) for f in fields]
+        recipe._pause(Panel(*screens), Path("/Applications/Messages.app"), ("type", words), ("press", "return"), lambda: False)
+        return round(clock.now, 2)
+
+    message, to = {**item(1, "field", "Message"), "value": "see you"}, {**item(1, "field", "To:"), "value": "Sam"}
+    assert waited("see you", message) == 0
+    assert waited("see you", {**message, "value": ""}, message) == 0.03
+    assert waited("Sam", to) == 0.35  # the person may show late, and Return is to pick them
+    assert waited("Sam", {**to, "name": "To: write a name"}) == 0.35
+    assert waited("other words", message) == 0.35
+    assert waited("thanks @sam", {**message, "value": "thanks @sam"}) == 0.35  # that offers somebody too
+
+
+def rounds_with(work, monkeypatch, *replies, screens, state=None):
+    clock = Clock(monkeypatch)
+    monkeypatch.setattr(recipe, "SETTLE", 0.35)
+    got, log, _, prompts, _ = work(*replies, screens=screens, state=state or STATE)
+    return got, log, prompts, clock.now
+
+
+def test_the_next_question_comes_as_soon_as_a_step_shows(work, monkeypatch):
+    new = screen(item(7, "field", "Title"), title="New")
+    *_, prompts, took = rounds_with(work, monkeypatch, reply("Notes", "press cmd+n", again=True), OK, screens=[STATE, new])
+    assert "Title" in prompts[1] and took <= 0.05
+
+
+def test_an_app_that_shows_nothing_still_gets_its_time(work, monkeypatch):
+    *_, took = rounds_with(work, monkeypatch, reply("Notes", "press cmd+n", again=True), OK, screens=[STATE])
+    assert took >= 0.35
+
+
+def test_what_comes_after_the_first_sign_is_seen_before_anything_is_done(work, monkeypatch):
+    """The window has its title and the old buttons first; when the reply is there it has the right ones."""
+    half = screen(item(1, "button", "Keep"), item(2, "button", "Delete"), title="New")
+    full = screen(item(1, "button", "Delete"), item(2, "button", "Keep"), item(3, "field", "Title"), title="New")
+    got, log, prompts, _ = rounds_with(work, monkeypatch, reply("Notes", "press cmd+n", again=True), reply("Notes", "click 1"), reply("Notes", "set 3 Milk"), OK,
+                                       screens=[half, full])
+    assert got.status == "done" and [x for x in log if x[0] in ("click", "set")] == [("set", 3, "Milk")]
+    assert "Title" not in prompts[1] and "Title" in prompts[2]
+
+
+def test_a_button_that_went_away_meanwhile_presses_no_other(work, monkeypatch):
+    half = screen(item(1, "button", "Keep"), item(2, "button", "Forward"), title="New")
+    gone = screen(item(1, "button", "Forward"), title="New")
+    got, log, prompts, _ = rounds_with(work, monkeypatch, reply("Notes", "press cmd+n", again=True), reply("Notes", "click 1"), OK, screens=[half, gone])
+    assert not [x for x in log if x[0] == "click"] and len(prompts) == 3
+
+
+def test_a_clock_on_the_screen_makes_no_second_question(work, monkeypatch):
+    ticks = iter(range(1, 1000))
+    panel = Panel(STATE)
+    panel.read = lambda app, cancelled=None: screen(  # noqa: E731  # the clock goes on; the button changes once clicked
+        item(1, "text", f"0:{next(ticks):02}"), item(2, "button", "Play" if ("click", 2, 1) in panel.log else "Pause"), title="Song")
+    clock = Clock(monkeypatch)
+    monkeypatch.setattr(recipe, "SETTLE", 0.35)
+    got, log, _, prompts, _ = work(reply("Notes", "press cmd+n", again=True), reply("Notes", "click 2"), panel=panel,
+                                   state=screen(item(1, "text", "0:00"), item(2, "button", "Pause"), title="Song"))
+    assert ("click", 2, 1) in log and len(prompts) == 2 and got.status == "done"
+    assert clock.now >= 0.35  # the clock alone is no sign that cmd+n showed: it was waited for
+
+
+def test_a_clock_is_no_sign_that_a_step_showed_when_the_reading_is_the_models(monkeypatch):
+    clock = Clock(monkeypatch)
+    monkeypatch.setattr(recipe, "SETTLE", 0.35)
+    at = lambda s, title="Song": screen(item(1, "text", s), item(2, "button", "Pause"), title=title)  # noqa: E731
+    panel = Panel(at("12:02"))
+    state, early = recipe._shown(panel, APPS["notes"], ("press", "cmd+n"), at("12:01"), lambda: False, stale=True)
+    assert not early and clock.now >= 0.35
+    panel, clock.now = Panel(at("12:02", "New")), 0.0
+    state, early = recipe._shown(panel, APPS["notes"], ("press", "cmd+n"), at("12:01"), lambda: False, stale=True)
+    assert early and state["title"] == "New" and clock.now < 0.1
+    panel = Panel(at("12:02"))  # read right before the step: any change is the step's
+    assert recipe._shown(panel, APPS["notes"], ("press", "cmd+n"), at("12:01"), lambda: False)[1]
+
+
+@pytest.mark.parametrize("then, now, more", [
+    (screen(item(1, "text", "12:01")), screen(item(1, "text", "12:02")), False),  # a clock
+    (screen(item(1, "field", "Message")), screen({**item(1, "field", "Message"), "value": "hi"}), True),
+    (screen(item(1, "field", "Message"), item(2, "row", "hi")), screen(item(1, "field", "Message")), True),  # gone
+    (screen(item(1, "checkbox", "Wi-Fi")), screen({**item(1, "checkbox", "Wi-Fi"), "on": True}), True),
+    (screen(item(1, "row", "a")), screen(item(1, "row", "a"), item(2, "row", "b")), True),
+])
+def test_a_plan_made_early_is_checked_against_any_change_but_a_clock(then, now, more):
+    assert recipe._more(then, now) is more
+
+
+@pytest.mark.parametrize("words, field", [("@jo", "Message"), ("Sam", "To:"), ("#gen", "Message")])
+def test_a_key_after_words_that_pick_someone_waits_for_the_list(monkeypatch, words, field):
+    slept = []
+    monkeypatch.setattr(recipe.time, "sleep", slept.append)
+    monkeypatch.setattr(recipe, "SETTLE", 0.35)
+    recipe._pause(Panel(STATE), APPS["messages"], ("type", words), ("press", "down"), lambda: False, item(6, "field", field))
+    assert slept and slept[0] != recipe.QUEUED
+
+
+def test_an_app_that_shows_things_bit_by_bit_gets_its_time_after_two(work, monkeypatch):
+    names, clock = iter(range(1000)), Clock(monkeypatch)
+    monkeypatch.setattr(recipe, "SETTLE", 0.35)
+    panel = Panel(STATE)
+    panel.read = lambda app, cancelled=None: screen(item(1, "row", "x" * next(names)), title="Feed")
+    step = lambda key: reply("Notes", f"press {key}", again=True)  # noqa: E731
+    got, log, _, prompts, _ = work(step("cmd+n"), OK, step("cmd+f"), OK, step("cmd+b"), OK, panel=panel, request="do it")
+    assert got.status == "done" and len(log) == 3 and len(prompts) == 6  # two answers were for a screen that was not complete, no third
+    assert 0.35 <= clock.now < 0.5
+
+
+def test_an_app_that_is_slow_to_read_is_not_asked_over_and_over(monkeypatch):
+    clock, reads = Clock(monkeypatch), []
+    monkeypatch.setattr(recipe, "SETTLE", 0.35)
+    panel = Panel(STATE)
+    panel.read = lambda app, cancelled=None: (reads.append(clock.now), clock.sleep(0.2), STATE)[-1]
+    assert recipe._shown(panel, APPS["notes"], ("press", "cmd+n"), STATE, lambda: False) == (STATE, False) and len(reads) == 2
 
 
 DRAFT = screen(item(1, "field", "To:"), {**item(2, "field", "Subject:"), "value": "Lunch"}, item(3, "button", "Send"), title="Lunch")
@@ -1965,7 +2085,7 @@ def test_a_settings_page_is_waited_for_only_until_it_shows(monkeypatch):
         panel.front = lambda: APPS["notes"]
         return recipe._arrived(panel, APPS["notes"], old, 1.0, lambda: False)[1], round(now[0], 1)
 
-    assert arrived(old, half, page) == (page, 0.3)  # not the half drawn one
+    assert arrived(old, half, page) == (page, 0.1)  # not the half drawn one
     state, took = arrived(old)  # it was open already, or never came
     assert state == old and 1.0 <= took <= 1.1
 
