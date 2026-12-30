@@ -2,6 +2,25 @@
 
 Hold a key, mouth a command without making a sound, and an AI agent does it on your Mac.
 
+<!-- Demo: add the video or GIF here. Say if the reader in it is tuned, and show it at real speed. -->
+
+A webcam reads your lips on your own Mac. Common commands (apps, shortcuts, websites, volume) run directly; longer requests go to an AI planner of your choice, local or cloud. It is for places where talking to your computer is awkward: an office, a library, a shared room. It is inspired by OpenAI's Skydive and is not affiliated with OpenAI.
+
+**This is a research project, and it misreads lips often. It reads you far better after you tune it.** Words read correctly on 50 mouthed commands per person, none of them used for tuning (95% range in brackets):
+
+| Lip reader | Person 1 | Person 2 |
+|---|---|---|
+| As downloaded, not tuned | 17% (5 to 28) | not measured |
+| Tuned to the speaker | 59% (47 to 69) | 67% (58 to 75) |
+
+Picking from a list of 100 commands is easier: the right one came first 26 of 50 times untuned, and 41 and 44 of 50 tuned. Only two people have been measured, the two who built it, with their own webcams on Apple M5 Pro Macs ([method and full results](plan/loops/step-2-4-models.md)). Your results may differ.
+
+To tune it you record phrases for about 15 minutes, then your Mac trains for about 25. The recordings stay on your Mac.
+
+## Who made it
+
+Jack Tomlinson and Ahan.
+
 ## Mac app
 
 [Download Silent Dive for Apple silicon](https://github.com/johntomlinsonn/slient-dive/releases/latest/download/Silent-Dive-arm64.zip) · macOS 15 or later · allow about 6 GB of free space and internet for setup.
