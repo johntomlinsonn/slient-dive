@@ -21,6 +21,7 @@ import numpy as np
 
 from . import RECORDINGS, RUNS
 from .clip import NAME, list_clips, save_clip
+from .onboard import UNIVERSAL_ONBOARDING_20
 from .phrases import CLASSIFIER, FOLDS, IDLE_CLIPS, OFF_LIST
 from .requests import REQUESTS
 from .serve import LocalHandler, decode
@@ -38,6 +39,8 @@ ACTIONS = ("noise", "take", "skip", "redo", "tune")
 
 def build_queue(kind: str = "all", part: int | None = None) -> list[tuple[str, str, str, int]]:
     """(kind, mode, phrase, take) in recording order. Same order on every run. part: that sitting of the requests."""
+    if kind == "onboard":
+        return [("onboard", "mouthed", p, 1) for p in UNIVERSAL_ONBOARDING_20]
     rng = random.Random(SEED)
     if kind in PHRASES:
         queue = [(kind, "mouthed", p, 1) for p in rng.sample(PHRASES[kind], len(PHRASES[kind]))]
@@ -185,9 +188,11 @@ class Recorder:
         if self.no_tuning:
             raise ValueError("Tuning is off in a request sitting: it would replace the models the baseline measures.")
         self.log.parent.mkdir(parents=True, exist_ok=True)
+        cmd = [sys.executable, "-u", "-m", "silent_dive.tune", "--participant", self.participant, "--root", str(self.root)]
+        if self.queue and all(q[0] == "onboard" for q in self.queue):
+            cmd.append("--fast")
         with self.log.open("w") as out:
-            self.tuning = subprocess.Popen([sys.executable, "-u", "-m", "silent_dive.tune", "--participant",
-                                            self.participant, "--root", str(self.root)], stdout=out, stderr=out)
+            self.tuning = subprocess.Popen(cmd, stdout=out, stderr=out)
         return "Tuning started."
 
 
@@ -232,8 +237,8 @@ def main(argv=None):
 
     p = argparse.ArgumentParser(description="Record the Step 1 phrases in the browser, then tune to them.")
     p.add_argument("--participant", required=True, type=name)
-    p.add_argument("--kind", choices=("command", "offlist", "idle", "classifier", "request", "trainreq", "all"), default="all",
-                   help="all leaves out the longer requests: request (the test set) and trainreq (to tune on)")
+    p.add_argument("--kind", choices=("command", "offlist", "idle", "classifier", "request", "trainreq", "onboard", "all"), default="all",
+                   help="all leaves out onboard and the longer requests: request (the test set) and trainreq (to tune on)")
     p.add_argument("--part", type=int, choices=(1, 2, 3), help="one sitting of 50: 1 or 2 with --kind request, 1 to 3 with --kind trainreq")
     p.add_argument("--session", type=name, default=datetime.now().strftime("%Y%m%d-%H%M"), help="reuse one to resume it")
     p.add_argument("--port", type=int, default=8767)

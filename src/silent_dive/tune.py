@@ -432,7 +432,7 @@ def train(model: Chaplin, start: dict, clips: list[Clip], seed: int = 0) -> dict
     return tuned
 
 
-TRAINED_KINDS = ("command", "sample", "classifier", "live")  # never "request", and "trainreq" only where asked for
+TRAINED_KINDS = ("command", "sample", "classifier", "live", "onboard")  # never "request", and "trainreq" only where asked for
 
 
 def usable(clips: list[Clip], modes: tuple[str, ...], kinds=TRAINED_KINDS, repeat: dict[str, int] | None = None) -> list[Clip]:
@@ -518,7 +518,12 @@ def main() -> None:
     ap.add_argument("--participant", required=True)
     ap.add_argument("--root", type=Path, default=RECORDINGS)
     ap.add_argument("--only-helper", action="store_true", help="the main model is tuned already: add the helper")
+    ap.add_argument("--fast", action="store_true", help="fast onboarding/frontier tune via fast_tune.py (~25s for both models, skips 10-model CV)")
     a = ap.parse_args()
+    if a.fast:
+        from .fast_tune import tune_personal_fast
+        tune_personal_fast(a.participant, a.root)
+        return
     if a.only_helper:
         return tune_helper(a.participant, a.root)
     model = Chaplin()
