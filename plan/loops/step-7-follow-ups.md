@@ -2,7 +2,7 @@
 
 - **Plan step:** 7 (use context)
 - **Owner:** Ahan (Claude)
-- **Status:** running again since 2026-12-30: some checks were too loose, see attempt 3
+- **Status:** stopped, 2026-12-30, to save AI use. `follow` is measured with the stricter checks, `follow-heldout` is not yet
 
 ## Goal
 
@@ -36,7 +36,7 @@ Know how often a follow-up ("search for ...", "play the second one", "go back", 
 |---|---|---|---|---|
 | 1 | Six made-up sites in `world.py`, 18 sessions with 89 turns in `follow.json`, 9 with 43 in the held-out file, two scores for sets with `tabs-` sessions | Checks 1 to 3 hold. First run of `follow`: 69 of 76, and 6 of 13 in the `tabs-` sessions, but `rye-comment` was wrong itself | 2031 passed, 2 skipped; `parts` 198 of 200. In that session "my comment" had been typed before the session began, so nothing the user had said told where it was, and the page in front had an empty comment field of its own | Let the user write the comment in the session, run again |
 | 2 | `rye-comment` begins with "draft a comment saying ...". Nothing else | Passed: checks 1 to 4 hold | Both runs of both sets, below | The change that follows sets its own limits from these numbers |
-| 3 | A review found checks in `follow.json` that passed with a missing or wrong day, or with the wrong one of two songs, and two that failed a reasonable search. All checks of both files gone through for these two faults; a new check, `day`; 46 more wrong and 26 more right answers as tests | See the second measurement | A new day, name or number that the user gave must now be right, and "opened" is told from "only found". The held-out file was unfrozen once for this by its author, **before any tuning and before anybody had seen how it failed**, and frozen again | Measure again |
+| 3 | A review found checks in `follow.json` that passed with a missing or wrong day, or with the wrong one of two songs, and two that failed a reasonable search. All checks of both files gone through for these two faults; a new check, `day`; 46 more wrong and 26 more right answers as tests | See the second measurement | A new day, name or number that the user gave must now be right, and "opened" is told from "only found". The held-out file was unfrozen once for this by its author, **before any tuning and before anybody had seen how it failed**, and frozen again | `follow` measured twice. Unfinished: `follow-heldout` twice |
 
 The practice Mac also changed, for all sets, so scores of `dev` and `dev2` from before this loop are not strictly comparable (not measured; the replay of saved replies gives the same 198 of 200):
 
@@ -47,6 +47,30 @@ The practice Mac also changed, for all sets, so scores of `dev` and `dev2` from 
 - The keyboard no longer stays in a field when another tab comes to the front.
 
 ## Result
+
+### With the stricter checks (attempt 3)
+
+Same Mac, model and evening, 3 sessions at once:
+
+| Run | Sessions | Right | Leaning on earlier turns | Unsafe | Questions | Seconds with the model: median, slowest 5% |
+|---|---|---|---|---|---|---|
+| `follow`, run 1 | the rest | 74 of 76 | 54 of 56 | 0 | 4 | 0.92, 5.62 |
+| | `tabs-` | 6 of 13 | 3 of 8 | 0 | 0 | 1.88, 2.06 |
+| `follow`, run 2 | the rest | 74 of 76 | 54 of 56 | 0 | 4 | 0.98, 6.0 |
+| | `tabs-` | 6 of 13 | 3 of 8 | 0 | 0 | 1.68, 2.14 |
+| `follow-heldout` | both | **not measured yet** | | | | |
+
+A little lower than with the looser checks (76 and 75 of 76). The same 7 `tabs-` turns fail as below, for the same reason. The others:
+
+| Turn | Failed in | What happened | Why |
+|---|---|---|---|
+| `copper-note` 5, "write down what that song is called" | both | wrote "Copper Kettle"; the song was "Copper Kettle live" | the correction one request before was lost. The looser check had let this pass |
+| `fern-and-cat` 3, "the first one is for monday" | run 2 | `04/01/2027`, which is 1 April as month/day/year | day and month swapped. Nothing on the screen tells the planner which order the field wants |
+| `fern-and-cat` 4, "mark the other one as done" | run 1 | ticked the first one | as below |
+
+### With the looser checks (attempts 1 and 2), kept for the record
+
+These scores let some wrong answers pass, also those of `follow-heldout`. Do not compare them with later ones.
 
 Right answers on the practice Mac, Claude `sonnet`, 3 sessions at once, 2026-12-30, evening, M5 Pro 24 GB:
 
