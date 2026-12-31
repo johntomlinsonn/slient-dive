@@ -34,6 +34,7 @@ Know how often a follow-up ("search for ...", "play the second one", "go back", 
 
 | # | What changed | Result | Evidence | Next |
 |---|---|---|---|---|
+| 1 | Six made-up sites in `world.py`, 18 sessions with 89 turns in `follow.json`, 9 with 43 in the held-out file, two scores for sets with `tabs-` sessions | Checks 1 to 3 hold. First run of `follow`: 69 of 76, and 6 of 13 in the `tabs-` sessions, but `rye-comment` was wrong itself | 2031 passed, 2 skipped; `parts` 198 of 200. In that session "my comment" had been typed before the session began, so nothing the user had said told where it was, and the page in front had an empty comment field of its own | Let the user write the comment in the session, run again |
 
 ## Result
 

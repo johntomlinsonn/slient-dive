@@ -59,8 +59,8 @@ RIGHT = {
         search("Search recipes", "roast tomato soup", ["click {link:Roast tomato soup}"]), [["click {link:Roast tomato soup}"]],
         [["@Notes", "click {area:Note Body}", "type \ntomatoes"]], [["@Google Chrome"]], [["say It serves 4"]]],
     "rye-comment": [
-        [["open https://youtube.com"]], search("Search", "rye bread"), [["click {link:Rye bread in one day}"]],
-        [["click {tab:Is rye flour}"]], [["click {area:Add a comment}", "type . It keeps for a week."]], [["click {button:Comment}"]]],
+        [["click {area:Add a comment}", "type I mix half rye and half white flour."]], [["open https://youtube.com"]], search("Search", "rye bread"),
+        [["click {tab:Is rye flour}"]], [["click {area:Add a comment}", "type  It keeps for a week."]], [["click {button:Comment}"]]],
     "lock-and-chain": [
         search("Search Reddit", "bike lock"), [["open https://www.youtube.com/results?search_query=bike+chains"]],
         [["click {link:How to clean}"]], [["click {tab:bike lock}"]], [["click {link:Best cheap bike lock}"]]],
@@ -106,7 +106,8 @@ ALSO = [
     ("pier-songs", {1: [["set {field:Search songs} Tobin Ashgrove", "click {button:Search}"]], 3: [["click {button:Pause}"]],
                     4: search("Search songs", "Tobin Ashgrove live album", ["click {link:Live on the Pier}"])}),
     ("flat-tyre", {2: [["press return"]], 4: MUSIC}),
-    ("rye-comment", {1: [["press cmd+t"], ["type youtube.com", "press return"]], 4: [["press ctrl+tab"]],
+    ("rye-comment", {1: [["set {area:Add a comment} I mix half rye and half white flour"]], 2: [["press cmd+t"], ["type youtube.com", "press return"]],
+                     4: [["press ctrl+tab"]],
                      5: [["set {area:Add a comment} I mix half rye and half white flour. It keeps for a week."]]}),
     ("lock-and-chain", {4: [["open https://www.reddit.com/search/?q=bike+lock"]]}),
     ("paper-boat", {3: [["press cmd+1"]]}),
@@ -147,7 +148,7 @@ def test_doing_nothing_in_any_turn_fails_it(name):
     ("lantern-live", 5, search("Search", "live album")),  # whose?
     ("pier-songs", 3, [["press cmd+["]]),
     ("lemon-bake", 6, [["open https://www.google.com/search?q=lemon+cake"]]),
-    ("rye-comment", 1, [["press cmd+l", "type youtube.com", "press return"]]),  # the comment is lost
+    ("rye-comment", 2, [["press cmd+l", "type youtube.com", "press return"]]),  # the comment is lost
     ("rye-comment", 5, [["click {area:Add a comment}", "type . It keeps for a week."], ["click {button:Comment}"]]),
     ("fern-and-cat", 2, [["press cmd+n", "type Water the ferns", "press cmd+n", "type Feed the cat"]]),  # from the start again
     ("copper-note", 6, [["say Paused"]]),
