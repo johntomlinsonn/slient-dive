@@ -15,7 +15,7 @@ A webcam reads your lips on your own Mac. Common commands (apps, shortcuts, webs
 
 Picking from a list of 100 commands is easier: the right one came first 26 of 50 times untuned, and 41 and 44 of 50 tuned. Only two people have been measured, the two who built it, with their own webcams on Apple M5 Pro Macs ([method and full results](plan/loops/step-2-4-models.md)). Your results may differ.
 
-To tune it you record phrases for about 15 minutes, then your Mac trains for about 25. The recordings stay on your Mac.
+Those numbers come from the full method, run from Terminal: you record phrases for about 15 minutes, then your Mac trains for about 25. The Mac app has a shorter onboarding of 20 phrases, and how well that one reads has not been measured in the app. Either way, the recordings stay on your Mac.
 
 ## Who made it
 
@@ -28,7 +28,7 @@ Jack Tomlinson and Ahan.
 1. Unzip and move **Silent Dive** to Applications, then open it. Silent Dive lives in your **Mac's status bar** (top right) rather than the Dock, styled in the same Quiet Ink look as its on-screen popups. This build is ad-hoc signed and has no Apple notarization. If macOS blocks it, review the release and checksum before using **System Settings → Privacy & Security → Open Anyway**.
 2. On first launch, the two-step **Setup** window lets you:
    - **Choose your model provider**: any local AI (oMLX, Ollama, LM Studio, or any local OpenAI-compatible server), CLI subscription (Claude Code, Codex, Gemini CLI, OpenCode CLI), cloud API (OpenRouter, OpenAI, Anthropic, Google Gemini, Groq, xAI, DeepSeek, Mistral, Together, Fireworks, DeepInfra, Perplexity, Vercel), custom OpenAI/Anthropic-compatible endpoint, or **Known commands only**. You can test the connection right in the window and switch providers anytime from the status bar icon.
-   - **Choose your lip-reader weights** (nothing is downloaded automatically): **upload/import your own weights** (`tuned-*.pth/.json` or `chaplin`/`lm` weight files/folder), **record & tune your own weights** in the local browser recorder for best accuracy, or **download the untuned base weights** (~1.5 GB, lower accuracy) to try immediately.
+   - **Choose your lip-reader weights** (nothing is downloaded automatically): **upload/import your own weights** (`tuned-*.pth/.json` or `chaplin`/`lm` weight files/folder), **record & tune your own weights** in an onboarding window (20 short phrases), or **download the untuned base weights** (~1.5 GB, lower accuracy) to try immediately.
 3. Click the Silent Dive pebble icon in the status bar and choose **Activate** for a dry run. Allow Accessibility for the global right Option key and reopen if prompted. First activation installs the Python runtime and upstream code (weights are only fetched when you explicitly choose to download or tune). Check progress from the status bar popover.
 4. Allow Camera when asked. Once the status bar shows **Dry**, hold right Option and mouth “what time is it”, then release. Tap the key to type instead. The camera light stays on while active. Choose **Deactivate** from the status bar to release the key and camera.
 5. Click the status bar icon and open **Settings…** (`⌘,`) to change your model provider, action speed (`deliberate` / `balanced` / `fast`), how much it asks (`strict` / `balanced` / `relaxed`), blocked apps, standing instructions (`runs/instructions.txt`), extra commands, reader profile, live take saving, and macOS permissions. API keys can be saved in macOS Keychain or kept for the current session only.

@@ -7,6 +7,6 @@ mkdir -p "$folder"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cp macos/app_gallery.swift "$work/main.swift"
-swiftc -target arm64-apple-macos15 -swift-version 5 "$work/main.swift" macos/AppCore.swift macos/AppViews.swift src/silent_dive/ui/*.swift -o "$work/app_gallery"
+swiftc -target arm64-apple-macos15 -swift-version 5 "$work/main.swift" macos/AppCore.swift macos/AppViews.swift macos/Onboarding.swift src/silent_dive/ui/*.swift -o "$work/app_gallery"
 "$work/app_gallery" "$folder"
 echo "$folder"

@@ -37,6 +37,7 @@ __all__ = [
     "coverage_report",
     "UNIVERSAL_ONBOARDING_20",
     "UNIVERSAL_ONBOARDING_25",
+    "ONBOARD_EVAL_PROMPTS",
     "check_onboard_list",
 ]
 
@@ -2615,3 +2616,19 @@ if __name__ == "__main__":
         for a, b in bad:
             print(f"    {a!r} ~ {b!r}")
     raise SystemExit(1 if all_bad else 0)
+
+
+# 10 completely unseen evaluation prompts (disjoint from UNIVERSAL_ONBOARDING_20)
+# to measure real onboarding quality right after 21s tuning.
+ONBOARD_EVAL_PROMPTS: tuple[str, ...] = (
+    "open mail app",
+    "scroll down a page",
+    "turn up the volume",
+    "close this tab",
+    "what time is it",
+    "check the weather in denver for tomorrow",
+    "remind me to buy milk on the way home",
+    "summarize this article in two short sentences",
+    "find a cheap flight to chicago next weekend",
+    "send a quick message to confirm our meeting",
+)

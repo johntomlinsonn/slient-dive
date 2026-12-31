@@ -91,5 +91,23 @@ render("07-confirm-dialog", width: 440, height: 215, QuietDialogView(
     onPrimary: {},
     onSecondary: {}
 ))
+func onboarding(_ name: String, _ state: RecorderState?, replaces: Bool = false, set: (OnboardingModel) -> Void = { _ in }) {
+    let model = OnboardingModel(profile: "p2", replaces: replaces, port: 0)
+    model.server = state
+    set(model)
+    let view = OnboardingView(model: model, prefs: prefs, close: {})
+    let size = NSHostingView(rootView: view).fittingSize
+    render(name, width: size.width, height: size.height, view)
+}
+onboarding("08-onboarding-recording", RecorderState(at: 2, total: 20, left: 18, phrase: "could you open the settings please", redo: true,
+    ready: true, tuning: false, tuned: false, message: "", log: ""), replaces: true)
+onboarding("09-onboarding-training", RecorderState(at: 20, total: 20, left: 0, phrase: nil, redo: false,
+    ready: true, tuning: true, tuned: false, message: "", log: "", progress: 0.46, eta: 17))
+onboarding("10-onboarding-done", RecorderState(at: 20, total: 20, left: 0, phrase: nil, redo: false,
+    ready: true, tuning: false, tuned: true, message: "", log: ""))
+let tested = RecorderState(at: 20, total: 20, left: 0, phrase: nil, redo: false, ready: true, tuning: false,
+    tuned: true, message: "", log: "", test: ["open mail app", "scroll down a page"])
+onboarding("11-test", tested) { $0.testing = true; $0.testAt = 1; $0.right = 2; $0.total = 3; $0.lastHeard = "“open male app” · 2 of 3 words" }
+onboarding("12-test-result", tested) { $0.testing = true; $0.testAt = 2; $0.right = 5; $0.total = 7 }
 try? FileManager.default.removeItem(at: tmpHome)
 print("Rendered app gallery to \(out.path)")

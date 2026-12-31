@@ -150,5 +150,15 @@ func testApp(_ delegate: Delegate) {
     delegate.finished()
     precondition(delegate.status == "Inactive" && delegate.worker == nil && !delegate.appState.running)
 
+    // Onboarding: reads the recorder's state, and counts saved phrases from what is left
+    let json = #"{"at":3,"total":20,"left":17,"kind":"onboard","mode":"mouthed","phrase":"hi","take":1,"redo":true,"ready":true,"can_tune":true,"message":"Saved.","tuning":false,"tuned":false,"log":"","progress":null,"eta":null,"test":["hi"]}"#
+    let onboarding = OnboardingModel(profile: "me", replaces: false, port: freeLocalPort())
+    onboarding.server = try! JSONDecoder().decode(RecorderState.self, from: Data(json.utf8))
+    precondition(onboarding.saved == 3 && !onboarding.canRecord, "No recording without a camera")
+    delegate.onboarding = OnboardingWindow(model: onboarding, prefs: prefs)
+    precondition((delegate.onboarding?.window.frame.width ?? 0) >= 560)
+    delegate.stopRecorder()
+    precondition(delegate.onboarding == nil)
+
     print("Status bar app checks passed")
 }

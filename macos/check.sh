@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 out=$(mktemp -d)
 trap 'rm -rf "$out"' EXIT
-swiftc -target arm64-apple-macos15 -swift-version 5 -D APP_TEST macos/main.swift macos/AppCore.swift macos/AppViews.swift macos/test.swift src/silent_dive/ui/*.swift -o "$out/AppTest"
+swiftc -target arm64-apple-macos15 -swift-version 5 -D APP_TEST macos/main.swift macos/AppCore.swift macos/AppViews.swift macos/Onboarding.swift macos/test.swift src/silent_dive/ui/*.swift -o "$out/AppTest"
 "$out/AppTest"
 ditto -xk dist/Silent-Dive-arm64.zip "$out"
 app="$out/Silent Dive.app"

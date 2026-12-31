@@ -17,7 +17,7 @@ from . import ROOT, VENDOR
 
 MACOS_DIR = ROOT / "macos"
 UI_DIR = Path(__file__).with_name("ui")
-APP_SOURCES = (MACOS_DIR / "main.swift", MACOS_DIR / "AppCore.swift", MACOS_DIR / "AppViews.swift")
+APP_SOURCES = (MACOS_DIR / "main.swift", MACOS_DIR / "AppCore.swift", MACOS_DIR / "AppViews.swift", MACOS_DIR / "Onboarding.swift")
 APP_BUNDLE = VENDOR / "SilentDive.app"
 BINARY = APP_BUNDLE / "Contents/MacOS/SilentDive"
 
@@ -52,6 +52,7 @@ def build(force: bool = False) -> Path:
                 "LSMinimumSystemVersion": "15.0",
                 "LSUIElement": True,
                 "NSCameraUsageDescription": "Read your lips while you hold right Option. Deactivate to turn off the camera.",
+                "NSMicrophoneUsageDescription": "Check that your practice phrases are mouthed without sound, while you record them.",
                 "NSAppleEventsUsageDescription": "Carry out your commands in other Mac apps.",
             })
         )

@@ -2,7 +2,7 @@
 # Runs in the user's Application Support folder. The signed bundle stays read-only.
 # Modes:
 #   start.sh --download-weights        Install runtime + download untuned base weights, then exit
-#   start.sh --record PARTICIPANT      Install runtime + starting checkpoint, then launch browser recorder/tuner
+#   start.sh --record PARTICIPANT ...  Install runtime + starting checkpoint, then serve the recorder/tuner
 #   start.sh --check                   Verify runtime, panel, and reader loading
 #   start.sh [live args...]            Run silent_dive.live (never downloads weights unasked unless SILENT_DIVE_AUTO_DOWNLOAD_WEIGHTS=1)
 set -euo pipefail
@@ -76,8 +76,9 @@ case "${1:-}" in
         participant="${1:-me}"
         ensure_runtime
         download_weights
-        echo "Starting recorder on http://localhost:8767..."
-        exec .venv/bin/python -u -m silent_dive.record --participant "$participant"
+        shift || true
+        echo "Starting recorder..."
+        exec .venv/bin/python -u -m silent_dive.record --participant "$participant" "$@"
         ;;
     --check)
         ensure_runtime

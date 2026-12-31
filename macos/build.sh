@@ -28,12 +28,13 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>LSMinimumSystemVersion</key><string>15.0</string>
 <key>LSUIElement</key><true/>
 <key>NSCameraUsageDescription</key><string>Read your lips while you hold right Option. Deactivate to turn off the camera.</string>
+<key>NSMicrophoneUsageDescription</key><string>Check that your practice phrases are mouthed without sound, while you record them.</string>
 <key>NSAppleEventsUsageDescription</key><string>Carry out your commands in other Mac apps.</string>
 </dict></plist>
 PLIST
 cp src/silent_dive/panel.swift "$out/main.swift"  # of several files, Swift runs only the one with this name
 swiftc -target arm64-apple-macos15 -O -swift-version 5 "$out/main.swift" src/silent_dive/ui/*.swift -o "$bin/panel"
-swiftc -target arm64-apple-macos15 -O -swift-version 5 macos/main.swift macos/AppCore.swift macos/AppViews.swift src/silent_dive/ui/*.swift -o "$bin/SilentDive"
+swiftc -target arm64-apple-macos15 -O -swift-version 5 macos/main.swift macos/AppCore.swift macos/AppViews.swift macos/Onboarding.swift src/silent_dive/ui/*.swift -o "$bin/SilentDive"
 codesign --force --sign - "$bin/panel"
 codesign --force --sign - "$bin/uv"
 codesign --force --sign - "$app"

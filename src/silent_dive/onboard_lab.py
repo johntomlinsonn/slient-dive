@@ -40,7 +40,7 @@ from .fast_decode import fast_beam_search, fast_dual_beam_search
 from .fast_tune import tune_personal_fast
 from .frontier_train import gnmt_pool_rescore
 from .models import Chaplin, load_autoavsr_in_chaplin
-from .onboard import UNIVERSAL_ONBOARDING_20, coverage_report
+from .onboard import ONBOARD_EVAL_PROMPTS, UNIVERSAL_ONBOARDING_20, coverage_report
 from .pair import CHAPLIN_WEIGHT, CTC_WEIGHT, HELPER_WEIGHT, rank_together
 from .phrases import COMMANDS
 from .rank import ALLOWED, LipRanker, score_commands
@@ -53,20 +53,6 @@ LAB_RUNS = RUNS / "lab"
 LMS_URL = "http://127.0.0.1:1234"
 DEFAULT_LLM_MODEL = "google/gemma-4-e4b"
 
-# 10 completely unseen evaluation prompts (disjoint from UNIVERSAL_ONBOARDING_20)
-# to measure real onboarding quality right after 21s tuning.
-ONBOARD_EVAL_PROMPTS: tuple[str, ...] = (
-    "open mail app",
-    "scroll down a page",
-    "turn up the volume",
-    "close this tab",
-    "what time is it",
-    "check the weather in denver for tomorrow",
-    "remind me to buy milk on the way home",
-    "summarize this article in two short sentences",
-    "find a cheap flight to chicago next weekend",
-    "send a quick message to confirm our meeting",
-)
 
 # Curated prompts for Website 2 (p1 & p2 best weights tester): commands + unseen natural sentences
 MODELS_TEST_PROMPTS: tuple[dict[str, str], ...] = (

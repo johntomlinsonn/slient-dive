@@ -1,4 +1,5 @@
 // Silent Dive macOS status bar app: lives in the menu bar, styled in Quiet Ink, shared by the deployed .app and Terminal startup.
+import AVFoundation
 import AppKit
 import ApplicationServices
 import SwiftUI
@@ -165,6 +166,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
     var worker: Process?
     var weightDownloadTask: Process?
     var recorderTask: Process?
+    var onboarding: OnboardingWindow?
     var stopping = false
     var quitting = false
     var restarting = false
@@ -218,9 +220,8 @@ final class Delegate: NSObject, NSApplicationDelegate {
         actions.cancelWeightDownload = { [weak self] in DispatchQueue.main.async { self?.cancelWeightDownload() } }
         actions.startRecorder = { [weak self] profile in DispatchQueue.main.async { self?.startRecorder(profile: profile) } }
         actions.stopRecorder = { [weak self] in DispatchQueue.main.async { self?.stopRecorder() } }
-        actions.openRecorderBrowser = {
-            if let url = URL(string: "http://localhost:8767") { NSWorkspace.shared.open(url) }
-        }
+        actions.testAccuracy = { [weak self] profile in DispatchQueue.main.async { self?.startRecorder(profile: profile, test: true) } }
+        actions.showOnboarding = { [weak self] in DispatchQueue.main.async { self?.showOnboarding() } }
         actions.quit = { DispatchQueue.main.async { NSApp.terminate(nil) } }
         actions.revealDataFolder = { [weak self] in
             guard let self else { return }
@@ -243,6 +244,7 @@ final class Delegate: NSObject, NSApplicationDelegate {
         prefs.refreshAvailability()
         prefs.refreshProfiles()
         prefs.refreshPermissions()
+        requestPermissions()
 
         DispatchQueue.main.async {
             if launch.forceSetup || !self.prefs.hasCompletedSetup || self.prefs.showChooserOnStartup {
@@ -253,6 +255,20 @@ final class Delegate: NSObject, NSApplicationDelegate {
                 self.toggle(skipConfirm: true)
             } else {
                 self.showPopover()
+            }
+        }
+    }
+
+    /// Ask for everything on opening. macOS shows each prompt only while that permission is still undecided or missing.
+    private func requestPermissions() {
+        AVCaptureDevice.requestAccess(for: .video) { _ in
+            AVCaptureDevice.requestAccess(for: .audio) { _ in
+                DispatchQueue.main.async {
+                    let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+                    _ = AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary)
+                    _ = CGRequestScreenCaptureAccess()
+                    self.prefs.refreshPermissions()
+                }
             }
         }
     }
@@ -615,26 +631,29 @@ final class Delegate: NSObject, NSApplicationDelegate {
         prefs.downloadStatus = ""
     }
 
-    func startRecorder(profile: String) {
-        guard recorderTask == nil else {
-            if let url = URL(string: "http://localhost:8767") { NSWorkspace.shared.open(url) }
-            return
+    func startRecorder(profile: String, test: Bool = false) {
+        // A window left from before is replaced, unless it is training.
+        if recorderTask != nil {
+            if onboarding?.model.training == true { return showOnboarding() }
+            stopRecorder()
         }
         let clean = profile.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard clean.range(of: "^[A-Za-z0-9_][A-Za-z0-9_-]*$", options: .regularExpression) != nil else {
+        guard clean.range(of: "^[a-z0-9-]{1,20}$", options: .regularExpression) != nil else {
             prefs.weightActionOK = false
-            prefs.weightActionMessage = "Profile name must use letters, numbers, hyphens, or underscores."
+            prefs.weightActionMessage = "Profile name must be 1 to 20 lowercase letters, numbers or hyphens."
             return
         }
+        let port = freeLocalPort()
+        let flags = ["--kind", "onboard", "--port", "\(port)"]
         let task = Process()
         if let devRoot = RuntimePaths.devRoot, let py = RuntimePaths.pythonExecutable {
             task.executableURL = py
-            task.arguments = ["-u", "-m", "silent_dive.record", "--participant", clean]
+            task.arguments = ["-u", "-m", "silent_dive.record", "--participant", clean] + flags
             task.currentDirectoryURL = devRoot
         } else if let startScript = Bundle.main.resourceURL?.appending(path: "start.sh").path,
                   FileManager.default.fileExists(atPath: startScript) {
             task.executableURL = URL(fileURLWithPath: "/bin/bash")
-            task.arguments = [startScript, "--record", clean]
+            task.arguments = [startScript, "--record", clean] + flags
             task.currentDirectoryURL = prefs.home
         } else {
             prefs.weightActionOK = false
@@ -660,39 +679,55 @@ final class Delegate: NSObject, NSApplicationDelegate {
         prefs.recorderStatus = "Starting recorder for “\(clean)”…"
         prefs.weightActionMessage = ""
 
+        let model = OnboardingModel(profile: clean, replaces: prefs.weightStatus.isProfileTuned(clean), port: port)
+        model.onTrained = { [weak self] in
+            guard let self else { return }
+            self.prefs.refreshProfiles()
+            self.prefs.refreshWeights()
+            self.prefs.participant = clean
+            if self.onboarding?.window.isVisible != true { self.stopRecorder() }  // trained with the window closed
+        }
+        model.testing = test
+        onboarding = OnboardingWindow(model: model, prefs: prefs)
+        onboarding?.onFinished = { [weak self] in self?.stopRecorder() }
+        showOnboarding()
+
         DispatchQueue.global().async {
             let reader = pipe.fileHandleForReading
-            var opened = false
+            var lastLine = ""
             while true {
                 let data = reader.availableData
                 if data.isEmpty { break }
                 if RuntimePaths.isDevMode { FileHandle.standardOutput.write(data) }
-                let chunk = String(decoding: data, as: UTF8.self)
-                if !opened && chunk.contains("8767") {
-                    opened = true
-                    DispatchQueue.main.async {
-                        self.prefs.recorderStatus = "Recorder ready at http://localhost:8767 — record phrases, then click Start tuning."
-                        if let url = URL(string: "http://localhost:8767") { NSWorkspace.shared.open(url) }
-                    }
-                } else if let last = chunk.split(separator: "\n").last {
-                    let line = String(last).trimmingCharacters(in: .whitespacesAndNewlines)
-                    if ["Installing ", "Downloading ", "Starting "].contains(where: { line.hasPrefix($0) }) {
-                        DispatchQueue.main.async { self.prefs.recorderStatus = line }
-                    }
+                guard let last = String(decoding: data, as: UTF8.self).split(separator: "\n").last else { continue }
+                let line = String(last).trimmingCharacters(in: .whitespacesAndNewlines)
+                lastLine = line
+                if ["Installing ", "Downloading ", "Starting "].contains(where: { line.hasPrefix($0) }) {
+                    DispatchQueue.main.async { self.prefs.recorderStatus = line }
                 }
             }
             task.waitUntilExit()
             DispatchQueue.main.async {
+                guard self.recorderTask === task else { return }  // stopped by us
                 self.recorderTask = nil
                 self.prefs.recordingProfile = ""
                 self.prefs.recorderStatus = ""
+                model.note = "The recorder stopped. Close this window and try again. \(lastLine)"
                 self.prefs.refreshProfiles()
                 self.prefs.refreshWeights()
             }
         }
     }
 
+    func showOnboarding() {
+        closeStatusPanel()
+        activateApp()
+        onboarding?.show()
+    }
+
     func stopRecorder() {
+        onboarding?.stop()
+        onboarding = nil
         guard let task = recorderTask else { return }
         if task.isRunning { task.interrupt() }
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {

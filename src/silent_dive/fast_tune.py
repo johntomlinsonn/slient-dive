@@ -226,7 +226,7 @@ def train_fast_onboard(
     opt.zero_grad(set_to_none=True)
 
     for ep in range(epochs):
-        if progress_cb is not None and (ep == 0 or (ep + 1) % 5 == 0 or ep + 1 == epochs):
+        if progress_cb is not None:
             progress_cb(f"[{model_name}] Training Conv-LoRA epoch {ep + 1}/{epochs}...")
         for idxs in bucket_batches(lengths, batch_size, rng, bucket=True):
             b_feats = [items[j][1][rng.randrange(len(items[j][1]))] for j in idxs]

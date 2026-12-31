@@ -136,6 +136,41 @@ def test_tuning_blocks_recording_and_shows_its_output(recorder, monkeypatch):
     assert out["tuned"] and not out["tuning"] and "fold 1" in out["log"]
 
 
+def test_quick_tune_keeps_what_it_replaces(recorder, monkeypatch, tmp_path):
+    asked = []
+    monkeypatch.setattr(record, "RUNS", tmp_path)
+    monkeypatch.setattr(record.subprocess, "Popen", lambda args, **kw: asked.append(args))
+    (tmp_path / "tuned-p1.pth").write_bytes(b"full tune")
+    recorder.fast, recorder.queue = True, []  # every phrase was recorded in an earlier sitting
+    recorder.tune(b"")
+    assert asked[0][-1] == "--fast"
+    assert (tmp_path / "tuned-p1.pth.bak").read_bytes() == b"full tune"
+
+
+def test_progress_moves_forward_and_counts_down():
+    log, shares = "", []
+    for line in ("[Chaplin] Caching 6 visual views", "[Chaplin] Training Conv-LoRA epoch 1/14...",
+                 "[Chaplin] Training Conv-LoRA epoch 14/14...", "[fast_tune:fast] Chaplin tuned on 20 clips",
+                 "[Auto-AVSR] Caching 6 visual views", "[Auto-AVSR] Training Conv-LoRA epoch 7/14...",
+                 "[fast_tune:fast] Auto-AVSR tuned on 20 clips"):
+        log += line + "\n"
+        shares.append(record.progress(log, 10, 2)[0])
+    assert shares == sorted(shares) and 0.08 < shares[0] < 0.2 and shares[-1] == 0.98
+    assert record.progress("", 5, 2)[1] == 40 and record.progress("", 500, 2)[1] == 3
+
+
+def test_accuracy_test_uses_unrecorded_phrases_and_saves_nothing(recorder, monkeypatch):
+    first = record.ONBOARD_EVAL_PROMPTS[0]
+    assert first not in record.test_phrases({first}) and len(record.test_phrases({first})) == 10
+    phrase = recorder.state()["test"][0]
+    recorder.reader = lambda frames, times: phrase
+    out = recorder.test(0, media(QUIET))
+    assert out["right"] == out["of"] == len(phrase.split()) and list_clips(recorder.root) == []
+    recorder.reader = lambda frames, times: ""
+    assert recorder.test(0, media(QUIET))["right"] == 0
+    assert "out of date" in recorder.test(99, media(QUIET))["message"]
+
+
 def test_server(recorder):
     server = record.make_server(recorder, lambda rgb, t: np.full((478, 2), 0.5 if rgb.any() else np.nan), 0)
     threading.Thread(target=server.serve_forever, daemon=True).start()

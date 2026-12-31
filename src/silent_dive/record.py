@@ -9,6 +9,8 @@ Small preview pictures also go to this process, to show whether the face is trac
 import argparse
 import io
 import random
+import re
+import shutil
 import subprocess
 import sys
 import threading
@@ -19,11 +21,12 @@ from http.server import ThreadingHTTPServer
 import av
 import numpy as np
 
-from . import RECORDINGS, RUNS
+from . import RECORDINGS, RUNS, WEIGHTS
 from .clip import NAME, list_clips, save_clip
-from .onboard import UNIVERSAL_ONBOARDING_20
+from .onboard import ONBOARD_EVAL_PROMPTS, UNIVERSAL_ONBOARDING_20
 from .phrases import CLASSIFIER, FOLDS, IDLE_CLIPS, OFF_LIST
 from .requests import REQUESTS
+from .score import edits, words
 from .serve import LocalHandler, decode
 from .track import track_all
 from .train_requests import TRAIN_REQUESTS
@@ -103,15 +106,67 @@ def sound(media: bytes) -> np.ndarray:
     return np.concatenate(chunks) if chunks else np.zeros(0, np.float32)
 
 
+TEST_PHRASES = 10
+
+
+def progress(log: str, elapsed: float, models: int) -> tuple[float, int]:
+    """(share done, seconds left) of a quick tune, read from what it has printed."""
+    done = 0.0  # in models: 1.0 is the first one finished
+    for name, cached, epoch, of, tuned in re.findall(
+            r"\[(Chaplin|Auto-AVSR)\] (?:(Caching)|Training \S+ epoch (\d+)/(\d+))|(?:Chaplin|Auto-AVSR) (tuned on)", log):
+        first = 1 if name == "Auto-AVSR" else 0
+        if tuned:
+            done = int(done) + 1
+        else:
+            done = first + (0.15 if cached else 0.2 + 0.8 * (int(epoch) - 1) / int(of))
+    share = min(0.08 + 0.9 * done / models, 0.98)
+    # Until there is a rate to go by, count down from what a quick tune took on an M5 Pro, and a margin.
+    left = elapsed * (1 - share) / share if share > 0.3 else 45 - elapsed
+    return share, max(round(left), 3)
+
+
+def test_phrases(recorded: set[str]) -> list[str]:
+    """Phrases to score a reader on, none of them among this person's recordings."""
+    return [p for p in (*ONBOARD_EVAL_PROMPTS, *REQUESTS) if p not in recorded][:TEST_PHRASES]
+
+
+class Reader:
+    """The models the live app reads this person with, loaded on the first test and again after a new tune."""
+
+    def __init__(self, participant: str):
+        self.participant, self.loaded, self.stamp = participant, None, None
+
+    def __call__(self, frames, times) -> str:
+        from .live import BEAM
+        from .pair import quick, read_together
+        from .rank import in_use
+        from .web import load_reader, mouth
+
+        crops = mouth(frames, times)
+        name = in_use(self.participant)
+        weights = RUNS / f"tuned-{name}.pth"
+        stamp = name, weights.stat().st_mtime if weights.exists() else 0
+        if stamp != self.stamp:
+            self.loaded = load_reader(name)
+            quick(*self.loaded, BEAM)
+            self.stamp = stamp
+        ranker, helper = self.loaded
+        return next(iter(read_together(ranker, helper, crops)), "") if helper else ranker.model.read(crops)
+
+
 class Recorder:
     """One sitting. The page shows whatever state() says, and every action answers with the new state."""
 
     no_tuning = False  # request sittings: tuning would replace the models the baseline measures
+    fast = False  # an onboarding sitting: the quick tune, also when every phrase was recorded before
 
     def __init__(self, queue, participant: str, session: str, root=RECORDINGS):
         self.queue, self.participant, self.session, self.root = queue, participant, session, root
         self.at, self.done, self.last = 0, set(), None  # last: (index, clip) of the last take, for redo
         self.noise_db = self.tuning = None
+        self.tune_began = 0.0
+        self.reader = Reader(participant)
+        self.phrases = None  # to test with, worked out on the first ask
         self.log = RUNS / f"tune-{participant}.log"
 
     @property
@@ -120,12 +175,19 @@ class Recorder:
 
     def state(self, message: str = "") -> dict:
         kind, mode, phrase, take = self.queue[self.at] if self.at < len(self.queue) else (None,) * 4
+        if self.phrases is None:
+            self.phrases = test_phrases({c.meta["phrase"] for c in list_clips(root=self.root, participant=self.participant)})
+        log = self.log.read_text(errors="replace")[-3000:] if self.tuning else ""
+        share, left = None, None
+        if self.fast and self.is_tuning:
+            share, left = progress(log, time.monotonic() - self.tune_began, 2 if (WEIGHTS / "auto_avsr.pth").exists() else 1)
         return {
+            "progress": share, "eta": left, "test": self.phrases,
             "at": self.at, "total": len(self.queue), "left": len(self.queue) - len(self.done), "kind": kind, "mode": mode,
             "phrase": phrase, "take": take, "redo": self.last is not None, "ready": self.noise_db is not None,
             "can_tune": not self.no_tuning,
             "message": message, "tuning": self.is_tuning, "tuned": self.tuning is not None and self.tuning.poll() == 0,
-            "log": self.log.read_text(errors="replace")[-3000:] if self.tuning else "",
+            "log": log,
         }
 
     def act(self, action: str, at: int, body: bytes = b"") -> dict:
@@ -134,18 +196,32 @@ class Recorder:
             if action != "noise" and self.is_tuning:
                 raise ValueError("Tuning is running. Wait until it ends.")
             if at != self.at:
-                raise ValueError("The page was out of date. Look at the phrase and try again.")
+                raise ValueError("That was out of date. Look at the phrase and try again.")
             return self.state(getattr(self, action)(body))
         except ValueError as e:
             return self.state(str(e))
+
+    def test(self, at: int, body: bytes) -> dict:
+        """Read one silent take of test phrase `at` and count the words it got. Nothing is saved."""
+        try:
+            if self.is_tuning:
+                raise ValueError("Training is running. Wait until it ends.")
+            phrase = (self.phrases or [])[at]
+            heard = self.reader(*decode(body))
+        except IndexError:
+            return {"message": "That was out of date. Try again."}
+        except ValueError as e:
+            return {"message": str(e)}
+        want = words(phrase)
+        return {"heard": heard, "right": max(0, len(want) - edits(want, words(heard))), "of": len(want), "message": ""}
 
     def noise(self, body: bytes) -> str:
         self.noise_db = None
         audio = sound(body)
         # macOS hands a blocked app pure zeros, which would pass every take as silent. Compression can leave a trace.
         if np.abs(audio).max(initial=0) < 1e-6:
-            raise ValueError("The microphone gives no signal. Allow it for your browser in System Settings > "
-                             "Privacy & Security > Microphone, then restart the browser.")
+            raise ValueError("The microphone gives no signal. Check that it is not muted, and that it is allowed in "
+                             "System Settings > Privacy & Security > Microphone.")
         self.noise_db = loudness(audio, RATE, 50)  # median, so one cough does not raise the floor
         return "Ready. Hold Space, do what it says, then let go."
 
@@ -189,8 +265,14 @@ class Recorder:
             raise ValueError("Tuning is off in a request sitting: it would replace the models the baseline measures.")
         self.log.parent.mkdir(parents=True, exist_ok=True)
         cmd = [sys.executable, "-u", "-m", "silent_dive.tune", "--participant", self.participant, "--root", str(self.root)]
-        if self.queue and all(q[0] == "onboard" for q in self.queue):
+        if self.fast or (self.queue and all(q[0] == "onboard" for q in self.queue)):
             cmd.append("--fast")
+        if self.fast:
+            # A quick tune writes the same names as a full one, so keep what it replaces.
+            for old in (f"tuned-{self.participant}{end}" for end in (".pth", ".json", "-helper.pth")):
+                if (RUNS / old).exists():
+                    shutil.copy2(RUNS / old, RUNS / f"{old}.bak")
+        self.tune_began = time.monotonic()
         with self.log.open("w") as out:
             self.tuning = subprocess.Popen(cmd, stdout=out, stderr=out)
         return "Tuning started."
@@ -200,7 +282,7 @@ def make_server(recorder: Recorder, tracker, port: int) -> ThreadingHTTPServer:
     from mediapipe.tasks.python import vision
 
     lips = sorted({c.start for c in vision.FaceLandmarksConnections.FACE_LANDMARKS_LIPS})
-    lock, tracking = threading.Lock(), threading.Lock()  # apart, so the preview keeps moving while a take is saved
+    lock, tracking, testing = threading.Lock(), threading.Lock(), threading.Lock()  # apart, so the preview keeps moving while a take is saved
 
     class Handler(LocalHandler):
         def do_GET(self):
@@ -220,6 +302,9 @@ def make_server(recorder: Recorder, tracker, port: int) -> ThreadingHTTPServer:
                 except ValueError:
                     return self.reply_json(400, {"message": "Bad picture."})
                 return self.reply_json(200, {"lips": points.tolist() if np.isfinite(points).all() else []})
+            if body is not None and action == "test" and at.isdecimal():
+                with testing:  # apart too: a first test loads the models, and the state is still asked for
+                    return self.reply_json(200, recorder.test(int(at), body))
             if body is None or action not in ACTIONS or not at.isdecimal():
                 return self.reply_json(400, {"message": "Bad request."})
             with lock:
@@ -250,6 +335,7 @@ def main(argv=None):
 
     recorder = Recorder(pending(build_queue(a.kind, a.part), list_clips(participant=a.participant), a.session), a.participant, a.session)
     recorder.no_tuning = a.kind in PARTS
+    recorder.fast = a.kind == "onboard"
     with Tracker() as tracker:
         server = make_server(recorder, tracker, a.port)
         print(f"Ready: http://localhost:{a.port}   (Ctrl-C stops it)", flush=True)

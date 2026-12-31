@@ -68,7 +68,8 @@ final class AppActions {
     var cancelWeightDownload: () -> Void = {}
     var startRecorder: (String) -> Void = { _ in }
     var stopRecorder: () -> Void = {}
-    var openRecorderBrowser: () -> Void = {}
+    var showOnboarding: () -> Void = {}
+    var testAccuracy: (String) -> Void = { _ in }
     var quit: () -> Void = {}
     var revealDataFolder: () -> Void = {}
     var openPrivacyPane: (String) -> Void = { _ in }
@@ -853,6 +854,11 @@ struct WeightsSetupPanel: View {
                         tint: summary.isTuned ? Paper.sage : (summary.ready ? Paper.ochre : Paper.rose)
                     )
                     Spacer()
+                    if prefs.weightStatus.hasBaseWeights {
+                        InkButton(title: "Test accuracy", solid: false, disabled: prefs.downloadingWeights) {
+                            actions.testAccuracy(prefs.participant)
+                        }
+                    }
                 }
                 if !prefs.weightStatus.tunedProfiles.isEmpty {
                     Text(verbatim: "Tuned profiles on this Mac: \(prefs.weightStatus.tunedProfiles.joined(separator: ", "))")
@@ -909,7 +915,7 @@ struct WeightsSetupPanel: View {
                                 .foregroundStyle(Paper.ink)
                             InkPill(text: "Best accuracy", tint: Paper.sage)
                         }
-                        Text(verbatim: "Record ~15 minutes of silent phrases in your browser, then fine-tune directly on this Mac. Recordings never leave your Mac.")
+                        Text(verbatim: "Mouth 20 short phrases, about two minutes, then train on this Mac. Recordings never leave your Mac.")
                             .font(.system(size: 11.5))
                             .foregroundStyle(Paper.secondary)
                             .fixedSize(horizontal: false, vertical: true)
@@ -919,12 +925,12 @@ struct WeightsSetupPanel: View {
 
                 if !prefs.recordingProfile.isEmpty {
                     HStack(spacing: 8) {
-                        Text(verbatim: prefs.recorderStatus.isEmpty ? "Recorder running for “\(prefs.recordingProfile)” at http://localhost:8767" : prefs.recorderStatus)
+                        Text(verbatim: prefs.recorderStatus.isEmpty ? "Onboarding open for “\(prefs.recordingProfile)”" : prefs.recorderStatus)
                             .font(.system(size: 11.5))
                             .foregroundStyle(Paper.ink)
                             .fixedSize(horizontal: false, vertical: true)
                         Spacer()
-                        InkButton(title: "Open Recorder", solid: true) { actions.openRecorderBrowser() }
+                        InkButton(title: "Show", solid: true) { actions.showOnboarding() }
                         InkButton(title: "Stop", solid: false) { actions.stopRecorder() }
                     }
                 } else {
