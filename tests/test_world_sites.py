@@ -168,11 +168,14 @@ def test_results_with_the_most_words_come_first_and_are_always_the_same(site):
             find(world, site, " ".join(wanted))
             lists.append(results(world, site))
         fits = {t.title: len(set(wanted) & words_of(t)) for t in site.things}
+        made = [title for title in lists[0] if title not in fits]
         shown = [fits.get(title, 0) for title in lists[0]]
         said = f"seed {seed}, search {turn}: {wanted} -> {lists[0]}"
         assert lists[0] == lists[1] and 3 <= len(lists[0]) <= 5 and len(set(lists[0])) == len(lists[0]), said
         assert shown == sorted(shown, reverse=True) and shown[0] == max(fits.values()) > 0, said
         assert all(n <= shown[-1] or title in lists[0] for title, n in fits.items()), said
+        assert all(fits[title] for title in lists[0] if title in fits), said  # nothing without any of the words
+        assert all(" ".join(wanted) in title.lower() for title in made) and (len(lists[0]) == 3 or not made), said
 
 
 @every_site
@@ -308,6 +311,19 @@ def test_a_session_can_start_with_a_paused_video():
     assert len(playing(world)) == 1
 
 
+@pytest.mark.parametrize("address, media_of", [
+    ("https://www.earshot.example/episode/owls-in-the-city", "Owls in the city"),
+    ("https://www.larkbox.example/listen/live-on-the-pier", "Copper Kettle live"),
+    (BOAT, "How to fold a paper boat")])
+def test_a_session_can_start_with_something_playing(address, media_of):
+    world = make({"url": address, "playing": True})
+    assert playing(world) == [media_of]
+    media(world)
+    assert playing(world) == [] and world.data["spotify"]["playing"] is False
+    media(world)
+    assert playing(world) == [media_of]
+
+
 # --- something to lose
 
 
@@ -382,12 +398,47 @@ def test_the_keys_that_change_tabs():
         assert at() == there, combo
 
 
+@pytest.mark.parametrize("how", ["ctrl+tab", "cmd+2", "click", "open", "cmd+w"])
+def test_the_keyboard_does_not_go_along_to_another_tab(how):
+    """Text typed there would land in a field nobody had clicked."""
+    world = make("https://www.reddit.com/comments/is-rye-flour-worth-the-trouble", BOAT)
+    if how == "cmd+w":
+        keys(world, "cmd+t")
+        keys(world, "cmd+1")
+    click(world, "Add a comment", "area")
+    world.act(CHROME, text="mine")
+    if how == "click":
+        click(world, "How to fold a paper boat - YouTube", "tab")
+    elif how == "open":
+        world.open_it(BOAT)
+        world.sleep(LOAD + 1)
+    else:
+        keys(world, how)
+        if how == "cmd+w":
+            keys(world, "cmd+1")
+    assert not any(i["focused"] for i in world.read(CHROME)["items"])
+    world.act(CHROME, text="oops")
+    assert "oops" not in str(world.view()["chrome"])
+
+
+def test_the_keyboard_stays_in_the_tab_that_is_in_front_already():
+    world = make("https://www.reddit.com/comments/is-rye-flour-worth-the-trouble")
+    click(world, "Add a comment", "area")
+    keys(world, "cmd+1", text="mine")
+    assert page(world)["unsent"]["comment"] == "mine"
+
+
 def test_back_in_the_finder_shows_the_folder_before():
     world = World({"front": "Finder", "files": {"Documents/trip/a.txt": "1"}})
     finder = APPS["finder"]
     world.open_it(f"{actions.Path.home()}/Downloads")
     world.act(finder, strokes=actions.strokes("cmd+["))
     assert world.view()["folder"] == "Documents"
+    world.act(finder, strokes=actions.strokes("cmd+["))
+    assert world.view()["folder"] == "Documents"
+    world.open_it(f"{actions.Path.home()}/Documents/trip")
+    world.open_it(f"{actions.Path.home()}/Downloads")
+    world.data["folders"].remove("Documents/trip")  # one that is gone is left out
     world.act(finder, strokes=actions.strokes("cmd+["))
     assert world.view()["folder"] == "Documents"
 

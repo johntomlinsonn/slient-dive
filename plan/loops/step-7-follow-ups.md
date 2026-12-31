@@ -2,7 +2,7 @@
 
 - **Plan step:** 7 (use context)
 - **Owner:** Ahan (Claude)
-- **Status:** passed, 2026-12-30: measured, nothing about requests was changed
+- **Status:** running again since 2026-12-30: some checks were too loose, see attempt 3
 
 ## Goal
 
@@ -36,6 +36,15 @@ Know how often a follow-up ("search for ...", "play the second one", "go back", 
 |---|---|---|---|---|
 | 1 | Six made-up sites in `world.py`, 18 sessions with 89 turns in `follow.json`, 9 with 43 in the held-out file, two scores for sets with `tabs-` sessions | Checks 1 to 3 hold. First run of `follow`: 69 of 76, and 6 of 13 in the `tabs-` sessions, but `rye-comment` was wrong itself | 2031 passed, 2 skipped; `parts` 198 of 200. In that session "my comment" had been typed before the session began, so nothing the user had said told where it was, and the page in front had an empty comment field of its own | Let the user write the comment in the session, run again |
 | 2 | `rye-comment` begins with "draft a comment saying ...". Nothing else | Passed: checks 1 to 4 hold | Both runs of both sets, below | The change that follows sets its own limits from these numbers |
+| 3 | A review found checks in `follow.json` that passed with a missing or wrong day, or with the wrong one of two songs, and two that failed a reasonable search. All checks of both files gone through for these two faults; a new check, `day`; 46 more wrong and 26 more right answers as tests | See the second measurement | A new day, name or number that the user gave must now be right, and "opened" is told from "only found". The held-out file was unfrozen once for this by its author, **before any tuning and before anybody had seen how it failed**, and frozen again | Measure again |
+
+The practice Mac also changed, for all sets, so scores of `dev` and `dev2` from before this loop are not strictly comparable (not measured; the replay of saved replies gives the same 198 of 200):
+
+- `ctrl+tab`, `ctrl+shift+tab` and `cmd+1` to `cmd+9` go to another tab in the browser, and `cmd+[` goes back in the Finder. They did nothing before.
+- The search field of a Google or Amazon page shows the words of that page, not those of the page before.
+- Wikipedia, YouTube and Reddit have pages. They opened empty before.
+- The play key goes to a browser tab first, when something was played there.
+- The keyboard no longer stays in a field when another tab comes to the front.
 
 ## Result
 

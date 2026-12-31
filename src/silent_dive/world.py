@@ -983,7 +983,7 @@ class World:
         self._told(url)
         tab = {"url": url, "back": [], "forward": []}
         chrome["tabs"].append(tab)
-        chrome["active"] = len(chrome["tabs"]) - 1
+        self._pick_tab(len(chrome["tabs"]) - 1)
         self.data["front"] = "Google Chrome"
         self._load(tab, url, instantly=url == "chrome://newtab")
         if url == "chrome://newtab":
@@ -1029,7 +1029,7 @@ class World:
             at = (chrome["active"] + (1 if keys == "ctrl+tab" else -1)) % max(count, 1)
         else:
             return False
-        if at < count:
+        if at < count and at != chrome["active"]:
             self._pick_tab(at)
         return True
 
@@ -1081,6 +1081,8 @@ class World:
                     self._play(tab, thing.title)
             if instantly:  # a page that was open already
                 tab.update({key: was[key] for key in ("unsent", "playing") if key in was and key in tab})
+                if tab.get("playing") and not any(t is tab for t in self.players):  # an album or episode somebody had started
+                    self._play(tab, thing.tracks[0] if thing.tracks else thing.title)
         tab.update(url=url, title=title, headings=headings, text=text, h1_color=colour, background=background,
                    address=url if url != "chrome://newtab" else "", ready=self.now + (0 if instantly else LOAD))
         tab["query"] = q
@@ -1114,7 +1116,7 @@ class World:
             self._new_tab()
         elif item == "Reopen Closed Tab" and self.closed_tabs:
             chrome["tabs"].append(self.closed_tabs.pop())
-            chrome["active"] = len(chrome["tabs"]) - 1
+            self._pick_tab(len(chrome["tabs"]) - 1)
             if self._tab().get("site"):  # its page was let go of
                 self._load(self._tab(), self._tab()["url"])
         elif item == "Open Location":
@@ -1126,7 +1128,7 @@ class World:
         elif item == "Close Tab":
             self._leave(tab)
             self.closed_tabs.append(chrome["tabs"].pop(chrome["active"]))
-            chrome["active"] = max(0, len(chrome["tabs"]) - 1)
+            self._pick_tab(max(0, len(chrome["tabs"]) - 1))
         elif item == "Reload This Page":
             self._load(tab, tab["url"])
         elif item in ("Back", "Forward"):
@@ -1136,6 +1138,8 @@ class World:
 
     def _pick_tab(self, i: int) -> None:
         self.data["chrome"]["active"] = i
+        self.focus.pop("Google Chrome", None)  # the keyboard was in a field of the other tab
+        self.selected = ""
 
     def _chrome(self) -> list[W]:
         chrome, tab = self.data["chrome"], self._tab()

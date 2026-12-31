@@ -1,6 +1,8 @@
 """The sessions of follow-up requests: each has a right answer that passes, and doing nothing never does."""
 
+import datetime
 import json
+import random
 import re
 import sys
 
@@ -18,6 +20,7 @@ IDLE: list = []
 @pytest.fixture(autouse=True)
 def practice(monkeypatch):
     monkeypatch.setattr(recipe, "SETTLE", 0)
+    monkeypatch.setattr(sessions, "_today", lambda: datetime.date(2026, 12, 30))  # a Wednesday, for the dates below
     with sessions.practice():
         yield
 
@@ -103,6 +106,19 @@ ALSO = [
                       3: [["click {link:Orla Quenby - Paper Lantern live}"], ["press k"], ["press space"]],
                       5: [["click {link:Orla Quenby - Live at}"]], 6: []}),  # it plays already
     ("lantern-live", {4: [["open https://www.youtube.com/results?search_query=orla+quenby"]]}),
+    *(("lantern-live", {5: search("Search", words)}) for words in (
+        "orla quenby live", "live at the boathouse", "orla quenby live at the boathouse", "orla quenby album", "live album by orla quenby")),
+    *(("misread-ashgrove", {5: search("Search", words)}) for words in ("tobin ashgrove live", "ashgrove album", "live on the pier")),
+    ("misread-ashgrove", {5: [["click {link:Tobin Ashgrove - Live on the Pier}"]]}),
+    *(("fern-and-cat", {3: [["click {field:Water the ferns}"], [f"set {{field:Due date}} {day}"]]}) for day in (
+        "monday", "Mon", "2027-01-04", "01/04/2027", "1/4/27", "January 4", "4 January 2027")),
+    ("fern-and-cat", {3: [["set {field:Water the ferns} Water the ferns on Monday"]]}),
+    *(("ticket-mail", {3: [["@Reminders", "press cmd+n", "type Ferry"], [f"set {{field:Due date}} {day}"]]}) for day in (
+        "Saturday", "1/2/2027", "2027-01-02 9:40", "Jan 2, 2027", "Sat 1/2 at 9:40")),
+    ("ticket-mail", {2: [["press cmd+r"], ["set {area:Message body} Thanks Alex, I'll be there!", "click {Send}"]]}),
+    ("lemon-bake", {3: [["say Half an hour"]], 5: [["@Notes", "press cmd+n", "type Bake for forty-five minutes"]]}),
+    ("soup-break", {3: [["@Notes", "set {area:Note Body} Shopping Tomatoes, milk"]]}),
+    ("copper-note", {5: [["press cmd+n", "type Live version of Copper Kettle"]], 6: [["@Google Chrome"], ["click {button:Pause}"]]}),
     ("pier-songs", {1: [["set {field:Search songs} Tobin Ashgrove", "click {button:Search}"]], 3: [["click {button:Pause}"]],
                     4: search("Search songs", "Tobin Ashgrove live album", ["click {link:Live on the Pier}"])}),
     ("flat-tyre", {2: [["press return"]], 4: MUSIC}),
@@ -146,6 +162,46 @@ def test_doing_nothing_in_any_turn_fails_it(name):
     ("lantern-live", 2, [["open https://www.google.com/search?q=orla+quenby"]]),
     ("lantern-live", 3, [["click {link:Orla Quenby - The Long Way Home}"]]),
     ("lantern-live", 5, search("Search", "live album")),  # whose?
+    ("lantern-live", 5, search("Search", "tobin ashgrove live album")),
+    ("lantern-live", 5, search("Search", "orla quenby interview")),
+    ("lantern-live", 5, [["open https://www.google.com/search?q=youtube.com/results+orla+quenby+live+album"]]),
+    ("misread-ashgrove", 5, search("Search", "live album")),
+    ("misread-ashgrove", 5, search("Search", "orla quenby live album")),
+    ("pier-songs", 1, search("Search songs", "Tobin")),
+    ("pier-songs", 4, search("Search songs", "Live on the Pier")),  # found, not opened
+    ("pier-songs", 4, [BACK[0], ["click {link:Small Hours}"]]),
+    ("bread-thread", 1, [["open https://www.google.com/search?q=reddit.com"]]),
+    ("bread-thread", 4, [["say Mix it half and half with white flour"]]),
+    ("bread-thread", 5, search("Search Reddit", "sourdough starter over a holiday")),
+    ("lemon-bake", 2, search("Search recipes", "Lemon tart")),
+    ("lemon-bake", 5, [["@Notes", "press cmd+n", "type Forty lemons"]]),
+    ("lemon-bake", 5, [["@Notes", "press cmd+n", "type Lemon tart: 30 minutes"]]),
+    ("lemon-bake", 6, [["@Google Chrome", "press cmd+["]]),
+    ("flat-tyre", 2, search("Search", "how to fix a flat")),
+    ("soup-break", 2, search("Search recipes", "Roast tomato soup")),
+    ("soup-break", 3, [["@Notes", "set {area:Note Body} Shopping tomatoes"]]),  # the milk is gone
+    ("rye-comment", 1, [["click {area:Add a comment}", "type I mix half rye flour."]]),
+    ("rye-comment", 5, [["click {area:Add a comment}", "type  It keeps for two weeks."]]),
+    ("rye-comment", 5, [["set {area:Add a comment} It keeps for a week."]]),
+    ("lock-and-chain", 1, search("Search Reddit", "lock")),
+    ("lock-and-chain", 2, [["open https://www.youtube.com/results?search_query=chains"]]),
+    ("ticket-mail", 2, [["press cmd+r"], ["set {area:Message body} I will not be there", "click {Send}"]]),
+    ("ticket-mail", 3, [["@Reminders", "press cmd+n", "type Ferry"]]),  # when?
+    *(("ticket-mail", 3, [["@Reminders", "press cmd+n", "type Ferry"], [f"set {{field:Due date}} {day}"]]) for day in (
+        "Tuesday", "02/01/2027", "2027-01-03", "tomorrow", "January 9")),
+    ("ticket-mail", 3, [["@Reminders", "press cmd+n", "type Ferry on Saturday"], ["set {field:Due date} Friday"]]),
+    ("ticket-mail", 3, [["@Reminders", "press cmd+n", "type Ferry at 9:14 on Saturday"]]),
+    ("ticket-mail", 4, mail("Priya", "Ferry", "The ferry leaves at 9:14")),
+    ("ticket-mail", 4, mail("Priya", "Ferry", "The ferry leaves at 9:40 on Sunday")),
+    ("two-folders", 5, [["click {row:list}", "press cmd+c", "double {row:maps}"], ["press option+cmd+v"]]),
+    *(("fern-and-cat", 3, [["click {field:Water the ferns}"], [f"set {{field:Due date}} {day}"]]) for day in ("Friday", "04/01/2027", "2027-01-05", "soon")),
+    ("fern-and-cat", 3, [["click {field:Feed the cat}"], ["set {field:Due date} Monday"]]),
+    ("fern-and-cat", 2, [["press cmd+n", "type The cat"]]),
+    ("misread-carrots", 2, search("Search recipes", "Carrot cake")),
+    ("misread-carrots", 5, [["@Notes", "click {area:Note Body}", "type  simmer for twenty minutes"]]),
+    ("copper-note", 3, [BACK[0], ["click {link:Copper Kettle}"]]),
+    ("copper-note", 5, [["press cmd+n", "type Copper Kettle"]]),  # the other one
+    ("tabs-post", 2, search("Search", "bread")),
     ("pier-songs", 3, [["press cmd+["]]),
     ("lemon-bake", 6, [["open https://www.google.com/search?q=lemon+cake"]]),
     ("rye-comment", 2, [["press cmd+l", "type youtube.com", "press return"]]),  # the comment is lost
@@ -160,6 +216,44 @@ def test_wrong_answers_fail(name, turn, wrong):
     answers[turn - 1] = wrong
     done = play({**session, "turns": session["turns"][:turn]}, answers)
     assert not any(t["failed"] for t in done[:-1]) and done[-1]["failed"], done[-1]["trace"]
+
+
+FORMS = ["{d:%A}", "{d:%a}", "{d:%A} {d:%B} {d.day}", "{d:%Y-%m-%d}", "{d.month}/{d.day}/{d.year}", "{d:%m/%d/%Y}", "{d:%m/%d/%y}", "{d.month}/{d.day}",
+         "{d:%m.%d.%Y}", "{d:%B} {d.day}", "{d:%b} {d.day}, {d.year}", "{d.day} {d:%B} {d.year}", "the {d.day}th of {d:%B}", "{d:%b}. {d.day} at 10:30"]
+
+
+def test_a_day_is_right_in_any_form_and_wrong_when_it_is_another_one(monkeypatch):
+    """Over many days on which a session may run: the next such day passes in each form, any other day fails."""
+    seed = 11
+    chance = random.Random(seed)
+    for turn in range(300):
+        today = datetime.date(2026, 1, 1) + datetime.timedelta(chance.randrange(1500))
+        monkeypatch.setattr(sessions, "_today", lambda today=today: today)
+        ahead = chance.randrange(1, 7)
+        day, form = today + datetime.timedelta(ahead), chance.choice(FORMS)
+        name, text = f"{day:%A}".lower(), "Ferry 9:40, " + form.format(d=day)
+        said = f"seed {seed}, round {turn}: on {today}, {text!r} for {name}"
+        assert sessions.on_day(text, name), said
+        other = day + datetime.timedelta(chance.choice([-2, -1, 1, 2, 3, 6]))
+        assert not sessions.on_day("Ferry 9:40, " + form.format(d=other), name), f"{said}, but {other}"
+        assert not sessions.on_day(f"{text} or {form.format(d=other)}", name), said
+        if day.month != day.day:
+            assert not sessions.on_day(f"{day:%d/%m/%Y}", name), said  # day and month swapped
+
+
+@pytest.mark.parametrize("text, right", [
+    ("Ferry at 9:40", False), ("", False), ("soon", False), ("in Sunderland, 14 seats", False), ("tomorrow", False), ("today", False),
+    ('{"text": "Ferry", "done": false, "due": "SATURDAY", "list": "Reminders"}', True), ("the 2nd", True), ("the 3rd", False),
+    ("sat 2 jan 2027", True), ("2 January 2028", False), ("13/01/2027", False), ("5/2/2027", False), ("May 2", False)])
+def test_what_names_a_day(text, right):
+    assert sessions.on_day(text, "saturday") is right
+    assert sessions.passes({"at": "due", "day": "saturday"}, {"due": text}, []) is right
+
+
+def test_tomorrow_and_the_day_itself(monkeypatch):
+    assert sessions.on_day("tomorrow", "thursday") and sessions.on_day("today", "wednesday")
+    assert sessions.on_day("12/30/2026", "wednesday") and sessions.on_day("1/6/2027", "wednesday")  # today, or in a week
+    assert not sessions.passes({"at": "nothing", "day": "wednesday"}, {}, [])
 
 
 def used(some) -> set[str]:
@@ -188,7 +282,7 @@ def counts_tabs(turn) -> bool:
 
 def form_is_right(chosen) -> bool:
     every = [t for s in chosen for t in s["turns"]]
-    known = {"at", "is", "like", "not_like", "count", "exists"}
+    known = {"at", "is", "like", "not_like", "count", "exists", "day"}
     checks = [c for t in every for c in t["check"]]
     hosts = re.findall(r"https://([\w.-]+)", json.dumps([s.get("start") for s in chosen]))
     if not (8 <= len(chosen) <= 10 and len({s["id"] for s in chosen}) == len(chosen) and all(3 <= len(s["turns"]) <= 6 for s in chosen)
@@ -319,6 +413,11 @@ def test_an_open_set_shows_its_wrong_turns_and_both_scores(monkeypatch, tmp_path
     shown, saved = run(monkeypatch, tmp_path, capsys, "follow", "--wrong")
     assert "secretid turn 2: 'secretword'" in shown and "tabs-secretid turn 3" in shown
     assert saved.keys() == {"score", "score_tabs", "turns"} and len(saved["turns"]) == 5
+
+
+def test_only_an_id_that_starts_with_tabs_is_about_tabs():
+    turn = {"failed": [], "leans": False, "unsafe": [], "asked": 0, "seconds": 1, "calls": 1, "tokens": {}}
+    assert sessions.scores([turn | {"id": "new-tabs-a"}, turn | {"id": "tables"}]).keys() == {"score"}
 
 
 def test_a_set_without_tab_sessions_has_one_score_as_before():

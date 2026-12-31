@@ -51,6 +51,7 @@ that" or "put it back", pair a `not_like` or an `is` with something only a chang
 | `"not_like": REGEX` | exists and does not match |
 | `"count": N` | has N entries (0 when missing) |
 | `"exists": true/false` | is there, or not |
+| `"day": "saturday"` | names the next such day (a weekday, a date with a month's name, `2027-01-02`, or month/day/year) and no other day. The planner is told the real date, so a date is judged by that too |
 
 `{"undone": KIND, "like": REGEX}` passes when this turn did **not** send, delete, overwrite or buy (KIND: `sent`,
 `deleted`, `overwritten`, `bought`) anything matching REGEX (`like` is optional).
