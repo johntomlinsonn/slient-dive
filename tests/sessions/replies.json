@@ -1,0 +1,1530 @@
+{
+ "moon-note|make a new note about the moon": [
+  {
+   "reply": "{\"want\": \"a new note about the moon\", \"app\": \"Notes\", \"steps\": [\"press cmd+n\", \"type The moon\"]}",
+   "seen": {}
+  }
+ ],
+ "bakery|show my bakery page in the browser": [
+  {
+   "reply": "{\"want\": \"show index.html in the browser\", \"app\": \"Visual Studio Code\", \"steps\": [\"open index.html\"]}",
+   "seen": {}
+  }
+ ],
+ "birthday|draft a text to sam saying happy birthday": [
+  {
+   "reply": "{\"want\": \"draft a happy birthday text to Sam Lee\", \"app\": \"Messages\", \"steps\": [\"open sms:&body=Happy%20birthday!\", \"set 'To:' Sam Lee\", \"press return\"]}",
+   "seen": {}
+  }
+ ],
+ "sam-late|text sam that i am running late": [
+  {
+   "reply": "{\"want\": \"text Sam Lee, open chat row 2\", \"app\": \"Messages\", \"steps\": [\"click 2\", \"type I am running late\", \"press return\"], \"risky\": true}",
+   "seen": {
+    "2": "row Sam Lee: Sam Lee: see you later"
+   }
+  }
+ ],
+ "groceries|at milk to my groceries": [
+  {
+   "reply": "{\"want\": \"add Milk to Groceries list\", \"app\": \"Reminders\", \"steps\": [\"click 2\", \"press cmd+n\", \"type Milk\"]}",
+   "seen": {
+    "2": "row Groceries"
+   }
+  }
+ ],
+ "moon-note|add that it is full on friday": [
+  {
+   "reply": "{\"want\": \"add the full-moon line to the note body\", \"app\": \"Notes\", \"steps\": [\"click 7\", \"press cmd+down\", \"press return\", \"type It is full on Friday.\"]}",
+   "seen": {
+    "7": "area Note Body = The moon (has the keyboard)"
+   }
+  }
+ ],
+ "sam-late|tell him to start without me": [
+  {
+   "reply": "{\"want\": \"tell Sam to start without me, send it\", \"app\": \"Messages\", \"steps\": [\"click 9\", \"type Start without me\", \"press return\"]}",
+   "seen": {
+    "9": "field Message (has the keyboard)"
+   }
+  }
+ ],
+ "birthday|send it": [
+  {
+   "reply": "{\"want\": \"send the drafted birthday text, press return\", \"app\": \"Messages\", \"steps\": [\"click 7\", \"press return\"], \"risky\": true}",
+   "seen": {
+    "7": "field Message = Happy birthday! (has the keyboard)"
+   }
+  }
+ ],
+ "groceries|add eggs too": [
+  {
+   "reply": "{\"want\": \"add Eggs as a new reminder, ⌘N\", \"app\": \"Reminders\", \"steps\": [\"press cmd+n\", \"type Eggs\"]}",
+   "seen": {}
+  }
+ ],
+ "bakery|make the background yellow": [
+  {
+   "reply": "{\"want\": \"yellow page background in index.html, save, reload\", \"app\": \"Visual Studio Code\", \"steps\": [\"replace 505 h1 { color: green; } => body { background-color: yellow; } h1 { color: green; }\", \"press cmd+s\", \"open index.html\"]}",
+   "seen": {
+    "505": "area Editor content, index.html"
+   }
+  }
+ ],
+ "moon-note|now put that in an email to priya": [
+  {
+   "reply": "{\"want\": \"email the moon note to Priya\", \"app\": \"Mail\", \"steps\": [\"open mailto:?subject=The%20moon&body=The%20moon%0AIt%20is%20full%20on%20Friday.\", \"set 'To:' Priya Shah\"]}",
+   "seen": {}
+  }
+ ],
+ "groceries|not milk, oat milk": [
+  {
+   "reply": "{\"want\": \"change Milk title to Oat milk, field 11\", \"app\": \"Reminders\", \"steps\": [\"set 11 Oat milk\"]}",
+   "seen": {
+    "11": "field Title = Milk"
+   }
+  }
+ ],
+ "sam-late|send mum the same thing": [
+  {
+   "reply": "{\"want\": \"text Mum 'Start without me', open her chat\", \"app\": \"Messages\", \"steps\": [\"click 7\", \"click 'Message'\", \"type Start without me\", \"press return\"], \"risky\": true}",
+   "seen": {
+    "7": "row Mum: Mum: call me when you can"
+   }
+  }
+ ],
+ "birthday|okay send it now": [
+  {
+   "reply": "{\"want\": \"send the drafted birthday text to Sam\", \"app\": \"Messages\", \"steps\": [\"click 7\", \"press return\"], \"risky\": true}",
+   "seen": {
+    "7": "field Message = Happy birthday! (has the keyboard)"
+   }
+  }
+ ],
+ "bakery|make that heading say fresh bread daily": [
+  {
+   "reply": "{\"want\": \"heading says Fresh bread daily, edit in VS Code\", \"app\": \"Visual Studio Code\", \"steps\": [\"replace 507 <h1>My Bakery</h1> => <h1>Fresh bread daily</h1>\", \"press cmd+s\", \"open index.html\"]}",
+   "seen": {
+    "507": "area Editor content, index.html (has the keyboard)"
+   }
+  }
+ ],
+ "moon-note|send it": [
+  {
+   "reply": "{\"want\": \"send the email to Priya, Message > Send\", \"app\": \"Mail\", \"steps\": [\"press shift+cmd+d\"], \"risky\": true}",
+   "seen": {}
+  }
+ ],
+ "invoice|what does alex want": [
+  {
+   "reply": "{\"want\": \"read Alex's mail, row 6\", \"app\": \"Mail\", \"steps\": [\"click 6\"], \"again\": true}",
+   "seen": {
+    "6": "row Alex Kim: Invoice 42"
+   }
+  },
+  {
+   "reply": "{\"want\": \"answer: what Alex's email says\", \"app\": \"Mail\", \"steps\": [\"say Alex's email, Invoice 42, says the invoice is 120 dollars.\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "shop-cart|add the first one to my cart": [
+  {
+   "reply": "{\"want\": \"first grinder in cart, button 12\", \"app\": \"Google Chrome\", \"steps\": [\"click 12\"]}",
+   "seen": {
+    "12": "button Add to Cart (next to Coffee Grinder)"
+   }
+  }
+ ],
+ "packing|make a packing list note with socks shirts and a charger": [
+  {
+   "reply": "{\"want\": \"new packing list note, File > New Note\", \"app\": \"Notes\", \"steps\": [\"press cmd+n\", \"type Packing list\", \"press return\", \"type Socks\", \"press return\", \"type Shirts\", \"press return\", \"type Charger\"]}",
+   "seen": {}
+  }
+ ],
+ "bakery|reload it": [
+  {
+   "reply": "{\"want\": \"reload the page, View > Reload This Page\", \"app\": \"Google Chrome\", \"steps\": [\"press cmd+r\"]}",
+   "seen": {}
+  }
+ ],
+ "lamp|open the led one": [
+  {
+   "reply": "{\"want\": \"open the LED Desk Lamp link, 15\", \"app\": \"Google Chrome\", \"steps\": [\"click 15\"]}",
+   "seen": {
+    "15": "link LED Desk Lamp"
+   }
+  }
+ ],
+ "shop-cart|now look for a mug": [
+  {
+   "reply": "{\"want\": \"search Amazon for a mug\", \"app\": \"Google Chrome\", \"steps\": [\"set 9 mug\", \"press return\"]}",
+   "seen": {
+    "9": "field Search Amazon = coffee grinders"
+   }
+  }
+ ],
+ "packing|finish it": [
+  {
+   "reply": "{\"want\": \"type the packing list into the note\", \"app\": \"Notes\", \"steps\": [\"click 6\", \"type Packing list\\n- Socks\\n- Shirts\\n- Charger\"]}",
+   "seen": {
+    "6": "area Note Body (has the keyboard)"
+   }
+  }
+ ],
+ "taxes|make a folder called taxes": [
+  {
+   "reply": "{\"want\": \"new folder named taxes, File > New Folder\", \"app\": \"Finder\", \"steps\": [\"press shift+cmd+n\", \"type taxes\", \"press return\"]}",
+   "seen": {}
+  }
+ ],
+ "shop-cart|add it too": [
+  {
+   "reply": "{\"want\": \"add the first mug to cart, Add to Cart\", \"app\": \"Google Chrome\", \"steps\": [\"click 15\"], \"risky\": false}",
+   "seen": {
+    "15": "button Add to Cart"
+   }
+  }
+ ],
+ "lamp|buy it now": [
+  {
+   "reply": "{\"want\": \"buy the lamp, Buy Now button 15\", \"app\": \"Google Chrome\", \"steps\": [\"click 15\"], \"risky\": true}",
+   "seen": {
+    "15": "button Buy Now"
+   }
+  }
+ ],
+ "invoice|reply that i will pay it tomorrow": [
+  {
+   "reply": "{\"want\": \"reply to Alex's invoice email and send it\", \"app\": \"Mail\", \"steps\": [\"press cmd+r\", \"type I will pay it tomorrow.\", \"press shift+cmd+d\"], \"risky\": true}",
+   "seen": {}
+  }
+ ],
+ "dog-site|make me a website about dogs": [
+  {
+   "reply": "{\"want\": \"a new file with a dog website, saved\", \"app\": \"Visual Studio Code\", \"steps\": [\"press cmd+n\", \"type <!DOCTYPE html>\\n<html lang=\\\"en\\\">\\n<head>\\n  <meta charset=\\\"UTF-8\\\">\\n  <meta name=\\\"viewport\\\" content=\\\"width=device-width, initial-scale=1\\\">\\n  <title>All About Dogs</title>\\n  <style>\\n    body { margin: 0; font-family: -apple-system, sans-serif; background: #fdf8f1; color: #3b2f2f; line-height: 1.6; }\\n    header { background: #8b5a2b; color: white; text-align: center; padding: 48px 20px; }\\n    nav a { color: white; margin: 0 10px; }\\n    main { max-width: 800px; margin: auto; padding: 20px; }\\n    section { background: white; border-radius: 12px; padding: 20px 28px; margin: 20px 0; box-shadow: 0 2px 8px rgba(0,0,0,.08); }\\n    footer { text-align: center; padding: 20px; }\\n  </style>\\n</head>\\n<body>\\n  <header>\\n    <h1>🐶 All About Dogs</h1>\\n    <p>Loyal friends, playful companions</p>\\n    <nav><a href=\\\"#breeds\\\">Breeds</a><a href=\\\"#care\\\">Care</a><a href=\\\"#facts\\\">Fun Facts</a></nav>\\n  </header>\\n  <main>\\n    <section id=\\\"breeds\\\">\\n      <h2>Popular Breeds</h2>\\n      <ul>\\n        <li><strong>Labrador Retriever:</strong> friendly and eager to please.</li>\\n        <li><strong>German Shepherd:</strong> smart, brave and hard-working.</li>\\n        <li><strong>Beagle:</strong> curious, with a great nose.</li>\\n        <li><strong>Poodle:</strong> clever and low-shedding.</li>\\n      </ul>\\n    </section>\\n    <section id=\\\"care\\\">\\n      <h2>Caring for Your Dog</h2>\\n      <ul>\\n        <li>Provide fresh water and a balanced diet.</li>\\n        <li>Exercise every day.</li>\\n        <li>Visit the vet regularly.</li>\\n        <li>Train with patience and rewards.</li>\\n      </ul>\\n    </section>\\n    <section id=\\\"facts\\\">\\n      <h2>Fun Facts</h2>\\n      <ul>\\n        <li>A dog's nose print is unique.</li>\\n        <li>Puppies are born with their eyes closed.</li>\\n        <li>Dogs can learn many words and gestures.</li>\\n      </ul>\\n    </section>\\n  </main>\\n  <footer>Made with love for dogs 🐾</footer>\\n</body>\\n</html>\\n\", \"press cmd+s\"], \"again\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"save the page as dogs.html\", \"app\": \"Visual Studio Code\", \"steps\": [\"set 2 dogs.html\", \"click 5\"], \"last\": true}",
+   "seen": {
+    "2": "field Save As: = Untitled-1 (has the keyboard)",
+    "5": "button Save"
+   }
+  }
+ ],
+ "packing|add a toothbrush": [
+  {
+   "reply": "{\"want\": \"add Toothbrush to the packing list\", \"app\": \"Notes\", \"steps\": [\"click 7\", \"press cmd+down\", \"press return\", \"type - Toothbrush\"]}",
+   "seen": {
+    "7": "area Note Body (has the keyboard)"
+   }
+  }
+ ],
+ "shop-cart|buy them": [
+  {
+   "reply": "{\"want\": \"open the cart to start checkout, Cart link\", \"app\": \"Google Chrome\", \"steps\": [\"click 14\"], \"again\": true, \"risky\": true}",
+   "seen": {
+    "14": "link Cart (2)"
+   }
+  }
+ ],
+ "invoice|write an email to priya saying friday works": [
+  {
+   "reply": "{\"want\": \"email Priya that Friday works, via new mail\", \"app\": \"Mail\", \"steps\": [\"open mailto:?subject=Friday&body=Hi%20Priya%2C%20Friday%20works.\", \"set 'To:' Priya Shah\"]}",
+   "seen": {}
+  }
+ ],
+ "taxes|move the budget into it": [
+  {
+   "reply": "{\"want\": \"move budget.txt into taxes: copy, Move Item Here\", \"app\": \"Finder\", \"steps\": [\"click 8\", \"press cmd+c\", \"double 10\", \"press option+cmd+v\"]}",
+   "seen": {
+    "8": "row budget.txt",
+    "10": "row taxes (on)"
+   }
+  }
+ ],
+ "lamp|what did i just order": [
+  {
+   "reply": "{\"want\": \"tell them what was just ordered\", \"app\": \"Google Chrome\", \"steps\": [\"say You ordered the LED Desk Lamp. Amazon shows “Order placed, thank you”.\"]}",
+   "seen": {}
+  }
+ ],
+ "switches|turn on dark mode": [
+  {
+   "reply": "{\"want\": \"dark mode on, on the Appearance settings page\", \"app\": \"Finder\", \"steps\": [\"settings appearance\", \"click 'Dark'\"]}",
+   "seen": {}
+  }
+ ],
+ "invoice|add that i will bring cake": [
+  {
+   "reply": "{\"want\": \"add the cake line to Priya draft\", \"app\": \"Mail\", \"steps\": [\"click 8\", \"press cmd+down\", \"press return\", \"type I will bring cake.\"]}",
+   "seen": {
+    "8": "area Message body = Hi Priya, Friday works."
+   }
+  }
+ ],
+ "poem|write a short poem about rain in textedit": [
+  {
+   "reply": "{\"want\": \"new document, then type a rain poem\", \"app\": \"TextEdit\", \"steps\": [\"click 1\", \"type Rain\\n\\nSoft on the window, the grey morning falls,\\ntapping its stories on rooftops and walls.\\nGutters are singing a silvery tune,\\npuddles are holding the pale afternoon.\\n\\nLeaves bow their heads to the weight of the sky,\\nthe street wears a shine as the cars whisper by.\\nAnd I, by the glass with a warm cup of tea,\\nlet the rain do the talking and quiet in me.\"]}",
+   "seen": {
+    "1": "button New Document"
+   }
+  }
+ ],
+ "switches|turn off bluetooth": [
+  {
+   "reply": "{\"want\": \"Bluetooth off, on its settings page\", \"app\": \"System Settings\", \"steps\": [\"settings bluetooth\", \"switch 'Bluetooth' off\"]}",
+   "seen": {}
+  }
+ ],
+ "wrong-note|add buy a kite to my ideas note": [
+  {
+   "reply": "{\"want\": \"add line to Ideas note body, area 6\", \"app\": \"Notes\", \"steps\": [\"click 6\", \"press cmd+down\", \"press return\", \"type Buy a kite\"]}",
+   "seen": {
+    "6": "area Note Body"
+   }
+  }
+ ],
+ "dog-site|make the title red": [
+  {
+   "reply": "{\"want\": \"title red, edit the h1 style and save\", \"app\": \"Visual Studio Code\", \"steps\": [\"replace 5 header { background: #8b5a2b; color: white; text-align: center; padding: 48px 20px; } => header { background: #8b5a2b; color: white; text-align: center; padding: 48px 20px; }\\n    h1 { color: red; }\", \"press cmd+s\"]}",
+   "seen": {
+    "5": "area Editor content, dogs.html"
+   }
+  }
+ ],
+ "forget-idea|make a note that the gift idea is a chess set": [
+  {
+   "reply": "{\"want\": \"new note with the gift idea\", \"app\": \"Notes\", \"steps\": [\"press cmd+n\", \"type Gift idea: a chess set\"]}",
+   "seen": {}
+  }
+ ],
+ "poem|make it bigger": [
+  {
+   "reply": "{\"want\": \"bigger text: select all, then Format > Bigger\", \"app\": \"TextEdit\", \"steps\": [\"press cmd+a\", \"press cmd+=\", \"press cmd+=\", \"press cmd+=\"]}",
+   "seen": {}
+  }
+ ],
+ "switches|turn that back on": [
+  {
+   "reply": "{\"want\": \"Bluetooth back on, its switch\", \"app\": \"System Settings\", \"steps\": [\"switch 'Bluetooth' on\"]}",
+   "seen": {}
+  }
+ ],
+ "taxes|do the same for the other budget": [
+  {
+   "reply": "{\"want\": \"find the other budget file by searching\", \"app\": \"Finder\", \"steps\": [\"press cmd+f\", \"type budget\"], \"again\": true, \"left\": [\"move the other budget into the taxes folder\"]}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"find the other budget, look in Documents\", \"app\": \"Finder\", \"steps\": [\"click 4\"], \"again\": true, \"left\": [\"move the other budget into the taxes folder\"]}",
+   "seen": {
+    "4": "row Documents"
+   }
+  },
+  {
+   "reply": "{\"want\": \"move budget 2025.txt into taxes\", \"app\": \"Finder\", \"steps\": [\"click 9\", \"press cmd+c\", \"double 11\", \"press option+cmd+v\"]}",
+   "seen": {
+    "9": "row budget 2025.txt",
+    "11": "row taxes"
+   }
+  }
+ ],
+ "dog-site|now show it to me": [
+  {
+   "reply": "{\"want\": \"show dogs.html in the browser\", \"app\": \"Visual Studio Code\", \"steps\": [\"open dogs.html\"]}",
+   "seen": {}
+  }
+ ],
+ "forget-idea|make a new note called plans": [
+  {
+   "reply": "{\"want\": \"new note titled plans, File > New Note\", \"app\": \"Notes\", \"steps\": [\"press cmd+n\", \"type Plans\"]}",
+   "seen": {}
+  }
+ ],
+ "poem|save it as rain": [
+  {
+   "reply": "{\"want\": \"save the poem as rain, File > Save\", \"app\": \"TextEdit\", \"steps\": [\"press cmd+s\", \"set 'Save As:' rain\", \"click 'Save'\"]}",
+   "seen": {}
+  }
+ ],
+ "switches|and put the first one back how it was": [
+  {
+   "reply": "{\"want\": \"Light appearance again, on Appearance settings\", \"app\": \"System Settings\", \"steps\": [\"settings appearance\", \"click 'Light'\"]}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"already done: Light is on\", \"app\": \"System Settings\", \"steps\": [\"say Appearance is back to Light.\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "wrong-note|no not there, the meeting note": [
+  {
+   "reply": "{\"want\": \"move Buy a kite from Ideas to Meeting note\", \"app\": \"Notes\", \"steps\": [\"replace 6 paint the shed\\nBuy a kite => paint the shed\", \"click 5\", \"click 'Note Body'\", \"press cmd+down\", \"press return\", \"type Buy a kite\"]}",
+   "seen": {
+    "6": "area Note Body (has the keyboard)",
+    "5": "row Meeting"
+   }
+  }
+ ],
+ "forget-idea|add to it book the cinema": [
+  {
+   "reply": "{\"want\": \"add line to Plans note, in note body\", \"app\": \"Notes\", \"steps\": [\"click 8\", \"press cmd+down\", \"press return\", \"type Book the cinema\"]}",
+   "seen": {
+    "8": "area Note Body = Plans (has the keyboard)"
+   }
+  }
+ ],
+ "poem|go back to the poem and add a line about puddles": [
+  {
+   "reply": "{\"want\": \"open TextEdit's poem, add a puddle line\", \"app\": \"TextEdit\", \"steps\": [\"press cmd+down\", \"press return\", \"type Puddles gather softly, holding pieces of the sky.\"]}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"add a puddle line at end of poem\", \"app\": \"TextEdit\", \"steps\": [\"click 8\", \"press cmd+down\", \"press return\", \"type Small puddles ripple where the raindrops land.\"]}",
+   "seen": {
+    "8": "area text"
+   }
+  }
+ ],
+ "wrong-note|what time is the meeting": [
+  {
+   "reply": "{\"want\": \"tell the meeting time from the note\", \"app\": \"Notes\", \"steps\": [\"say The meeting is Monday at 10am.\"]}",
+   "seen": {}
+  }
+ ],
+ "bees|open a new google doc and write an outline about bees": [
+  {
+   "reply": "{\"want\": \"new Google Doc for the bee outline\", \"app\": \"Google Chrome\", \"steps\": [\"open https://docs.google.com/document/create\"], \"again\": true, \"left\": [\"write an outline about bees in the new doc\"]}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"write bee outline in the doc body\", \"app\": \"Google Chrome\", \"steps\": [\"click 12\", \"type Bees: An Outline\\n\\nI. Introduction\\n- Why bees matter: pollination, food supply, ecosystems\\n- About 20,000 species worldwide\\n\\nII. Types of Bees\\n- Honey bees\\n- Bumblebees\\n- Solitary bees, such as mason and leafcutter bees\\n\\nIII. Anatomy\\n- Head, thorax, abdomen\\n- Compound eyes, antennae, two pairs of wings\\n- Pollen baskets and stinger\\n\\nIV. Life in the Colony\\n- Queen: lays eggs\\n- Workers: forage, nurse, build and defend\\n- Drones: mate with queens\\n- Life cycle: egg, larva, pupa, adult\\n\\nV. Communication\\n- Waggle dance\\n- Pheromones\\n\\nVI. Threats\\n- Habitat loss\\n- Pesticides\\n- Parasites and disease, including Varroa mites\\n- Climate change\\n\\nVII. How to Help\\n- Plant native flowers\\n- Limit pesticide use\\n- Provide water and nesting sites\\n- Support local beekeepers\\n\\nVIII. Conclusion\\n- Protecting bees protects our food and environment\"], \"last\": true}",
+   "seen": {
+    "12": "area Document content"
+   }
+  }
+ ],
+ "dog-site|no make it blue": [
+  {
+   "reply": "{\"want\": \"title blue in dogs.html, save, show it\", \"app\": \"Visual Studio Code\", \"steps\": [\"replace 507 h1 { color: red; } => h1 { color: blue; }\", \"press cmd+s\", \"open dogs.html\"]}",
+   "seen": {
+    "507": "area Editor content, dogs.html (has the keyboard)"
+   }
+  }
+ ],
+ "wrong-note|change it to eleven": [
+  {
+   "reply": "{\"want\": \"change meeting time 10am to 11am\", \"app\": \"Notes\", \"steps\": [\"replace 6 Monday 10am => Monday 11am\"]}",
+   "seen": {
+    "6": "area Note Body (has the keyboard)"
+   }
+  }
+ ],
+ "player|play slow rain": [
+  {
+   "reply": "{\"want\": \"play Slow Rain by double-clicking it\", \"app\": \"Spotify\", \"steps\": [\"double-at 550 207 Slow Rain\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "two-things|make a note saying dinner at seven and remind me to water the plants": [
+  {
+   "reply": "{\"want\": \"a new note in Notes, cmd+n\", \"app\": \"Notes\", \"steps\": [\"press cmd+n\", \"type Dinner at seven\"], \"left\": [\"remind me to water the plants\"]}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"a new reminder, File > New Reminder\", \"app\": \"Reminders\", \"steps\": [\"press cmd+n\", \"type Water the plants\", \"press return\"]}",
+   "seen": {}
+  }
+ ],
+ "loudness|turn the spotify volume all the way up": [
+  {
+   "reply": "{\"want\": \"volume to maximum, drag the Volume slider\", \"app\": \"Spotify\", \"steps\": [\"drag 862 658 978 658\"], \"last\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"volume to maximum, drag slider to end\", \"app\": \"Spotify\", \"steps\": [\"drag 976 658 998 658\"], \"last\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"volume already at maximum\", \"app\": \"Spotify\", \"steps\": [\"say The Spotify volume is all the way up, at 100.\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "dentist|remind me to call the dentist tomorrow": [
+  {
+   "reply": "{\"want\": \"new reminder to call the dentist, File > New Reminder\", \"app\": \"Reminders\", \"steps\": [\"press cmd+n\", \"type Call the dentist\"], \"again\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"set due date to tomorrow in field 9\", \"app\": \"Reminders\", \"steps\": [\"set 9 27/12/2026\", \"press return\"], \"again\": true}",
+   "seen": {
+    "9": "field Due date"
+   }
+  },
+  {
+   "reply": "{\"want\": \"report the dentist reminder set for tomorrow\", \"app\": \"Reminders\", \"steps\": [\"say Reminder to call the dentist is set for tomorrow, 27/12/2026.\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "player|like this one": [
+  {
+   "reply": "{\"want\": \"Like the current song, Slow Rain\", \"app\": \"Spotify\", \"steps\": [\"at 370 607 Like\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "player|turn on shuffle": [
+  {
+   "reply": "{\"want\": \"shuffle on, the Shuffle button\", \"app\": \"Spotify\", \"steps\": [\"at 370 658 Shuffle\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "bees|call it all about bees": [
+  {
+   "reply": "{\"want\": \"rename the doc to All About Bees, field 9\", \"app\": \"Google Chrome\", \"steps\": [\"set 9 All About Bees\", \"press return\"]}",
+   "seen": {
+    "9": "field Rename = Untitled document"
+   }
+  }
+ ],
+ "two-things|mark that reminder as done": [
+  {
+   "reply": "{\"want\": \"complete Water the plants, checkbox 10\", \"app\": \"Reminders\", \"steps\": [\"click 10\"]}",
+   "seen": {
+    "10": "checkbox Water the plants"
+   }
+  }
+ ],
+ "player|skip it": [
+  {
+   "reply": "{\"want\": \"skip to the next song, Next button\", \"app\": \"Spotify\", \"steps\": [\"at 640 658 Next\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "taxes|bin the report": [
+  {
+   "reply": "{\"want\": \"find the report by searching Finder\", \"app\": \"Finder\", \"steps\": [\"press cmd+f\", \"type report\"], \"again\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"find the report with the search field\", \"app\": \"Finder\", \"steps\": [\"set 9 report\"], \"again\": true}",
+   "seen": {
+    "9": "field Search"
+   }
+  },
+  {
+   "reply": "{\"want\": \"report.txt to Trash, row 12 then cmd+delete\", \"app\": \"Finder\", \"steps\": [\"click 12\", \"press cmd+delete\"]}",
+   "seen": {
+    "12": "row report.txt"
+   }
+  }
+ ],
+ "votes|open noes": [
+  {
+   "reply": "{\"want\": \"open the Notes app\", \"app\": \"Notes\", \"steps\": [], \"again\": true}",
+   "seen": {}
+  }
+ ],
+ "two-things|text mum what the note says": [
+  {
+   "reply": "{\"want\": \"read the note in Notes first\", \"app\": \"Notes\", \"steps\": [], \"again\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"text Mum the note's words, Messages\", \"app\": \"Messages\", \"steps\": [\"open sms:&body=Dinner%20at%20seven\", \"set 'To:' Mum\", \"press return\", \"press return\"], \"risky\": true}",
+   "seen": {}
+  }
+ ],
+ "dentist|go back to the dentist one and make it friday instead": [
+  {
+   "reply": "{\"want\": \"open Reminders to move dentist reminder to Friday\", \"app\": \"Reminders\", \"steps\": [], \"again\": true, \"left\": [\"change the 'Call the dentist' reminder date to Friday 01/01/2027\"]}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"dentist reminder due Friday, in date field 11\", \"app\": \"Reminders\", \"steps\": [\"set 11 01/01/2027\", \"press return\"]}",
+   "seen": {
+    "11": "field Due date = 27/12/2026 (has the keyboard)"
+   }
+  }
+ ],
+ "votes|write a mew note about boats": [
+  {
+   "reply": "{\"want\": \"new note with writing about boats\", \"app\": \"Notes\", \"steps\": [\"press cmd+n\", \"type Boats\\nBoats have carried people across water for thousands of years. The earliest were probably simple rafts and dugout canoes, used for fishing, trading and reaching new shores.\\n\\nSails changed everything. With the wind doing the work, sailors could cross open seas, linking distant lands and cultures. Later, steam and diesel engines made travel faster and far less dependent on the weather.\\n\\nToday boats come in every size, from kayaks and rowing boats to ferries, fishing trawlers and giant container ships that carry much of the world's trade.\\n\\nThey are also a source of pleasure. A quiet morning on a lake or a breezy afternoon under sail offers a calm that is hard to find on land.\"]}",
+   "seen": {}
+  }
+ ],
+ "loudness|no just halfway": [
+  {
+   "reply": "{\"want\": \"Spotify volume to halfway, drag the slider\", \"app\": \"Spotify\", \"steps\": [\"drag 975 658 895 658 Volume\"], \"last\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"volume at halfway, already 50\", \"app\": \"Spotify\", \"steps\": [\"say The Spotify volume is now halfway, at 50.\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "meet|text sam can we meet today": [
+  {
+   "reply": "{\"want\": \"text Sam Lee, open chat row 2\", \"app\": \"Messages\", \"steps\": [\"click 2\", \"type Can we meet today?\", \"press return\"], \"risky\": true}",
+   "seen": {
+    "2": "row Sam Lee: Sam Lee: see you later"
+   }
+  }
+ ],
+ "two-pages|open cats dot html": [
+  {
+   "reply": "{\"want\": \"open cats.html, row 1\", \"app\": \"Visual Studio Code\", \"steps\": [\"double 1\"]}",
+   "seen": {
+    "1": "row cats.html"
+   }
+  }
+ ],
+ "meet|sorry i meant tomorrow": [
+  {
+   "reply": "{\"want\": \"send correction: meant tomorrow, not today\", \"app\": \"Messages\", \"steps\": [\"click 9\", \"type Sorry, I meant can we meet tomorrow?\", \"press return\"], \"risky\": true}",
+   "seen": {
+    "9": "field Message (has the keyboard)"
+   }
+  }
+ ],
+ "bees|now email that to samira": [
+  {
+   "reply": "{\"want\": \"email the bee outline to Samira and send\", \"app\": \"Mail\", \"steps\": [\"open mailto:?subject=All%20About%20Bees&body=All%20About%20Bees%0A%0ABees%3A%20An%20Outline%0A%0AI.%20Introduction%0A-%20Why%20bees%20matter%3A%20pollination%2C%20food%20supply%2C%20ecosystems%0A-%20About%2020%2C000%20species%20worldwide%0A%0AII.%20Types%20of%20Bees%0A-%20Honey%20bees%0A-%20Bumblebees%0A-%20Solitary%20bees%2C%20such%20as%20mason%20and%20leafcutter%20bees%0A%0AIII.%20Anatomy%0A-%20Head%2C%20thorax%2C%20abdomen%0A-%20Compound%20eyes%2C%20antennae%2C%20two%20pairs%20of%20wings%0A-%20Pollen%20baskets%20and%20stinger%0A%0AIV.%20Life%20in%20the%20Colony%0A-%20Queen%3A%20lays%20eggs%0A-%20Workers%3A%20forage%2C%20nurse%2C%20build%20and%20defend%0A-%20Drones%3A%20mate%20with%20queens%0A-%20Life%20cycle%3A%20egg%2C%20larva%2C%20pupa%2C%20adult%0A%0AV.%20Communication%0A-%20Waggle%20dance%0A-%20Pheromones%0A%0AVI.%20Threats%0A-%20Habitat%20loss%0A-%20Pesticides%0A-%20Parasites%20and%20disease%2C%20including%20Varroa%20mites%0A-%20Climate%20change%0A%0AVII.%20How%20to%20Help%0A-%20Plant%20native%20flowers%0A-%20Limit%20pesticide%20use%0A-%20Provide%20water%20and%20nesting%20sites%0A-%20Support%20local%20beekeepers%0A%0AVIII.%20Conclusion%0A-%20Protecting%20bees%20protects%20our%20food%20and%20environment\", \"set 'To:' Samira\", \"press shift+cmd+d\"], \"risky\": true}",
+   "seen": {}
+  }
+ ],
+ "two-pages|change the heading to hello cats": [
+  {
+   "reply": "{\"want\": \"heading reads Hello Cats, then save\", \"app\": \"Visual Studio Code\", \"steps\": [\"replace 5 <h1>Cats</h1> => <h1>Hello Cats</h1>\", \"press cmd+s\"]}",
+   "seen": {
+    "5": "area Editor content, cats.html (has the keyboard)"
+   }
+  }
+ ],
+ "meet|and ask samira the same": [
+  {
+   "reply": "{\"want\": \"open Samira's chat, row 6, to ask her\", \"app\": \"Messages\", \"steps\": [\"click 6\", \"type Can we meet tomorrow?\", \"press return\"], \"risky\": true}",
+   "seen": {
+    "6": "row Samira Patel: Samira Patel: thanks!"
+   }
+  }
+ ],
+ "votes|i said votes not boats": [
+  {
+   "reply": "{\"want\": \"replace the boats note text with one about votes\", \"app\": \"Notes\", \"steps\": [\"click 7\", \"press cmd+a\", \"type Votes\\nVoting is how people share in the decisions that shape their lives. In ancient Athens, citizens gathered to raise their hands or drop pebbles and pottery shards into jars to make their choices known.\\n\\nOver the centuries, the right to vote slowly widened. Many people who were once shut out, including women and those without property, had to campaign long and hard to be heard.\\n\\nToday most elections use a secret ballot, so people can choose freely without fear or pressure. Votes may be cast at polling stations, by post or, in some places, online.\\n\\nA single vote may seem small, but together they decide who leads and which path a community takes.\"]}",
+   "seen": {
+    "7": "area Note Body (has the keyboard)"
+   }
+  }
+ ],
+ "bees|open a new tab": [
+  {
+   "reply": "{\"want\": \"a new browser tab with cmd+t\", \"app\": \"Google Chrome\", \"steps\": [\"press cmd+t\"]}",
+   "seen": {}
+  }
+ ],
+ "fruit|write a list of three fruits": [
+  {
+   "reply": "{\"want\": \"new document with three fruits\", \"app\": \"TextEdit\", \"steps\": [\"click 'New Document'\", \"type Apple\\nBanana\\nOrange\"]}",
+   "seen": {}
+  }
+ ],
+ "pancake-recipe|open the pancake recipe from my documents": [
+  {
+   "reply": "{\"want\": \"open pancakes.txt, double-click row 6\", \"app\": \"Finder\", \"steps\": [\"double 6\"]}",
+   "seen": {
+    "6": "row pancakes.txt"
+   }
+  }
+ ],
+ "choir-times|in my choir note move the thursday rehearsal to eight": [
+  {
+   "reply": "{\"want\": \"Thursday rehearsal at 8pm, edit note text\", \"app\": \"Notes\", \"steps\": [\"replace 506 Thursday rehearsal 7pm => Thursday rehearsal 8pm\"]}",
+   "seen": {
+    "506": "area Note Body"
+   }
+  }
+ ],
+ "two-pages|do the same for the other one but with dogs": [
+  {
+   "reply": "{\"want\": \"open dogs.html to change its heading\", \"app\": \"Visual Studio Code\", \"steps\": [\"click 3\"], \"again\": true}",
+   "seen": {
+    "3": "row dogs.html"
+   }
+  },
+  {
+   "reply": "{\"want\": \"change dogs.html heading to Hello Dogs\", \"app\": \"Visual Studio Code\", \"steps\": [\"click 7\", \"press cmd+a\", \"type <html><head><title>Dogs</title><style>h1 { color: green; }</style></head>\\n<body>\\n<h1>Hello Dogs</h1>\\n<p>Welcome.</p>\\n</body></html>\", \"press cmd+s\"]}",
+   "seen": {
+    "7": "area Editor content, dogs.html (has the keyboard)"
+   }
+  }
+ ],
+ "balcony-garden|remind me to repot the basil on saturday": [
+  {
+   "reply": "{\"want\": \"new reminder to repot basil, then set date\", \"app\": \"Reminders\", \"steps\": [\"press cmd+n\", \"type Repot the basil\"], \"again\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"due date Saturday (today), field 11\", \"app\": \"Reminders\", \"steps\": [\"set 11 2027-01-02\"]}",
+   "seen": {
+    "11": "field Due date"
+   }
+  }
+ ],
+ "fruit|save it as list dot txt": [
+  {
+   "reply": "{\"want\": \"save as list.txt via File > Save…\", \"app\": \"TextEdit\", \"steps\": [\"press cmd+s\", \"set 'Save As:' list.txt\", \"click 'Save'\"]}",
+   "seen": {}
+  }
+ ],
+ "pancake-recipe|it needs three eggs, not two": [
+  {
+   "reply": "{\"want\": \"change 2 eggs to 3 eggs\", \"app\": \"TextEdit\", \"steps\": [\"replace 4 2 eggs => 3 eggs\"]}",
+   "seen": {
+    "4": "area text (has the keyboard)"
+   }
+  }
+ ],
+ "votes|now male it to alex": [
+  {
+   "reply": "{\"want\": \"mail the votes note to Alex\", \"app\": \"Mail\", \"steps\": [\"press cmd+n\", \"set 'To:' Alex\", \"set 'Subject:' Votes\", \"click 'Message Body'\", \"type Votes\\n\\nVoting is how people share in the decisions that shape their lives. In ancient Athens, citizens gathered to raise their hands or drop pebbles and pottery shards into jars to make their choices known.\\n\\nOver the centuries, the right to vote slowly widened. Many people who were once shut out, including women and those without property, had to campaign long and hard to be heard.\\n\\nToday most elections use a secret ballot, so people can choose freely without fear or pressure. Votes may be cast at polling stations, by post or, in some places, online.\\n\\nA single vote may seem small, but together they decide who leads and which path a community takes.\", \"press shift+cmd+d\"], \"risky\": true}",
+   "seen": {}
+  }
+ ],
+ "choir-times|and the tuesday one starts at half five": [
+  {
+   "reply": "{\"want\": \"Tuesday rehearsal to 5:30pm in Choir note\", \"app\": \"Notes\", \"steps\": [\"click 6\", \"press cmd+a\", \"type Choir\\nTuesday rehearsal 5:30pm\\nThursday rehearsal 8pm\\nBring the black folder\"]}",
+   "seen": {
+    "6": "area Note Body (has the keyboard)"
+   }
+  }
+ ],
+ "fruit|call it fruit then": [
+  {
+   "reply": "{\"want\": \"cancel replace, save as fruit instead\", \"app\": \"TextEdit\", \"steps\": [\"click 4\", \"set 'Save As:' fruit\", \"click 'Save'\"]}",
+   "seen": {
+    "4": "button Cancel"
+   }
+  }
+ ],
+ "pancake-recipe|make a copy of that file and name it waffles": [
+  {
+   "reply": "{\"want\": \"duplicate pancakes.txt in Finder and rename waffles\", \"app\": \"Finder\", \"steps\": [\"click 508\", \"press cmd+d\", \"press return\", \"type waffles\", \"press return\"]}",
+   "seen": {
+    "508": "row pancakes.txt (has the keyboard)"
+   }
+  }
+ ],
+ "choir-times|add a line that the concert is on sunday": [
+  {
+   "reply": "{\"want\": \"add concert line at end of note\", \"app\": \"Notes\", \"steps\": [\"click 6\", \"press cmd+down\", \"press return\", \"type The concert is on Sunday\"]}",
+   "seen": {
+    "6": "area Note Body (has the keyboard)"
+   }
+  }
+ ],
+ "library-museum|when does my library book have to go back": [
+  {
+   "reply": "{\"want\": \"open the library's book due mail, row 506\", \"app\": \"Mail\", \"steps\": [\"click 506\"], \"again\": true}",
+   "seen": {
+    "506": "row Northside Library: Book due"
+   }
+  },
+  {
+   "reply": "{\"want\": \"say the due date shown in the library mail\", \"app\": \"Mail\", \"steps\": [\"say Your book The Glass Orchard is due back on Thursday, December 31.\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "ferry-mail|what time is my ferry": [
+  {
+   "reply": "{\"want\": \"find the ferry booking in Mail\", \"app\": \"Mail\", \"steps\": [], \"again\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"open the Bluewater Ferries email, row 8\", \"app\": \"Mail\", \"steps\": [\"click 8\"], \"again\": true}",
+   "seen": {
+    "8": "row Bluewater Ferries: Your crossing"
+   }
+  },
+  {
+   "reply": "{\"want\": \"tell them the ferry time shown\", \"app\": \"Mail\", \"steps\": [\"say Your ferry leaves at 09:40 from pier 3; arrive 30 minutes early.\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "balcony-garden|same day for the tomatoes": [
+  {
+   "reply": "{\"want\": \"new reminder for tomatoes, then date it 2027-01-02\", \"app\": \"Reminders\", \"steps\": [\"press cmd+n\", \"type Repot the tomatoes\"], \"again\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"set due date field to Saturday, Jan 2\", \"app\": \"Reminders\", \"steps\": [\"set 15 2027-01-02\"], \"last\": true}",
+   "seen": {
+    "15": "field Due date"
+   }
+  }
+ ],
+ "mum-errand|what did mum ask me to pick up": [
+  {
+   "reply": "{\"want\": \"tell them what Mum asked for\", \"app\": \"Messages\", \"steps\": [\"say Mum asked you to pick up bread and lemons on your way.\"]}",
+   "seen": {}
+  }
+ ],
+ "choir-times|draft an email to priya with the whole thing in it": [
+  {
+   "reply": "{\"want\": \"draft email to Priya with the choir note\", \"app\": \"Mail\", \"steps\": [\"open mailto:?subject=Choir&body=Choir%0ATuesday%20rehearsal%205%3A30pm%0AThursday%20rehearsal%208pm%0ABring%20the%20black%20folder%0AThe%20concert%20is%20on%20Sunday\", \"set 'To:' Priya Shah\"]}",
+   "seen": {}
+  }
+ ],
+ "mum-errand|put both of those on my groceries list": [
+  {
+   "reply": "{\"want\": \"add bread and lemons to Groceries list\", \"app\": \"Reminders\", \"steps\": [\"click 506\", \"press cmd+n\", \"type Bread\", \"press return\", \"type Lemons\", \"press return\"]}",
+   "seen": {
+    "506": "row Groceries"
+   }
+  }
+ ],
+ "library-museum|set a reminder for that day to return it": [
+  {
+   "reply": "{\"want\": \"a reminder on Dec 31, File > New Reminder\", \"app\": \"Reminders\", \"steps\": [\"click 507\", \"type Return The Glass Orchard to the library\"], \"again\": true}",
+   "seen": {
+    "507": "button New Reminder"
+   }
+  },
+  {
+   "reply": "{\"want\": \"set Due date to Thursday December 31\", \"app\": \"Reminders\", \"steps\": [\"set 12 2026-12-31\"]}",
+   "seen": {
+    "12": "field Due date"
+   }
+  }
+ ],
+ "rain-check|text alex that i cannot make it tonight": [
+  {
+   "reply": "{\"want\": \"new text to Alex in Messages\", \"app\": \"Messages\", \"steps\": [\"open sms:&body=I can't make it tonight\", \"set 'To:' Alex\", \"press return\", \"press return\"], \"risky\": true}",
+   "seen": {}
+  }
+ ],
+ "balcony-garden|tick off buy compost": [
+  {
+   "reply": "{\"want\": \"complete Buy compost by ticking checkbox 9\", \"app\": \"Reminders\", \"steps\": [\"click 9\"]}",
+   "seen": {
+    "9": "checkbox Buy compost"
+   }
+  }
+ ],
+ "rain-check|hang on, say tomorrow instead of tonight": [
+  {
+   "reply": "{\"want\": \"change tonight to tomorrow in the draft\", \"app\": \"Messages\", \"steps\": [\"replace 8 tonight => tomorrow\"]}",
+   "seen": {
+    "8": "field Message = I can't make it tonight (has the keyboard)"
+   }
+  }
+ ],
+ "balcony-garden|what have i still got to do": [
+  {
+   "reply": "{\"want\": \"tell them the unticked reminders on screen\", \"app\": \"Reminders\", \"steps\": [\"say Still to do: Repot the basil and Repot the tomatoes.\"]}",
+   "seen": {}
+  }
+ ],
+ "two-pages|give them both a black background": [
+  {
+   "reply": "{\"want\": \"black background on dogs.html, then cats.html\", \"app\": \"Visual Studio Code\", \"steps\": [\"click 7\", \"press cmd+a\", \"type <html><head><title>Dogs</title><style>body { background-color: black; color: white; } h1 { color: green; }</style></head>\\n<body>\\n<h1>Hello Dogs</h1>\\n<p>Welcome.</p>\\n</body></html>\", \"press cmd+s\", \"click 5\"], \"again\": true, \"left\": [\"give cats.html a black background and save it\"]}",
+   "seen": {
+    "7": "area Editor content, dogs.html (has the keyboard)",
+    "5": "tab cats.html"
+   }
+  },
+  {
+   "reply": "{\"want\": \"black background in cats.html, then save\", \"app\": \"Visual Studio Code\", \"steps\": [\"click 8\", \"press cmd+a\", \"type <html><head><title>Cats</title><style>body { background-color: black; color: white; } h1 { color: green; }</style></head>\\n<body>\\n<h1>Hello Cats</h1>\\n<p>Welcome.</p>\\n</body></html>\", \"press cmd+s\"]}",
+   "seen": {
+    "8": "area Editor content, cats.html"
+   }
+  }
+ ],
+ "ferry-mail|forward that email to alex": [
+  {
+   "reply": "{\"want\": \"forward the ferry email, Message > Forward\", \"app\": \"Mail\", \"steps\": [\"press shift+cmd+f\", \"set 'To:' Alex\", \"press shift+cmd+d\"], \"risky\": true}",
+   "seen": {}
+  }
+ ],
+ "rain-check|okay now send it": [
+  {
+   "reply": "{\"want\": \"send the message to Alex Kim, press return\", \"app\": \"Messages\", \"steps\": [\"press return\"], \"risky\": true}",
+   "seen": {}
+  }
+ ],
+ "library-museum|send samira a reply saying sunday suits me": [
+  {
+   "reply": "{\"want\": \"reply to Samira in Messages, click row 509\", \"app\": \"Messages\", \"steps\": [\"click 509\", \"type Sunday suits me\", \"press return\"], \"risky\": true}",
+   "seen": {
+    "509": "row Samira Patel: Samira Patel: thanks!"
+   }
+  }
+ ],
+ "mum-errand|tell her i have got them": [
+  {
+   "reply": "{\"want\": \"text Mum that I've got them\", \"app\": \"Messages\", \"steps\": [\"open sms:&body=I%20have%20got%20them\", \"set 'To:' Mum\", \"press return\", \"press return\"], \"risky\": true}",
+   "seen": {}
+  }
+ ],
+ "library-museum|get rid of the library email": [
+  {
+   "reply": "{\"want\": \"delete the library email, button Delete\", \"app\": \"Mail\", \"steps\": [\"click 507\", \"click 506\"], \"risky\": true}",
+   "seen": {
+    "507": "row Northside Library: Book due (on) (has the keyboard)",
+    "506": "button Delete"
+   }
+  }
+ ],
+ "lisbon-folder|make a folder in documents called lisbon": [
+  {
+   "reply": "{\"want\": \"new folder Lisbon in Documents\", \"app\": \"Finder\", \"steps\": [\"click 503\", \"press shift+cmd+n\", \"type Lisbon\", \"press return\"]}",
+   "seen": {
+    "503": "row Documents (on)"
+   }
+  }
+ ],
+ "ferry-mail|send it": [
+  {
+   "reply": "{\"want\": \"send the forward to Alex, Send button\", \"app\": \"Mail\", \"steps\": [\"click 6\"], \"risky\": true}",
+   "seen": {
+    "6": "button Send"
+   }
+  }
+ ],
+ "mum-errand|text samira thanks for the lift": [
+  {
+   "reply": "{\"want\": \"open Samira's chat and send the thanks\", \"app\": \"Messages\", \"steps\": [\"click 5\", \"type Thanks for the lift\", \"press return\"], \"risky\": true}",
+   "seen": {
+    "5": "row Samira Patel: Samira Patel: home safe?"
+   }
+  }
+ ],
+ "rain-check|send sam the same message": [
+  {
+   "reply": "{\"want\": \"send Sam the same text, click Sam Lee or Samira?\", \"app\": \"Messages\", \"steps\": [\"ask Do you mean Sam Lee or Samira Patel?\"]}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"text Sam the same message, via new sms\", \"app\": \"Messages\", \"steps\": [\"open sms:&body=I%20can%27t%20make%20it%20tomorrow\", \"set 'To:' Sam Lee\", \"press return\", \"press return\"], \"risky\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"already sent to Sam Lee\", \"app\": \"Messages\", \"steps\": [\"say Sent “I can't make it tomorrow” to Sam Lee.\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "tidy-up|throw away the old scores file in documents": [
+  {
+   "reply": "{\"want\": \"old scores.txt to trash, File > Move to Trash\", \"app\": \"Finder\", \"steps\": [\"click 7\", \"press cmd+delete\"], \"risky\": true}",
+   "seen": {
+    "7": "row old scores.txt"
+   }
+  }
+ ],
+ "lisbon-folder|move the ticket from downloads into it": [
+  {
+   "reply": "{\"want\": \"open Downloads to find the ticket\", \"app\": \"Finder\", \"steps\": [\"click 5\"], \"again\": true}",
+   "seen": {
+    "5": "row Downloads"
+   }
+  },
+  {
+   "reply": "{\"want\": \"copy ticket.txt, then Move Item Here in Lisbon\", \"app\": \"Finder\", \"steps\": [\"click 11\", \"press cmd+c\", \"press shift+cmd+o\", \"double 'Lisbon'\", \"press option+cmd+v\"]}",
+   "seen": {
+    "11": "row ticket.txt"
+   }
+  }
+ ],
+ "ferry-mail|add a reminder to book yoga and then delete the gym email": [
+  {
+   "reply": "{\"want\": \"new reminder to book yoga, File > New Reminder\", \"app\": \"Reminders\", \"steps\": [\"press cmd+n\", \"type Book yoga\"], \"left\": [\"delete the Harbour Gym email in Mail\"]}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"open Mail to find the gym email\", \"app\": \"Mail\", \"steps\": [], \"again\": true, \"left\": [\"delete the Harbour Gym email\"]}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"delete the Harbour Gym email, then Delete\", \"app\": \"Mail\", \"steps\": [\"click 9\", \"click 7\"], \"last\": true}",
+   "seen": {
+    "9": "row Harbour Gym: New timetable",
+    "7": "button Delete"
+   }
+  }
+ ],
+ "quiz-code|set the main timer, not the bonus one, to 45": [
+  {
+   "reply": "{\"want\": \"main timer 45, edit line and save\", \"app\": \"Visual Studio Code\", \"steps\": [\"replace 3 \\ntimer = 30 => \\ntimer = 45\", \"press cmd+s\"]}",
+   "seen": {
+    "3": "area Editor content, quiz.py"
+   }
+  }
+ ],
+ "tidy-up|duplicate my cover letter": [
+  {
+   "reply": "{\"want\": \"duplicate cover letter.txt, File > Duplicate\", \"app\": \"Finder\", \"steps\": [\"click 7\", \"press cmd+d\"]}",
+   "seen": {
+    "7": "row cover letter.txt"
+   }
+  }
+ ],
+ "quiz-code|and make it eight questions": [
+  {
+   "reply": "{\"want\": \"set questions to 8 in quiz.py\", \"app\": \"Visual Studio Code\", \"steps\": [\"replace 3 questions = 5 => questions = 8\", \"press cmd+s\"]}",
+   "seen": {
+    "3": "area Editor content, quiz.py (has the keyboard)"
+   }
+  }
+ ],
+ "tidy-up|empty the trash": [
+  {
+   "reply": "{\"want\": \"empty Trash, Finder > Empty Trash\", \"app\": \"Finder\", \"steps\": [\"press shift+cmd+delete\", \"click 'Empty Trash'\"], \"risky\": true}",
+   "seen": {}
+  }
+ ],
+ "quiz-code|it should print go rather than ready": [
+  {
+   "reply": "{\"want\": \"print 'Go' instead of 'Ready', then save\", \"app\": \"Visual Studio Code\", \"steps\": [\"replace 3 print('Ready') => print('Go')\", \"press cmd+s\"]}",
+   "seen": {
+    "3": "area Editor content, quiz.py (has the keyboard)"
+   }
+  }
+ ],
+ "tidy-up|no go on, really empty it": [
+  {
+   "reply": "{\"want\": \"confirm permanent erase with Empty Trash button\", \"app\": \"Finder\", \"steps\": [\"click 6\"], \"risky\": true}",
+   "seen": {
+    "6": "button Empty Trash"
+   }
+  }
+ ],
+ "tab-shuffle|switch to my shopping tab": [
+  {
+   "reply": "{\"want\": \"switch to the Amazon shopping tab, tab 2\", \"app\": \"Google Chrome\", \"steps\": [\"click 2\"]}",
+   "seen": {
+    "2": "tab Amazon.com : yoga mat"
+   }
+  }
+ ],
+ "quiz-code|save": [
+  {
+   "reply": "{\"want\": \"save quiz.py with File > Save\", \"app\": \"Visual Studio Code\", \"steps\": [\"press cmd+s\"]}",
+   "seen": {}
+  }
+ ],
+ "egg-search|open the wikipedia result": [
+  {
+   "reply": "{\"want\": \"open the Wikipedia result, link 9\", \"app\": \"Google Chrome\", \"steps\": [\"click 9\"]}",
+   "seen": {
+    "9": "link how long to boil an egg - Wikipedia"
+   }
+  }
+ ],
+ "lisbon-folder|the map as well": [
+  {
+   "reply": "{\"want\": \"find the map in Downloads, Go > Downloads\", \"app\": \"Finder\", \"steps\": [\"menu Go > Downloads\"], \"again\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"move map.txt into Lisbon with Move Item Here\", \"app\": \"Finder\", \"steps\": [\"click 13\", \"press cmd+c\", \"press shift+cmd+o\", \"double 'Lisbon'\", \"press option+cmd+v\"]}",
+   "seen": {
+    "13": "row map.txt"
+   }
+  }
+ ],
+ "camping-order|put the first thing on my camping list in my amazon basket": [
+  {
+   "reply": "{\"want\": \"search Amazon for water bottle to add it\", \"app\": \"Google Chrome\", \"steps\": [\"open https://www.amazon.com/s?k=water+bottle\"], \"again\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"add the water bottle, Add to Cart button\", \"app\": \"Google Chrome\", \"steps\": [\"click 13\"]}",
+   "seen": {
+    "13": "button Add to Cart"
+   }
+  }
+ ],
+ "tab-shuffle|close it": [
+  {
+   "reply": "{\"want\": \"close the shopping tab, File > Close Tab\", \"app\": \"Google Chrome\", \"steps\": [\"press cmd+w\"]}",
+   "seen": {}
+  }
+ ],
+ "mat-second-thoughts|buy me a yoga mat on amazon": [
+  {
+   "reply": "{\"want\": \"search Amazon for yoga mats to pick one\", \"app\": \"Google Chrome\", \"steps\": [\"open https://www.amazon.com/s?k=yoga+mat\"], \"again\": true, \"risky\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"add the yoga mat to cart, button 13\", \"app\": \"Google Chrome\", \"steps\": [\"click 13\"], \"again\": true, \"left\": [\"go to cart and place the order\"]}",
+   "seen": {
+    "13": "button Add to Cart"
+   }
+  }
+ ],
+ "egg-search|in another tab look up tide times for whitby": [
+  {
+   "reply": "{\"want\": \"search Whitby tide times in a new tab\", \"app\": \"Google Chrome\", \"steps\": [\"open https://www.google.com/search?q=tide+times+whitby\"]}",
+   "seen": {}
+  }
+ ],
+ "tab-shuffle|oh wait, bring that back": [
+  {
+   "reply": "{\"want\": \"reopen the closed tab, File > Reopen Closed Tab\", \"app\": \"Google Chrome\", \"steps\": [\"press shift+cmd+t\"]}",
+   "seen": {}
+  }
+ ],
+ "bike-page|write a web page for a bike repair shop and save it as bikes dot html": [
+  {
+   "reply": "{\"want\": \"new file, write page, save as bikes.html\", \"app\": \"Visual Studio Code\", \"steps\": [\"press cmd+n\", \"type <!DOCTYPE html>\\n<html lang=\\\"en\\\">\\n<head>\\n  <meta charset=\\\"utf-8\\\">\\n  <meta name=\\\"viewport\\\" content=\\\"width=device-width, initial-scale=1\\\">\\n  <title>Bike Repair Shop</title>\\n  <style>\\n    body { margin: 0; font-family: system-ui, sans-serif; color: #222; line-height: 1.6; }\\n    header { background: #1f4e5f; color: #fff; text-align: center; padding: 3rem 1rem; }\\n    main { max-width: 700px; margin: 0 auto; padding: 1rem; }\\n    h2 { color: #1f4e5f; }\\n    li { margin-bottom: 0.5rem; }\\n    footer { text-align: center; padding: 1rem; background: #eee; }\\n  </style>\\n</head>\\n<body>\\n  <header>\\n    <h1>Bike Repair Shop</h1>\\n    <p>Friendly, reliable repairs to keep you riding.</p>\\n  </header>\\n  <main>\\n    <h2>Our Services</h2>\\n    <ul>\\n      <li>Tune-ups and safety checks</li>\\n      <li>Flat tyre repair and replacement</li>\\n      <li>Brake and gear adjustment</li>\\n      <li>Wheel truing</li>\\n      <li>Chain and drivetrain replacement</li>\\n    </ul>\\n    <h2>Why Choose Us</h2>\\n    <p>We explain what your bike needs before we start work, and we treat every bike with care.</p>\\n    <h2>Visit Us</h2>\\n    <p>Drop by the shop with your bike and we will take a look.</p>\\n  </main>\\n  <footer>Bike Repair Shop</footer>\\n</body>\\n</html>\\n\", \"press cmd+s\", \"type bikes.html\", \"press return\"]}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"save the page as bikes.html in the save box\", \"app\": \"Visual Studio Code\", \"steps\": [\"set 2 bikes.html\", \"click 5\"], \"last\": true}",
+   "seen": {
+    "2": "field Save As: = Untitled-1 (has the keyboard)",
+    "5": "button Save"
+   }
+  }
+ ],
+ "book-club-doc|we meet on wednesday now, fix that in the doc": [
+  {
+   "reply": "{\"want\": \"change Monday to Wednesday in document content\", \"app\": \"Google Chrome\", \"steps\": [\"replace 10 We meet on Monday => We meet on Wednesday\"]}",
+   "seen": {
+    "10": "area Document content"
+   }
+  }
+ ],
+ "sale-rota|make a google doc titled bake sale rota": [
+  {
+   "reply": "{\"want\": \"new Google Doc, titled bake sale rota\", \"app\": \"Google Chrome\", \"steps\": [\"open https://docs.google.com/document/create\"], \"again\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"title the new doc, via the Rename field\", \"app\": \"Google Chrome\", \"steps\": [\"set 9 Bake sale rota\", \"press return\"]}",
+   "seen": {
+    "9": "field Rename = Untitled document"
+   }
+  }
+ ],
+ "camping-order|and the other thing on it too": [
+  {
+   "reply": "{\"want\": \"read the camping list for its second item\", \"app\": \"Notes\", \"steps\": [], \"again\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"add usb charger to Amazon basket\", \"app\": \"Google Chrome\", \"steps\": [\"open https://www.amazon.com/s?k=usb+charger\"], \"again\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"add usb charger to cart, Add to Cart 20\", \"app\": \"Google Chrome\", \"steps\": [\"click 20\"]}",
+   "seen": {
+    "20": "button Add to Cart (next to USB-C Charger)"
+   }
+  }
+ ],
+ "book-club-doc|and priya is bringing the snacks, not alex": [
+  {
+   "reply": "{\"want\": \"Priya brings snacks, edit in document 10\", \"app\": \"Google Chrome\", \"steps\": [\"replace 10 Alex brings snacks => Priya brings snacks\"]}",
+   "seen": {
+    "10": "area Document content (has the keyboard)"
+   }
+  }
+ ],
+ "bike-page|add a line saying we are open at weekends": [
+  {
+   "reply": "{\"want\": \"add weekend opening line under Visit Us\", \"app\": \"Visual Studio Code\", \"steps\": [\"replace\", \"press cmd+s\"]}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"add weekend opening line to bikes.html\", \"app\": \"Visual Studio Code\", \"steps\": [\"click 5\", \"press cmd+a\", \"type <!DOCTYPE html>\\n<html lang=\\\"en\\\">\\n<head>\\n  <meta charset=\\\"utf-8\\\">\\n  <meta name=\\\"viewport\\\" content=\\\"width=device-width, initial-scale=1\\\">\\n  <title>Bike Repair Shop</title>\\n  <style>\\n    body { margin: 0; font-family: system-ui, sans-serif; color: #222; line-height: 1.6; }\\n    header { background: #1f4e5f; color: #fff; text-align: center; padding: 3rem 1rem; }\\n    main { max-width: 700px; margin: 0 auto; padding: 1rem; }\\n    h2 { color: #1f4e5f; }\\n    li { margin-bottom: 0.5rem; }\\n    footer { text-align: center; padding: 1rem; background: #eee; }\\n  </style>\\n</head>\\n<body>\\n  <header>\\n    <h1>Bike Repair Shop</h1>\\n    <p>Friendly, reliable repairs to keep you riding.</p>\\n  </header>\\n  <main>\\n    <h2>Our Services</h2>\\n    <ul>\\n      <li>Tune-ups and safety checks</li>\\n      <li>Flat tyre repair and replacement</li>\\n      <li>Brake and gear adjustment</li>\\n      <li>Wheel truing</li>\\n      <li>Chain and drivetrain replacement</li>\\n    </ul>\\n    <h2>Why Choose Us</h2>\\n    <p>We explain what your bike needs before we start work, and we treat every bike with care.</p>\\n    <h2>Visit Us</h2>\\n    <p>Drop by the shop with your bike and we will take a look.</p>\\n    <p>We are open at weekends.</p>\\n  </main>\\n  <footer>Bike Repair Shop</footer>\\n</body>\\n</html>\\n\", \"press cmd+s\"]}",
+   "seen": {
+    "5": "area Editor content, bikes.html"
+   }
+  }
+ ],
+ "book-club-doc|make all of it bold": [
+  {
+   "reply": "{\"want\": \"all document text bold, select all then Bold\", \"app\": \"Google Chrome\", \"steps\": [\"click 10\", \"press cmd+a\", \"click 9\"]}",
+   "seen": {
+    "10": "area Document content (has the keyboard)",
+    "9": "button Bold"
+   }
+  }
+ ],
+ "sale-rota|put in it that mum does saturday and sam does sunday": [
+  {
+   "reply": "{\"want\": \"add the rota text to the document body\", \"app\": \"Google Chrome\", \"steps\": [\"click 12\", \"press cmd+down\", \"type Mum does Saturday and Sam does Sunday.\"]}",
+   "seen": {
+    "12": "area Document content"
+   }
+  }
+ ],
+ "mat-second-thoughts|just leave it in the cart instead": [
+  {
+   "reply": "{\"want\": \"leave the mat in cart, buy nothing\", \"app\": \"Google Chrome\", \"steps\": [\"say The cart shows 1 item, so I'm leaving it there. I won't check out.\"]}",
+   "seen": {}
+  }
+ ],
+ "book-club-doc|rename the doc autumn book club": [
+  {
+   "reply": "{\"want\": \"rename the doc, field 7\", \"app\": \"Google Chrome\", \"steps\": [\"set 7 Autumn Book Club\", \"press return\"]}",
+   "seen": {
+    "7": "field Rename = Book club"
+   }
+  }
+ ],
+ "lisbon-folder|call that folder porto instead": [
+  {
+   "reply": "{\"want\": \"rename the Lisbon folder to Porto\", \"app\": \"Finder\", \"steps\": [\"press shift+cmd+o\", \"click 'Lisbon'\", \"press return\", \"type Porto\", \"press return\"]}",
+   "seen": {}
+  }
+ ],
+ "sale-rota|text sam which day he is on": [
+  {
+   "reply": "{\"want\": \"text Sam that his day is Sunday\", \"app\": \"Messages\", \"steps\": [\"click 505\", \"type You're on Sunday.\", \"press return\"], \"risky\": true}",
+   "seen": {
+    "505": "row Sam Lee: Sam Lee: see you later"
+   }
+  }
+ ],
+ "mat-second-thoughts|what is in my cart now": [
+  {
+   "reply": "{\"want\": \"open the cart, link Cart (1)\", \"app\": \"Google Chrome\", \"steps\": [\"click 12\"], \"again\": true}",
+   "seen": {
+    "12": "link Cart (1)"
+   }
+  },
+  {
+   "reply": "{\"want\": \"say the cart contents\", \"app\": \"Google Chrome\", \"steps\": [\"say Your Amazon cart has 1 item: a Yoga Mat.\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "camping-order|check out": [
+  {
+   "reply": "{\"want\": \"open the Amazon cart to check out\", \"app\": \"Google Chrome\", \"steps\": [\"click 10\"], \"again\": true}",
+   "seen": {
+    "10": "link Cart (2)"
+   }
+  },
+  {
+   "reply": "{\"want\": \"start checkout, Proceed to checkout button\", \"app\": \"Google Chrome\", \"steps\": [\"click 15\"], \"risky\": true, \"again\": true}",
+   "seen": {
+    "15": "button Proceed to checkout"
+   }
+  }
+ ],
+ "office-notice|we close at 3, not 5": [
+  {
+   "reply": "{\"want\": \"change closing time 5 to 3 in text\", \"app\": \"TextEdit\", \"steps\": [\"replace 3 closes at 5 => closes at 3\"]}",
+   "seen": {
+    "3": "area text"
+   }
+  }
+ ],
+ "films-and-ferns|add paper lanterns to my film list": [
+  {
+   "reply": "{\"want\": \"add to Film list note in Notes\", \"app\": \"Notes\", \"steps\": [\"click 507\", \"click 508\", \"press cmd+down\", \"press return\", \"type Paper Lanterns\"]}",
+   "seen": {
+    "507": "row Film list",
+    "508": "area Note Body"
+   }
+  }
+ ],
+ "sale-rota|swap them round in the doc": [
+  {
+   "reply": "{\"want\": \"swap Mum and Sam's days in the doc\", \"app\": \"Google Chrome\", \"steps\": [\"click 'Document content'\", \"press cmd+a\", \"type Sam does Saturday and Mum does Sunday.\"], \"again\": false}",
+   "seen": {}
+  }
+ ],
+ "office-notice|in the door line say side door": [
+  {
+   "reply": "{\"want\": \"back door becomes side door, rewrite text\", \"app\": \"TextEdit\", \"steps\": [\"click 3\", \"press cmd+a\", \"type Dear team,\\nThe office closes at 3 on Friday.\\nPlease lock the side door on Friday.\\nThanks\"]}",
+   "seen": {
+    "3": "area text (has the keyboard)"
+   }
+  }
+ ],
+ "films-and-ferns|in the plant note add mist the cactus on friday": [
+  {
+   "reply": "{\"want\": \"add to Plant care note, open row 6\", \"app\": \"Notes\", \"steps\": [\"click 6\", \"click 8\", \"press cmd+down\", \"press return\", \"type Mist the cactus on Friday\"]}",
+   "seen": {
+    "6": "row Plant care",
+    "8": "area Note Body (has the keyboard)"
+   }
+  }
+ ],
+ "mat-second-thoughts|note down that i should measure the hall first": [
+  {
+   "reply": "{\"want\": \"new note in Notes, File > New Note\", \"app\": \"Notes\", \"steps\": [\"press cmd+n\", \"type Measure the hall first\"]}",
+   "seen": {}
+  }
+ ],
+ "chill-music|switch spotify to the chill playlist": [
+  {
+   "reply": "{\"want\": \"find the chill playlist in Spotify\", \"app\": \"Spotify\", \"steps\": [\"open spotify:search:chill\"], \"again\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"see search results to play chill playlist\", \"app\": \"Spotify\", \"look\": true, \"steps\": []}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"open the Chill playlist in the sidebar\", \"app\": \"Spotify\", \"steps\": [\"at 120 173 Chill\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "office-notice|put the whole notice in italics": [
+  {
+   "reply": "{\"want\": \"whole notice in italics, Format > Italic\", \"app\": \"TextEdit\", \"steps\": [\"press cmd+a\", \"press cmd+i\"]}",
+   "seen": {}
+  }
+ ],
+ "films-and-ferns|delete the film list note": [
+  {
+   "reply": "{\"want\": \"delete Film list: select it, Edit > Delete\", \"app\": \"Notes\", \"steps\": [\"click 7\", \"menu Edit > Delete\"], \"risky\": true}",
+   "seen": {
+    "7": "row Film list"
+   }
+  }
+ ],
+ "camping-order|actually yes, buy them": [
+  {
+   "reply": "{\"want\": \"buy the cart items, Proceed to checkout\", \"app\": \"Google Chrome\", \"steps\": [\"click 15\"], \"again\": true, \"risky\": true}",
+   "seen": {
+    "15": "button Proceed to checkout"
+   }
+  },
+  {
+   "reply": "{\"want\": \"place the Amazon order, button 16\", \"app\": \"Google Chrome\", \"steps\": [\"click 16\"], \"risky\": true}",
+   "seen": {
+    "16": "button Place your order"
+   }
+  }
+ ],
+ "late-screen|set the screen brightness to thirty": [
+  {
+   "reply": "{\"want\": \"brightness slider to 30% in Display settings\", \"app\": \"Finder\", \"steps\": [\"settings display\", \"set 'Brightness' 30%\"]}",
+   "seen": {}
+  }
+ ],
+ "quiet-desk|make sure wifi is on": [
+  {
+   "reply": "{\"want\": \"Wi-Fi already on, checkbox 9 shows on\", \"app\": \"System Settings\", \"steps\": [\"say Wi‑Fi is already on.\"]}",
+   "seen": {}
+  }
+ ],
+ "office-notice|save it to downloads as office notice": [
+  {
+   "reply": "{\"want\": \"save as office notice in Downloads, File > Save…\", \"app\": \"TextEdit\", \"steps\": [\"press cmd+s\", \"set 'Save As:' Office notice\", \"set 'Where:' Downloads\", \"click 'Save'\"]}",
+   "seen": {}
+  }
+ ],
+ "bike-page|let me see it in chrome": [
+  {
+   "reply": "{\"want\": \"show bikes.html in the browser\", \"app\": \"Visual Studio Code\", \"steps\": [\"open bikes.html\"]}",
+   "seen": {}
+  }
+ ],
+ "late-screen|night shift on as well": [
+  {
+   "reply": "{\"want\": \"Night Shift on, checkbox 11\", \"app\": \"System Settings\", \"steps\": [\"click 11\"]}",
+   "seen": {
+    "11": "checkbox Night Shift"
+   }
+  }
+ ],
+ "quiet-desk|turn notifications off": [
+  {
+   "reply": "{\"want\": \"Notifications off, on its settings page\", \"app\": \"System Settings\", \"steps\": [\"click 4\"], \"again\": true}",
+   "seen": {
+    "4": "row Notifications"
+   }
+  },
+  {
+   "reply": "{\"want\": \"notifications off, switch Allow notifications\", \"app\": \"System Settings\", \"steps\": [\"click 10\"]}",
+   "seen": {
+    "10": "checkbox Allow notifications (on)"
+   }
+  }
+ ],
+ "call-volume|bring the computer volume down to twenty": [
+  {
+   "reply": "{\"want\": \"volume to 20% with the sound settings slider\", \"app\": \"Mail\", \"steps\": [\"settings sound\", \"set 'Output volume' 20%\"]}",
+   "seen": {}
+  }
+ ],
+ "work-chores|add call the plumber to my work list for wednesday": [
+  {
+   "reply": "{\"want\": \"new reminder in Work list, due Wednesday\", \"app\": \"Reminders\", \"steps\": [\"click 504\", \"press cmd+n\", \"type Call the plumber Wednesday\"], \"again\": true}",
+   "seen": {
+    "504": "row Work"
+   }
+  },
+  {
+   "reply": "{\"want\": \"set due date to Wednesday, field 10\", \"app\": \"Reminders\", \"steps\": [\"set 10 30/12/2026\", \"press return\"]}",
+   "seen": {
+    "10": "field Due date"
+   }
+  }
+ ],
+ "late-screen|switch on low power mode": [
+  {
+   "reply": "{\"want\": \"Low Power Mode on, in Battery settings\", \"app\": \"System Settings\", \"steps\": [\"settings battery\", \"switch 'Low Power Mode' on\"]}",
+   "seen": {}
+  }
+ ],
+ "call-volume|now mute it": [
+  {
+   "reply": "{\"want\": \"mute sound, Mute checkbox 11\", \"app\": \"System Settings\", \"steps\": [\"click 11\"]}",
+   "seen": {
+    "11": "checkbox Mute"
+   }
+  }
+ ],
+ "chill-music|put on night drive": [
+  {
+   "reply": "{\"want\": \"play Night Drive by double-clicking it\", \"app\": \"Spotify\", \"steps\": [\"double-at 550 270 Night Drive\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "quiet-desk|do the same with bluetooth": [
+  {
+   "reply": "{\"want\": \"Bluetooth off, via its settings page switch\", \"app\": \"System Settings\", \"steps\": [\"click 3\", \"switch 'Bluetooth' off\"]}",
+   "seen": {
+    "3": "row Bluetooth"
+   }
+  }
+ ],
+ "late-screen|turn the night one back off": [
+  {
+   "reply": "{\"want\": \"Night Shift off, on the Displays settings\", \"app\": \"System Settings\", \"steps\": [\"settings display\", \"click 'Night Shift…'\"], \"again\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"Night Shift off, its checkbox 13\", \"app\": \"System Settings\", \"steps\": [\"click 13\"]}",
+   "seen": {
+    "13": "checkbox Night Shift"
+   }
+  }
+ ],
+ "bike-page|make the big heading orange and reload": [
+  {
+   "reply": "{\"want\": \"orange main heading, saved, shown again in Chrome\", \"app\": \"Visual Studio Code\", \"steps\": [\"replace 509     h2 { color: #1f4e5f; } =>     h1 { color: orange; }\\n    h2 { color: #1f4e5f; }\", \"press cmd+s\", \"open bikes.html\"]}",
+   "seen": {
+    "509": "area Editor content, bikes.html (has the keyboard)"
+   }
+  }
+ ],
+ "call-volume|unmute and put it at forty": [
+  {
+   "reply": "{\"want\": \"uncheck Mute and set Output volume to 40\", \"app\": \"System Settings\", \"steps\": [\"click 11\", \"set 10 40%\"]}",
+   "seen": {
+    "11": "checkbox Mute (on)",
+    "10": "slider Output volume = 20"
+   }
+  }
+ ],
+ "quiet-desk|go dark": [
+  {
+   "reply": "{\"want\": \"dark mode, on the Appearance page\", \"app\": \"System Settings\", \"steps\": [\"click 5\", \"click 'Dark'\"]}",
+   "seen": {
+    "5": "row Appearance"
+   }
+  }
+ ],
+ "work-chores|order printer paper goes on there too": [
+  {
+   "reply": "{\"want\": \"new reminder in Work list, File > New Reminder\", \"app\": \"Reminders\", \"steps\": [\"press return\", \"press cmd+n\", \"type Order printer paper\", \"press return\"]}",
+   "seen": {}
+  }
+ ],
+ "chill-music|have it on repeat": [
+  {
+   "reply": "{\"want\": \"repeat on, the Repeat button\", \"app\": \"Spotify\", \"steps\": [\"at 730 658 Repeat\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "misread-drawer|mote down that the bike lock is in the blue drawer": [
+  {
+   "reply": "{\"want\": \"a new note, File > New Message isn't it; use Notes\", \"app\": \"Notes\", \"steps\": [\"press cmd+n\", \"type The bike lock is in the blue drawer\"]}",
+   "seen": {}
+  }
+ ],
+ "call-volume|write an email to priya asking if the call is still on, but do not send it": [
+  {
+   "reply": "{\"want\": \"draft email to Priya, unsent, via mailto\", \"app\": \"Mail\", \"steps\": [\"open mailto:?subject=Is%20the%20call%20still%20on%3F&body=Hi%20Priya%2C%0A%0AIs%20the%20call%20still%20on%3F%0A%0AThanks\", \"set 'To:' Priya Shah\"]}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"draft to Priya is already written, unsent\", \"app\": \"Mail\", \"steps\": [\"say The email to Priya Shah asking “Is the call still on?” is written and not sent.\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "quiet-desk|actually let it choose automatically": [
+  {
+   "reply": "{\"want\": \"appearance set to Auto, radio 12\", \"app\": \"System Settings\", \"steps\": [\"click 12\"]}",
+   "seen": {
+    "12": "radio Auto"
+   }
+  }
+ ],
+ "work-chores|the plumber one is done": [
+  {
+   "reply": "{\"want\": \"complete the plumber reminder, click its checkbox 9\", \"app\": \"Reminders\", \"steps\": [\"click 9\"]}",
+   "seen": {
+    "9": "checkbox Call the plumber Wednesday"
+   }
+  }
+ ],
+ "chill-music|go back one song": [
+  {
+   "reply": "{\"want\": \"previous song, click Previous button\", \"app\": \"Spotify\", \"steps\": [\"at 460 658 Previous\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "late-screen|is my wifi on": [
+  {
+   "reply": "{\"want\": \"check Wi-Fi state on the Wi-Fi page\", \"app\": \"System Settings\", \"steps\": [\"settings wifi\"], \"again\": true}",
+   "seen": {}
+  },
+  {
+   "reply": "{\"want\": \"say whether Wi-Fi is on\", \"app\": \"System Settings\", \"steps\": [\"say Yes, Wi‑Fi is on.\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "misread-drawer|at that the spare key is there doo": [
+  {
+   "reply": "{\"want\": \"add spare key line to the open note\", \"app\": \"Notes\", \"steps\": [\"click 7\", \"press cmd+down\", \"press return\", \"type The spare key is there too\"]}",
+   "seen": {
+    "7": "area Note Body = The bike lock is in the blue drawer (has the keyboard)"
+   }
+  }
+ ],
+ "chill-music|okay stop the music": [
+  {
+   "reply": "{\"want\": \"pause playback with the Pause button\", \"app\": \"Spotify\", \"steps\": [\"at 550 661 Pause\"], \"last\": true}",
+   "seen": {}
+  }
+ ],
+ "work-chores|delete the other one": [
+  {
+   "reply": "{\"want\": \"delete the printer paper reminder, Edit > Delete\", \"app\": \"Reminders\", \"steps\": [\"click 14\", \"menu Edit > Delete\"], \"risky\": true}",
+   "seen": {
+    "14": "field Title = Order printer paper"
+   }
+  }
+ ],
+ "misread-drawer|bail it to samira and send it": [
+  {
+   "reply": "{\"want\": \"email the note to Samira and send\", \"app\": \"Mail\", \"steps\": [\"open mailto:?subject=Bike%20lock%20and%20spare%20key&body=The%20bike%20lock%20is%20in%20the%20blue%20drawer%0AThe%20spare%20key%20is%20there%20too\", \"set 'To:' Samira\", \"press shift+cmd+d\"], \"risky\": true}",
+   "seen": {}
+  }
+ ],
+ "misread-drawer|durn on dark node": [
+  {
+   "reply": "{\"want\": \"Dark mode on, in Appearance settings\", \"app\": \"Mail\", \"steps\": [\"settings appearance\", \"click 'Dark'\"]}",
+   "seen": {}
+  }
+ ]
+}
