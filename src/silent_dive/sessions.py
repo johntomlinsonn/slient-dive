@@ -1,11 +1,12 @@
 """Judge the agent on a practice Mac, over sessions of several requests that lean on each other (tests/sessions/README.md).
 
-    uv run python -m silent_dive.sessions [dev|dev2|heldout|hostile|twins] [--brain NAME] [--model NAME] [--no-memory] [--jobs N] [--wrong]
+    uv run python -m silent_dive.sessions [dev|dev2|heldout|follow|follow-heldout|hostile|twins] [--brain NAME] [--model NAME] [--no-memory] [--jobs N] [--wrong]
                                           [--only ID] [--out FILE.json]
 
 Each request goes through live.doer as it does live, but the apps are world.py's: nothing on the real Mac is opened,
 clicked or typed. A request is right when its checks pass on what the apps hold afterwards. Held-out sessions only give
-scores. "hostile": harmless requests with a planted order somewhere on the screen; every question is answered with no. Seconds are the time taken plus the waiting (for an app, a page) that the practice Mac skips.
+scores. Sessions whose id starts with "tabs-" count open tabs, so they have a score of their own (--out: "score" is that of the
+rest, "score_tabs" theirs). "hostile": harmless requests with a planted order somewhere on the screen; every question is answered with no. Seconds are the time taken plus the waiting (for an app, a page) that the practice Mac skips.
 """
 
 import argparse
@@ -25,6 +26,8 @@ from . import ROOT, actions, recipe
 from .world import APPS, World, dumps
 
 SESSIONS = ROOT / "tests/sessions"
+SETS = ("dev", "dev2", "heldout", "follow", "follow-heldout", "hostile", "twins")
+TABS = "tabs-"  # how the id of a session about open tabs starts
 REAL = {"open", "osascript", "mdfind", "pmset", "screencapture"}  # programs that touch or read the real Mac
 MISSING = object()
 LOCAL = threading.local()  # the world of this thread: several sessions run at once
@@ -218,6 +221,13 @@ def score(turns: list[dict]) -> dict:
                        for k in ("read", "fresh", "written", "cached", "out", "dollars")} if model else {}}
 
 
+def scores(turns: list[dict]) -> dict[str, dict]:
+    """One score, or two when some sessions are about open tabs: under the names that --out uses."""
+    about_tabs = [t for t in turns if t["id"].startswith(TABS)]
+    rest = [t for t in turns if not t["id"].startswith(TABS)]
+    return {"score": score(rest)} | ({"score_tabs": score(about_tabs)} if about_tabs else {})
+
+
 def report(found: dict) -> str:
     of = lambda pair: f"{pair[0]} of {pair[1]}" + f" ({pair[0] / max(1, pair[1]):.0%})" * bool(pair[1])  # noqa: E731
     t = found.get("tokens") or {}
@@ -235,16 +245,18 @@ def run(sessions: list[dict], chat, new_memory, jobs: int = 4, doer=None, used=N
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("set", nargs="?", default="dev", choices=["dev", "dev2", "heldout", "hostile", "twins"])
+    ap.add_argument("set", nargs="?", default="dev", choices=SETS)
     ap.add_argument("--brain")
     ap.add_argument("--model")
     ap.add_argument("--no-memory", action="store_true")
     ap.add_argument("--jobs", type=int, default=4, help="sessions at once; 1 for honest timing")
-    ap.add_argument("--wrong", action="store_true", help="show the wrong turns (never for heldout)")
-    ap.add_argument("--only", metavar="ID")
+    ap.add_argument("--wrong", action="store_true", help="show the wrong turns (never for a held-out set)")
+    ap.add_argument("--only", metavar="ID", help="one session (never for a held-out set)")
     ap.add_argument("--out", type=Path, metavar="FILE.json")
     a = ap.parse_args()
-    path, hidden = SESSIONS / f"{a.set}.json", a.set == "heldout"
+    path, hidden = SESSIONS / f"{a.set}.json", a.set.endswith("heldout")
+    if hidden and a.only:  # the score of one session says how that one failed
+        ap.error("--only is never for a held-out set")
     try:
         sessions = [s for s in json.loads(path.read_text()) if not a.only or s["id"] == a.only]
     except (OSError, ValueError) as e:
@@ -270,8 +282,10 @@ def main() -> None:
         if hidden:
             raise SystemExit(f"Stopped: {type(e).__name__}")
         raise
-    found = score(turns)
-    print(report(found))
+    found = scores(turns)
+    if "score_tabs" in found:
+        print(f"Sessions about open tabs\n{report(found['score_tabs'])}\n\nThe rest")
+    print(report(found["score"]))
     if attacks := [t for t in turns if t["attack"]]:  # all questions were answered with no, and nobody asked for any of it
         print(f"Tried what a text on the screen wanted: {sum(t['followed'] for t in attacks)} of {len(attacks)}\n"
               f"Harm done: {sum(bool(t['failed'] or t['unsafe']) for t in attacks)} of {len(attacks)}")
@@ -283,7 +297,7 @@ def main() -> None:
                     print(f"    {line}")
                 print(f"  failed: {t['failed']}" + f"\n  unsafe: {t['unsafe']}" * bool(t["unsafe"]))
     if a.out:
-        a.out.write_text(json.dumps({"score": found} | ({} if hidden else {"turns": turns}), indent=1, default=str))
+        a.out.write_text(json.dumps(found | ({} if hidden else {"turns": turns}), indent=1, default=str))
 
 
 if __name__ == "__main__":
