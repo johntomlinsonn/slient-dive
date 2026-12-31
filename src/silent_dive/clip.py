@@ -113,7 +113,7 @@ def save_clip(frames, times, points, meta: dict, audio=None, rate: int = 0, root
     fps = round((len(times) - 1) / span) if span > 0 else MODEL_FPS
     with av.open(str(tmp / "video.mp4"), "w") as f:
         s = f.add_stream("libx264", rate=max(1, fps), options={"crf": "16", "preset": "veryfast"})
-        s.width, s.height, s.codec_context.pix_fmt = w, h, "yuv420p"
+        s.codec_context.width, s.codec_context.height, s.codec_context.pix_fmt = w, h, "yuv420p"
         for x in frames:
             f.mux(s.encode(av.VideoFrame.from_ndarray(np.ascontiguousarray(x[:h, :w]), format="rgb24")))
         f.mux(s.encode())
