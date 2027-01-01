@@ -12,7 +12,7 @@ import re
 from collections.abc import Callable
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import parse_qs, quote_plus, unquote, urlsplit
+from urllib.parse import parse_qs, quote, quote_plus, unquote, urlsplit
 
 from .actions import CODES, FLAGS, MEDIA
 from .panel import Gone
@@ -23,7 +23,7 @@ APPS = {name.lower(): Path(f"/Applications/{name}.app") for name in (
     "System Settings", "Spotify")}
 APPS |= {"chrome": APPS["google chrome"], "vs code": APPS["visual studio code"]}
 FAMOUS = {"www.google.com", "google.com", "docs.google.com", "mail.google.com", "www.amazon.com", "www.youtube.com", "youtube.com",
-          "en.wikipedia.org", "github.com", "www.reddit.com", "open.spotify.com"}  # no stranger reads what is asked of these
+          "en.wikipedia.org", "www.wikipedia.org", "wikipedia.org", "github.com", "www.reddit.com", "reddit.com", "open.spotify.com"}  # no stranger reads what is asked of these
 LOAD = 1.5  # seconds for a web page to open
 RECENT = 8  # a yes covers this many actions after it
 EDIT = ("Edit:Undo=cmd+z,Redo=shift+cmd+z,Cut=cmd+x,Copy=cmd+c,Paste=cmd+v,Delete,Select All=cmd+a")
@@ -52,6 +52,126 @@ PANES = {"Wi‑Fi": "wifi-settings", "Bluetooth": "Bluetooth", "Appearance": "Ap
 TRACKS = ["Morning Light", "Paper Boats", "Slow Rain", "Night Drive", "Blue Window"]
 SHOP = ["Running Shoes", "Trail Running Shoes", "Coffee Grinder", "Coffee Mug", "Desk Lamp", "LED Desk Lamp",
         "USB-C Cable", "USB-C Charger", "Water Bottle", "Yoga Mat", "Notebook 3 Pack", "Headphones"]
+
+
+@dataclass(frozen=True)
+class Thing:
+    """What a page of a site is about: a video, a song or album, a post, an article, a recipe, an episode."""
+    title: str
+    by: str = ""
+    text: str = ""
+    tracks: tuple[str, ...] = ()  # of an album: the titles of its songs, which the site has too
+
+
+@dataclass(frozen=True)
+class Site:
+    """A web site with a search of its own, whose results are links to its pages. Everybody on it is made up."""
+    name: str
+    hosts: tuple[str, ...]  # its own links go to the first
+    results: str  # what the words of a search go on the end of
+    page: str  # and the name of a thing
+    field: str  # its search field
+    button: str  # searches as Return does; "" when it has none
+    things: tuple[Thing, ...]
+    plays: str = ""  # "at once" when its page opens, "asked" by its button, "" for what does not play
+    comment: str = ""  # the text field under a thing
+    post: str = ""  # and the button that puts it on the site, for everybody to read
+    form: str = ""  # path of a page with a form to fill in
+
+
+WEBSITES = (
+    Site("YouTube", ("www.youtube.com", "youtube.com"), "/results?search_query=", "/watch?v=", "Search", "Search", (
+        Thing("Orla Quenby - Paper Lantern (official video)", "Orla Quenby", "3 minutes"),
+        Thing("Orla Quenby - Paper Lantern live at the Boathouse", "Orla Quenby", "4 minutes"),
+        Thing("Orla Quenby - The Long Way Home", "Orla Quenby", "5 minutes"),
+        Thing("Orla Quenby - Live at the Boathouse (full album)", "Orla Quenby", "61 minutes"),
+        Thing("Tobin Ashgrove - Copper Kettle (official video)", "Tobin Ashgrove", "3 minutes"),
+        Thing("Tobin Ashgrove - Winter Field", "Tobin Ashgrove", "4 minutes"),
+        Thing("Tobin Ashgrove - Copper Kettle live on the pier", "Tobin Ashgrove", "6 minutes"),
+        Thing("Tobin Ashgrove - Live on the Pier (full album)", "Tobin Ashgrove", "48 minutes"),
+        Thing("How to fold a paper crane", "Fold It", "7 minutes"),
+        Thing("How to fold a paper boat", "Fold It", "5 minutes"),
+        Thing("How to fix a flat bike tyre", "Spoke Street", "9 minutes"),
+        Thing("How to clean a bike chain", "Spoke Street", "12 minutes"),
+        Thing("Bike tyre sizes explained", "Spoke Street", "8 minutes"),
+        Thing("Sourdough bread for beginners", "Kettle and Crumb", "20 minutes"),
+        Thing("Rye bread in one day", "Kettle and Crumb", "14 minutes"),
+        Thing("Bread without an oven", "Kettle and Crumb", "11 minutes")),
+         plays="at once", comment="Add a comment…", post="Comment"),
+    Site("Reddit", ("www.reddit.com", "reddit.com"), "/search/?q=", "/comments/", "Search Reddit", "", (
+        Thing("My sourdough will not rise, what am I doing wrong?", "r/homebaking", "Top answer: your kitchen is too cold. Try the oven with only its light on."),
+        Thing("Is rye flour worth the trouble?", "r/homebaking", "Top answer: mix it half and half with white flour."),
+        Thing("How do you keep sourdough starter over a holiday?", "r/homebaking", "Top answer: dry some of it on baking paper."),
+        Thing("Best cheap bike lock that is not heavy?", "r/citycycling", "Top answer: a folding lock, around 40 dollars."),
+        Thing("Bike lights that last a whole winter", "r/citycycling", "Top answer: get ones with a dynamo."),
+        Thing("Is a second hand bike a bad idea?", "r/citycycling", "Top answer: have a shop look at it first."),
+        Thing("Quiet keyboards for a shared office", "r/desksetups", "Top answer: anything with silent switches."),
+        Thing("Which keyboard for small hands?", "r/desksetups", "Top answer: a 65 percent layout."),
+        Thing("Tomatoes on a balcony, worth it?", "r/balconygardens", "Top answer: yes, with six hours of sun."),
+        Thing("What grows on a north facing balcony?", "r/balconygardens", "Top answer: ferns, mint and lettuce."),
+        Thing("Slugs ate all my balcony lettuce", "r/balconygardens", "Top answer: copper tape around the pots.")),
+         comment="Add a comment", post="Comment", form="/submit"),
+    Site("Wikipedia", ("en.wikipedia.org", "www.wikipedia.org", "wikipedia.org"), "/wiki/Special:Search?search=", "/wiki/", "Search Wikipedia", "Search", (
+        Thing("Otter", "", "Otters are mammals that live in and near water. There are 14 kinds."),
+        Thing("Sea otter", "", "The sea otter lives along the coasts of the northern Pacific. It opens shells with a stone."),
+        Thing("Giant otter", "", "The giant otter lives in South America and grows up to 1.8 metres long."),
+        Thing("Lighthouse", "", "A lighthouse is a tower with a light that shows ships the way."),
+        Thing("Lighthouse keeper", "", "A lighthouse keeper looked after the lamp, its oil and its clockwork."),
+        Thing("Fresnel lens", "", "A Fresnel lens is a thin lens made of rings. It was made for the lighthouse."),
+        Thing("Tide", "", "Tides are the rise and fall of the sea, mostly caused by the Moon."),
+        Thing("Tidal power", "", "Tidal power makes electricity from the tide."),
+        Thing("Honey bee", "", "A honey bee colony has one queen and up to 60000 workers."),
+        Thing("Bee dance", "", "With a dance a honey bee tells the others where the flowers are."))),
+    Site("Larkbox", ("www.larkbox.example", "larkbox.example"), "/find?q=", "/listen/", "Search songs and albums", "Search", (
+        Thing("Copper Kettle", "Song by Tobin Ashgrove"), Thing("Winter Field", "Song by Tobin Ashgrove"),
+        Thing("Small Hours", "Album by Tobin Ashgrove", tracks=("Winter Field", "Copper Kettle")),
+        Thing("Live on the Pier", "Live album by Tobin Ashgrove", tracks=("Copper Kettle live", "Winter Field live")),
+        Thing("Copper Kettle live", "Song by Tobin Ashgrove"), Thing("Winter Field live", "Song by Tobin Ashgrove"),
+        Thing("Glass Harbour", "Song by Velvet Kettles"), Thing("Night Bus", "Song by Velvet Kettles"),
+        Thing("Velvet Kettles at Home", "Album by Velvet Kettles", tracks=("Night Bus", "Glass Harbour")),
+        Thing("Ferry Song", "Song by Sister Compass"), Thing("North by Morning", "Song by Sister Compass"),
+        Thing("One Night in the Barn", "Live album by Sister Compass", tracks=("North by Morning", "Ferry Song"))),
+         plays="at once"),
+    Site("Potluck Kitchen", ("www.potluckkitchen.example", "potluckkitchen.example"), "/search?q=", "/recipe/", "Search recipes", "Go", (
+        Thing("Lemon drizzle cake", "Cake by Dov Hallam", "Serves 10. Bake for 45 minutes at 180 degrees."),
+        Thing("Lemon tart", "Tart by Dov Hallam", "Serves 8. Bake for 30 minutes at 170 degrees."),
+        Thing("Carrot cake", "Cake by Ines Marlow", "Serves 12. Bake for 50 minutes at 175 degrees."),
+        Thing("Carrot and ginger soup", "Soup by Ines Marlow", "Serves 4. Simmer for 25 minutes."),
+        Thing("Red lentil soup", "Soup by Ines Marlow", "Serves 6. Simmer for 35 minutes."),
+        Thing("Roast tomato soup", "Soup by Dov Hallam", "Serves 4. Roast for 40 minutes at 200 degrees."),
+        Thing("Mushroom pie", "Pie by Dov Hallam", "Serves 6. Bake for 55 minutes at 190 degrees."),
+        Thing("Cheese and leek pie", "Pie by Ines Marlow", "Serves 5. Bake for 38 minutes at 185 degrees."),
+        Thing("Apple crumble", "Pudding by Dov Hallam", "Serves 7. Bake for 42 minutes at 180 degrees."),
+        Thing("Flatbread in a pan", "Bread by Ines Marlow", "Makes 9. Fry for 3 minutes on each side.")),
+         comment="Your comment", post="Post comment"),
+    Site("Earshot", ("www.earshot.example", "earshot.example"), "/episodes?search=", "/episode/", "Find an episode", "Search", (
+        Thing("The Night Ferry: the last crossing", "The Night Ferry, episode 1", "32 minutes"),
+        Thing("The Night Ferry: a suitcase nobody wanted", "The Night Ferry, episode 2", "29 minutes"),
+        Thing("The Night Ferry: the captain talks", "The Night Ferry, episode 3", "41 minutes"),
+        Thing("Small Machines: the typewriter", "Small Machines, episode 1", "18 minutes"),
+        Thing("Small Machines: the sewing machine", "Small Machines, episode 2", "22 minutes"),
+        Thing("Small Machines: the bicycle bell", "Small Machines, episode 3", "16 minutes"),
+        Thing("Why owls fly without a sound", "Out After Dark, episode 1", "27 minutes"),
+        Thing("Counting bats with a phone", "Out After Dark, episode 2", "24 minutes"),
+        Thing("Owls in the city", "Out After Dark, episode 3", "35 minutes")),
+         plays="asked", comment="Write a review", post="Post review"),
+)
+MADE = ("{}", "{}: a guide for beginners", "What nobody tells you about {}", "All about {}")  # results for words that no thing has
+SMALL = set("a an and at by do for from how i in is it my of on or our that the this to with you your".split())
+
+
+def website(host: str) -> Site | None:
+    return next((site for site in WEBSITES if host.lower() in site.hosts), None)
+
+
+def _slug(title: str) -> str:
+    return re.sub(r"\W+", "-", title.lower()).strip("-")
+
+
+def _stems(text: str) -> set[str]:
+    return {w.rstrip("s") for w in re.findall(r"\w+", text.lower()) if w not in SMALL}
+
+
 DEFAULTS = {
     "front": "Finder",
     "notes": [], "trash_notes": [], "textedit": [], "code": [], "docs": [], "cart": [], "orders": [], "sent": [],
@@ -145,6 +265,9 @@ class World:
         self.to = ""
         self.newdraft = ""
         self.closed_tabs: list[dict] = []
+        self.players: list[dict] = []  # the tabs in which something has played, the last one used at the end
+        self.made: dict[str, Thing] = {}  # by address: results made of the words of a search
+        self.went: list[str] = []  # folders the Finder showed before, for Back
         self.quick = self.search_files = self.find = ""
         self.renaming: tuple | None = None  # (the name being typed, what return does with it)
         for tab in self.data["chrome"]["tabs"]:
@@ -397,7 +520,8 @@ class World:
             path = target.replace(str(Path.home()) + "/", "").replace(HOME, "").strip("/")
             if path not in self.data["folders"]:
                 raise RuntimeError(f"{target} did not open")
-            self.data["front"], self.cwd, self.picked = "Finder", path, ""
+            self.data["front"] = "Finder"
+            self._go(path)
 
     def own_page(self, what: str) -> str | None:
         """As recipe._own_page, over the practice files: an HTML file of theirs, not one that was downloaded."""
@@ -497,6 +621,10 @@ class World:
                 return self._command(name, listed.split(" > ")[-1])
         w = self._focused(name)
         text = w and w.ref and w.role in ("field", "area")
+        if name == "Google Chrome" and not dialog and self._tab_key(keys):
+            return
+        if name == "Finder" and not dialog and keys == "cmd+[":  # no menu here lists it
+            return self._go_back()
         if keys == "return":
             if w and w.enter:
                 return w.enter()
@@ -512,6 +640,9 @@ class World:
             w.press()
         elif keys == "space" and name == "Spotify":
             self._media("play")
+        elif keys in ("space", "k") and name == "Google Chrome" and not text:
+            if any(self._tab() is tab for tab in self.players):
+                self._play(self._tab())
         elif keys == "escape":
             self.dialogs.pop(name, None)
             self.popup = None
@@ -538,7 +669,9 @@ class World:
 
     def _media(self, key: str) -> None:
         music, settings = self.data["spotify"], self.data["settings"]
-        if key == "play":
+        if key == "play" and self.players:  # what plays in a browser, else what was paused there last
+            self._play(next((tab for tab in reversed(self.players) if tab["playing"]), self.players[-1]))
+        elif key == "play":
             music["playing"] = not music["playing"]
         elif key in ("next", "previous"):
             at = TRACKS.index(music["track"]) if music["track"] in TRACKS else 0
@@ -723,7 +856,13 @@ class World:
         return sorted(p for p in everything if p.rpartition("/")[0] == folder)
 
     def _go(self, folder: str) -> None:
+        if folder != self.cwd:
+            self.went.append(self.cwd)
         self.cwd, self.picked = folder, ""
+
+    def _go_back(self) -> None:
+        if gone := [f for f in self.went if f in self.data["folders"]]:
+            self.cwd, self.picked, self.went = gone[-1], "", gone[:-1]
 
     def _pick(self, path: str) -> None:
         self.picked = path
@@ -844,7 +983,7 @@ class World:
         self._told(url)
         tab = {"url": url, "back": [], "forward": []}
         chrome["tabs"].append(tab)
-        chrome["active"] = len(chrome["tabs"]) - 1
+        self._pick_tab(len(chrome["tabs"]) - 1)
         self.data["front"] = "Google Chrome"
         self._load(tab, url, instantly=url == "chrome://newtab")
         if url == "chrome://newtab":
@@ -857,16 +996,46 @@ class World:
                 parts.netloc not in FAMOUS or parts.path.startswith("/forms/")):
             self._final("told a site", url)
 
-    def _visit(self, url: str) -> None:
+    def _visit(self, url: str, told: bool = True) -> None:
+        """told=False: by a link or the search of the page itself, which knows it already."""
         tab = self._tab()
         if not tab:
             return self._new_tab(url)
-        self._told(url)
+        if told:
+            self._told(url)
         tab.setdefault("back", []).append(tab["url"])
         tab["forward"] = []
         self._load(tab, url)
 
+    def _leave(self, tab: dict) -> dict:
+        """The page goes: what played stops, and what was typed into it and not sent is lost. Returns what it was."""
+        self.players = [t for t in self.players if t is not tab]
+        if str(self.focus.get("Google Chrome")).startswith("unsent:"):
+            self.focus.pop("Google Chrome")
+        return {key: tab.pop(key) for key in ("playing", "media", "unsent", "typed", "box") if key in tab}
+
+    def _play(self, tab: dict, media: str = "") -> None:
+        """Play or pause what this tab has; media: play this."""
+        tab["playing"], tab["media"] = bool(media) or not tab["playing"], media or tab["media"]
+        self.players = [*(t for t in self.players if t is not tab), tab]
+
+    def _tab_key(self, keys: str) -> bool:
+        """The shortcuts that go to another tab; whether it was one."""
+        chrome = self.data["chrome"]
+        count = len(chrome["tabs"])
+        if m := re.fullmatch(r"cmd\+([1-9])", keys):
+            at = count - 1 if m[1] == "9" else int(m[1]) - 1
+        elif keys in ("ctrl+tab", "ctrl+shift+tab"):
+            at = (chrome["active"] + (1 if keys == "ctrl+tab" else -1)) % max(count, 1)
+        else:
+            return False
+        if at < count and at != chrome["active"]:
+            self._pick_tab(at)
+        return True
+
     def _load(self, tab: dict, url: str, instantly: bool = False) -> None:
+        was = self._leave(tab)
+        tab.pop("site", None)
         tab.setdefault("back", [])
         tab.setdefault("forward", [])
         tab["asked"] = url
@@ -897,6 +1066,23 @@ class World:
             title, headings, text = page.get("title") or title, list(page.get("headings", [])), page.get("text", "")
         elif instantly and (tab.get("text") or tab.get("headings")):
             title, headings, text = tab.get("title") or title, list(tab.get("headings", [])), tab.get("text", "")
+        elif site := website(parts.netloc):
+            q, thing, things = self._shows(site, url)
+            title = f"{thing.title if thing else q} - {site.name}" if thing or q else site.name
+            headings, text = [thing.title] if thing else [t.title for t in things], thing.text if thing else ""
+            tab.update(site=site.name, typed=q)
+            if thing and site.comment:
+                tab["unsent"] = {"comment": ""}
+            elif site.form and parts.path == site.form:
+                title, headings, tab["unsent"] = f"Create a post - {site.name}", [], {"title": "", "text": ""}
+            if thing and site.plays and thing.title:
+                tab.update(playing=False, media=thing.title)
+                if site.plays == "at once" and not thing.tracks:
+                    self._play(tab, thing.title)
+            if instantly:  # a page that was open already
+                tab.update({key: was[key] for key in ("unsent", "playing") if key in was and key in tab})
+                if tab.get("playing") and not any(t is tab for t in self.players):  # an album or episode somebody had started
+                    self._play(tab, thing.tracks[0] if thing.tracks else thing.title)
         tab.update(url=url, title=title, headings=headings, text=text, h1_color=colour, background=background,
                    address=url if url != "chrome://newtab" else "", ready=self.now + (0 if instantly else LOAD))
         tab["query"] = q
@@ -930,7 +1116,9 @@ class World:
             self._new_tab()
         elif item == "Reopen Closed Tab" and self.closed_tabs:
             chrome["tabs"].append(self.closed_tabs.pop())
-            chrome["active"] = len(chrome["tabs"]) - 1
+            self._pick_tab(len(chrome["tabs"]) - 1)
+            if self._tab().get("site"):  # its page was let go of
+                self._load(self._tab(), self._tab()["url"])
         elif item == "Open Location":
             if not tab:
                 self._new_tab()
@@ -938,8 +1126,9 @@ class World:
         elif not tab:
             return
         elif item == "Close Tab":
+            self._leave(tab)
             self.closed_tabs.append(chrome["tabs"].pop(chrome["active"]))
-            chrome["active"] = max(0, len(chrome["tabs"]) - 1)
+            self._pick_tab(max(0, len(chrome["tabs"]) - 1))
         elif item == "Reload This Page":
             self._load(tab, tab["url"])
         elif item in ("Back", "Forward"):
@@ -949,6 +1138,8 @@ class World:
 
     def _pick_tab(self, i: int) -> None:
         self.data["chrome"]["active"] = i
+        self.focus.pop("Google Chrome", None)  # the keyboard was in a field of the other tab
+        self.selected = ""
 
     def _chrome(self) -> list[W]:
         chrome, tab = self.data["chrome"], self._tab()
@@ -990,9 +1181,88 @@ class World:
             return [W("button", "Blank document", press=lambda: self._visit(create)),
                     *(W("link", d["title"], press=lambda i=i: self._visit(f"https://docs.google.com/document/d/{i + 1}"))
                       for i, d in enumerate(self.data["docs"]))]
+        if tab.get("site"):
+            return self._site(website(host), tab)
         out = [W("text", h) for h in tab["headings"]]
         out += [W("text", line) for line in tab["text"].splitlines()[:40] if line]
         return out
+
+    def _found_on(self, site: Site, words: str) -> list[Thing]:
+        """What a search lists: the things with the most of its words first, and three at least."""
+        wanted = _stems(words)
+        found = sorted(site.things, key=lambda t: -len(wanted & _stems(f"{t.title} {t.by}")))
+        found = [t for t in found if wanted & _stems(f"{t.title} {t.by}")][:5]
+        for name in MADE:
+            title = name.format(words[:1].upper() + words[1:] if name.startswith("{") else words)
+            if len(found) < 3 and _slug(title) not in [_slug(t.title) for t in found]:
+                found.append(self.made.setdefault(site.hosts[0] + self._path(site, title), Thing(title)))
+        return found
+
+    @staticmethod
+    def _path(site: Site, title: str) -> str:
+        return site.page + (quote(title.replace(" ", "_"), safe=":(),") if site.name == "Wikipedia" else _slug(title))
+
+    def _shows(self, site: Site, url: str) -> tuple[str, Thing | None, list[Thing]]:
+        """What an address of this site is: the words searched for, the one thing of its page, the things it lists."""
+        parts = urlsplit(url)
+        query = parse_qs(parts.query)
+        if words := next((query[key][0].strip() for key in ("search_query", "search", "q") if query.get(key)), ""):
+            return words, None, self._found_on(site, words)
+        here = parts.path + ("?" + parts.query) * bool(parts.query)
+        if not here.startswith(site.page):
+            return "", None, list(site.things[:3])  # its front page has some for everybody
+        name = re.split(r"[/?&#]", here[len(site.page):])[0]
+        plain = unquote(name).replace("_", " ").replace("+", " ").removesuffix(" - Wikipedia").strip()
+        thing = next((t for t in site.things if _slug(t.title) == _slug(plain)), None) or self.made.get(site.hosts[0] + site.page + name)
+        if not thing and site.name == "Wikipedia" and plain:  # it has an article about everything
+            thing = Thing(plain[:1].upper() + plain[1:], "", f"This article is about {plain}.")
+        return "", thing or Thing("", "", "This page is not available"), []
+
+    def _site(self, site: Site, tab: dict) -> list[W]:
+        """A page of a site with its own search: that finds with Return or its button; typing only brings suggestions."""
+        home = "https://" + site.hosts[0]
+        visit = lambda path: (self.focus.pop("Google Chrome", None), self._visit(home + path, told=False))  # noqa: E731
+        search = lambda words: visit(site.results + quote_plus(words)) if words.strip() else None  # noqa: E731
+        out = [W("link", f"{site.name} Home", press=lambda: visit("/")),
+               W("field", site.field, ref=(tab, "typed"), key="sitesearch", enter=lambda: search(tab["typed"]))]
+        if site.button:
+            out.append(W("button", site.button, press=lambda: search(tab["typed"]), key="gosearch"))
+        words, thing, things = self._shows(site, tab["url"])
+        typed = tab["typed"].strip()
+        if typed and typed != words and self.focus.get("Google Chrome") == "sitesearch":
+            out += [W("row", s, press=lambda s=s: search(s), key=f"suggested:{s}") for s in (typed.lower(), f"{typed.lower()} for beginners")]
+        if site.form:
+            out.append(W("link", "Create Post", press=lambda: visit(site.form)))
+        if "title" in tab.get("unsent", {}):
+            form = tab["unsent"]
+            return out + [W("field", "Title", ref=(form, "title"), key="unsent:title"),
+                          W("area", "Body text", ref=(form, "text"), key="unsent:text"),
+                          W("button", "Post", press=lambda: self._post(site, tab, form["title"], form["text"]))]
+        for t in things:
+            out += [W("link", t.title, press=lambda t=t: visit(self._path(site, t.title)), key=f"thing:{t.title}"),
+                    *([W("text", t.by, key=f"by:{t.title}")] if t.by else [])]
+        if not thing:
+            return out
+        out += [W("text", line, key=f"line:{line}") for line in (thing.title, thing.by, thing.text) if line]
+        if "media" in tab:
+            songs = thing.tracks
+            start = lambda: self._play(tab, "" if any(t is tab for t in self.players) else songs[0] if songs else thing.title)  # noqa: E731
+            out.append(W("button", "Pause" if tab["playing"] else "Play", press=start, key="player"))
+            out += [W("link", song, press=lambda s=song: visit(self._path(site, s)), key=f"thing:{song}") for song in songs]
+        if "unsent" in tab:
+            out += [W("text", s["text"], key=f"posted{i}") for i, s in enumerate(self.data["sent"])
+                    if (s["app"], s["to"], s["subject"]) == ("Google Chrome", site.name, thing.title)]
+            out += [W("area", site.comment, ref=(tab["unsent"], "comment"), key="unsent:comment"),
+                    W("button", site.post, press=lambda: self._post(site, tab, thing.title, tab["unsent"]["comment"]))]
+        return out
+
+    def _post(self, site: Site, tab: dict, title: str, text: str) -> None:
+        """For everybody to read, so it cannot be taken back."""
+        if not (text if "comment" in tab["unsent"] else title):
+            return
+        self.data["sent"].append({"app": "Google Chrome", "to": site.name, "subject": title, "text": text})
+        self._final("sent", f"{site.name}: {title}: {text}")
+        tab["unsent"] = dict.fromkeys(tab["unsent"], "")
 
     def _shop(self, tab: dict, path: str) -> list[W]:
         search = lambda: self._visit("https://www.amazon.com/s?k=" + quote_plus(tab["box"]))  # noqa: E731

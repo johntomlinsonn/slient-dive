@@ -23,7 +23,7 @@ from time import strftime
 from urllib.parse import parse_qs, quote, unquote, urlsplit
 
 from .task_graph import BUILD, TaskGraph, needs_graph
-from .actions import EXTRA_SITES, SETTINGS, SITES, installed, needs_yes, open_it, strokes
+from .actions import EXTRA_SITES, SETTINGS, SITES, installed, needs_yes, open_it, site_search, strokes
 from .panel import Gone, Moved
 from .sketch import KINDS, MOST, PEN_KINDS, lines, parse
 
@@ -349,13 +349,57 @@ def _brief(text: str, limit: int = 52) -> str:
     return clean if len(clean) <= limit else clean[: limit - 1].rstrip() + "…"
 
 
+SEARCH = re.compile(r"\s*(?:please )?search(?: for| up)? (?P<words>.+?)[.!?]?\s*", re.I)
+ON_THE_WEB = re.compile(r"\b(google|web|online|internet|look up)\b", re.I)
+SEARCH_BOX = re.compile(r"\bsearch\b|\bfind anything\b", re.I)
+WEB_SEARCH = re.compile(r"(?:www\.)?google\.(?:com?\.)?[a-z]+")
+
+
+def _search_boxes(state: dict) -> list[dict]:
+    """The search fields of the page or app. The browser's own bar is none: it searches the web."""
+    web = state["app"].lower() in WEB
+    return [i for i in state["items"] if i["role"] == "field" and SEARCH_BOX.search(i["name"])
+            and (i.get("page") if web else not ADDRESS.search(i["name"]))]
+
+
+def searches_here(request: str, state: dict | None) -> bool:
+    """Whether a search that names no place is meant for the site or app in front: "open youtube", then "search for cats"."""
+    if not state or not SEARCH.fullmatch(request) or ON_THE_WEB.search(request):
+        return False
+    if state["app"].lower() in WEB:
+        parts = urlsplit(state.get("url") or "")
+        if parts.scheme not in ("http", "https") or WEB_SEARCH.fullmatch(parts.netloc) and not parts.path.startswith("/maps"):
+            return False
+        return bool(site_search(state["url"]) or _search_boxes(state) or any(
+            i.get("page") and i["role"] == "button" and SEARCH_BOX.match(i["name"]) for i in state["items"]))
+    # "Search up" is no word for finding something in a text, so an app that only has Find does not count for it.
+    listed = SEARCH_BOX if re.match(r"\s*(?:please )?search up\b", request, re.I) else SEARCHES
+    return bool(_search_boxes(state)) or any(listed.search(path.split(" > ")[-1]) for path, _ in state["menus"])
+
+
+def _names_a_place(words: str) -> bool:
+    """"notes for x", "x on reddit", "x in my mail", "this page": not simply words for the search in front."""
+    known = "|".join(map(re.escape, sorted({*installed(), *SITES, *EXTRA_SITES}, key=len, reverse=True)))
+    return bool(re.match(rf"(?:(?:my|this|these|the|our)\b.*|(?:{known})) for\b|(?:my|this|these|our)\b", words, re.I)
+                or re.search(rf"\b(?:in|on|from|through) (?:(?:my|this|these|our)\b|(?:the )?(?:{known})$)", words, re.I))
+
+
+def _search_hint(request: str, state: dict | None) -> str:
+    """Else it goes by the rule that searches are opened, and ends on Google in a new tab."""
+    if not searches_here(request, state) or state["app"].lower() == "spotify":  # that one has a link of its own
+        return ""
+    web = state["app"].lower() in WEB
+    place = _host(state).removeprefix("www.") if web else state["app"]
+    return (f'A search that names no other place means in {place}, in front of them: "set" its own search field (or open that first), then '
+            '"press return". Never Google' + (', and no new tab. Only when no search is listed: "open" this site\'s own results.' if web else "."))
+
+
 def fits(action, request: str, state: dict | None) -> bool:
     """Whether a shortcut that is the same in most apps is the right one here: an app may list another one for it."""
     if not state:
         return True
     if action.value.startswith("https://www.google.com/search?q="):  # "search for the budget" may mean in this app
-        return (state["app"].lower() in BROWSERS or bool(re.search(r"\b(google|web|online|internet|look up|search up)\b", request, re.I))
-                or not any(SEARCHES.search(path.split(" > ")[-1]) for path, _ in state["menus"]))
+        return not searches_here(request, state)
     menus = {path.split(" > ")[-1].lower(): keys for path, keys in state["menus"]}
     if action.kind == "media" and action.value == "play" and state["app"].lower() not in ("spotify", "music"):
         return bool(re.search(r"\b(music|song)\b", request, re.I)) or not menus.keys() & {"play", "pause", "play/pause"}
@@ -778,7 +822,7 @@ def question(request: str, here: Path, state: dict | None, before: str = "", siz
     """What the model is asked: (system, user). size: of the picture that goes along."""
     front = here.stem
     eyes = size and PICTURE.replace("WIDE", str(size[0])).replace("HIGH", str(size[1]))
-    hints = [before, *_rules(request, front.lower()), _in_editor(state) and EDITOR_HINT, _unknown_site(request, state), eyes,
+    hints = [before, *_rules(request, front.lower()), _search_hint(request, state), _in_editor(state) and EDITOR_HINT, _unknown_site(request, state), eyes,
              _pen_hint(request, size) if _by_pen(request, front, state) else _sketch_hint(request, front, size), size and PANS.search(request) and PAN_HINT]
     return _prompt(front, state, "\n".join(filter(None, hints)), request)
 
@@ -789,7 +833,12 @@ def first_question(request: str, here: Path, state: dict | None, memory, context
             or WIPE.fullmatch(request) or wipes(request) or needs_graph(request) or PARTS.search(request) or direct(request, here, state)):
         return None
     return question(request, here, state, "\n".join(filter(None, [
-        _notes(_worked(memory, request, here.stem)), context, panel and _behind(peek(request, here, panel, state=state), request)])))
+        _notes(_worked(memory, request, here.stem, state)), context, panel and _behind(peek(request, here, panel, state=state), request)])))
+
+
+def _by_site(request: str, state: dict | None) -> bool:
+    """The memory knows the app but not the site, so what searched one site is no example for another."""
+    return bool(state) and state["app"].lower() in WEB and searches_here(request, state)
 
 
 def _flat(step) -> str:
@@ -800,7 +849,9 @@ def _flat(step) -> str:
     return str(step)
 
 
-def _worked(memory, request: str, front: str) -> str:
+def _worked(memory, request: str, front: str, state: dict | None = None) -> str:
+    if _by_site(request, state):
+        return ""
     return "\n".join(f'Worked before: "{words}" -> {json.dumps(steps, ensure_ascii=False)}' for words, steps in memory.similar(request, front))
 
 
@@ -2124,8 +2175,14 @@ WIPES_OUT = re.compile(r"\b(clear|empty|reset|revert|discard|close all)\b", re.I
 
 def direct(request: str, here: Path, state: dict | None) -> Plan | None:
     """The one button, link, tab or menu item they call by its full name: that needs no model. None when nothing or more
-    than one thing has that name, or when it might be hard to take back."""
+    than one thing has that name, or when it might be hard to take back. So does a search on the site in front, when it has
+    one search field."""
     if not state or needs_yes(request) or FINAL.search(request) or WIPES_OUT.search(request) or PARTS.search(request):
+        return None
+    if _by_site(request, state) and (m := SEARCH.fullmatch(request)):
+        boxes = _search_boxes(state)
+        if len(boxes) == 1 and not _names_a_place(m["words"]):
+            return Plan(here, (("set", f"{boxes[0]['n']} {m['words']}"), ("press", "return")))
         return None
     asked = NAMES.fullmatch(request)
     name = asked[1] if asked else request
@@ -2484,7 +2541,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             seen_in.add("an earlier request, or a page that does not say its address")
         replayed = False
         if (not now and not building and not graph and not did and not paused and task.relation not in ("repeat", "correction")
-                and (old := memory.recall(request, front, state))):
+                and not _by_site(request, state) and (old := memory.recall(request, front, state))):
             try:
                 now = Plan(here, tuple(_step(s, state) for s in old))
                 replayed = was_replayed = True
@@ -2531,7 +2588,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
             other = peek(request, here, panel, cancelled, state, tried) if turn == 1 and not building and not only else None
             # One mark for all of its own notes; what it is told to do stays outside, for only that is not data.
             before = [_notes(
-                _worked(memory, request, front), brew and turn > 1 and not graph and brew.words(), wait_notice,
+                _worked(memory, request, front, state), brew and turn > 1 and not graph and brew.words(), wait_notice,
                 log and ("Recent actions and observations: " + "; ".join(log[-20:]) if graph else "Done so far: " + "; ".join(log[-40:])),
                 pending and not graph and "Still left: " + "; ".join(pending),
                 reviews and "Earlier progress reports: " + json.dumps(reviews, ensure_ascii=False)),
@@ -3197,7 +3254,7 @@ def _rounds(request, here, state, panel, chat, think, cancelled, ask, memory, ta
                 if not eyes and _by_pen(request, front, state):
                     eyes = looked = True
                 continue
-        if now.again and front.lower() in BROWSERS and now.steps[-1] == ("press", "return") and (
+        if (now.again or exact) and front.lower() in BROWSERS and now.steps[-1] == ("press", "return") and (
                 _host(state) != "docs.google.com"):  # there Return only ends a line or the title
             _page_open(panel, state, "", cancelled)  # it may load a page
             ahead = b""

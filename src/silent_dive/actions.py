@@ -11,7 +11,7 @@ import subprocess
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import quote, quote_plus
+from urllib.parse import quote, quote_plus, urlsplit
 
 from .phrases import ALLOWED
 
@@ -436,9 +436,24 @@ def _search(text: str, raw: str = "") -> Action | None:
                 words = re.sub(r"^the (?:song|track|album) (?!of |and |for )(?=.)", "", words)
                 if "spotify" in installed():
                     return Action("open", SPOTIFY + quote(words), f"Searched spotify for {words}")
-            encode = quote if site == "spotify" else quote_plus  # its words are in the path, where + stays a plus
-            return Action("open", LOOKUPS[site] + encode(words), f"Searched {site} for {words}")
+            return search_on(site, words)
     return None
+
+
+def site_search(url: str) -> str:
+    """The site of LOOKUPS this page belongs to, "" for none and for the web search of Google itself."""
+    parts = urlsplit(url)
+    host = (parts.hostname or "").removeprefix("www.")
+    if host == "google.com":
+        return "maps" if parts.path.startswith("/maps") else ""
+    homes = {site: (urlsplit(link).hostname or "").removeprefix("www.").removeprefix("en.").removeprefix("open.")
+             for site, link in LOOKUPS.items()}
+    return next((site for site, home in homes.items() if home != "google.com" and (host == home or host.endswith("." + home))), "")
+
+
+def search_on(site: str, words: str) -> Action:
+    encode = quote if site == "spotify" else quote_plus  # its words are in the path, where + stays a plus
+    return Action("open", LOOKUPS[site] + encode(words), f"Searched {site} for {words}")
 
 
 def vocabulary(more: bool = False) -> list[str]:

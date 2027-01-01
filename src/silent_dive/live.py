@@ -248,7 +248,7 @@ def starter(chat: Ahead, eyes, memory):
     """early(reading): has the planner start on it, as it would for that request. Nothing is done with it: see ahead.py."""
     def early(text):
         try:
-            if not eyes.seen or actions.find(text) or memory.recall(text, eyes.seen[0].stem, eyes.seen[1]):
+            if not eyes.seen or (action := actions.find(text)) and recipe.fits(action, text, eyes.seen[1]) or memory.recall(text, eyes.seen[0].stem, eyes.seen[1]):
                 return
             here, state = eyes.seen
             asked = recipe.first_question(text, here, state, memory, Task(memory, text, here.stem).context(), eyes.panel)
@@ -382,6 +382,10 @@ def doer(panel, chat, acting, cancelled, pool, memory, has_planner=True, trust=T
         action = actions.find(request)
         if action and action.kind == "say":
             return "done", actions.do(action, panel.press)
+        if not has_planner and action and action.value.startswith(actions.LOOKUPS["google"]) and (m := recipe.SEARCH.fullmatch(request)):
+            here, state = recipe.look_at(panel, cancelled)
+            if recipe.searches_here(request, state) and (site := actions.site_search(state["url"])):
+                action, request = actions.search_on(site, m["words"]), f"search {site} for {m['words']}"
         if not has_planner and actions.from_words(action):  # read freely, so maybe misread: the user checks the words
             if not acting:
                 return "done", f"Would do: {action.said}"
